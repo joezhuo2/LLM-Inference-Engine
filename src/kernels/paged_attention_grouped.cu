@@ -1,14 +1,23 @@
+#include <stdexcept>
+#include <cmath>
+#include <cstdint>
+#include <string>
+
 #include <cuda.h>
 #include <cuda_runtime.h>
 
-#include <cmath>
-#include <cstdint>
-#include <stdexcept>
-#include <string>
-
 #include "engine/kernels/paged_attention_grouped.h"
+#include "cuda_check.h"
 
 namespace engine {
+
+namespace {
+    constexpr int kTileTokens = 16;
+    constexpr int kMaxHeadDim = 128;
+    constexpr int kSemStride = kMaxHeadDim + 8;
+    constexpr int kBlockThreads = 128;
+    constexpr int kWarpsPerBlock = kBlockThreads / 32;
+}
 
 void paged_attention_decode_grouped(const Tensor&, const Tensor&, const Tensor&, const Tensor&,
                                     const Tensor&, const Tensor&, Stream) {
