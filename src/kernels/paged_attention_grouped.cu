@@ -12,11 +12,17 @@
 namespace engine {
 
 namespace {
-    constexpr int kTileTokens = 16;
-    constexpr int kMaxHeadDim = 128;
-    constexpr int kSemStride = kMaxHeadDim + 8;
-    constexpr int kBlockThreads = 128;
-    constexpr int kWarpsPerBlock = kBlockThreads / 32;
+    
+constexpr int kTileTokens = 16;
+constexpr int kMaxHeadDim = 128;
+constexpr int kSemStride = kMaxHeadDim + 8;
+constexpr int kBlockThreads = 128;
+constexpr int kWarpsPerBlock = kBlockThreads / 32;
+
+[[noreturn]] void throw_invalid(const std::string msg) {
+    throw std::invalid_argument("[paged_attention_decode_grouped] " + msg);
+}
+
 }
 
 void paged_attention_decode_grouped(const Tensor&, const Tensor&, const Tensor&, const Tensor&,
