@@ -23,6 +23,16 @@ constexpr int kWarpsPerBlock = kBlockThreads / 32;
     throw std::invalid_argument("[paged_attention_decode_grouped] " + msg);
 }
 
+__device__ __forceinline__ float warp_reduce_sum(float val) {
+    val += __shfl_xor_sync(0xffffffff, val, 16);
+    val += __shfl_xor_sync(0xffffffff, val, 8);
+    val += __shfl_xor_sync(0xffffffff, val, 4);
+    val += __shfl_xor_sync(0xffffffff, val, 2);
+    val += __shfl_xor_sync(0xffffffff, val, 1);
+    
+    return val;
+}
+
 }
 
 void paged_attention_decode_grouped(const Tensor&, const Tensor&, const Tensor&, const Tensor&,
