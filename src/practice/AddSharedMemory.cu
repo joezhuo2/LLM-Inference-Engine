@@ -9,9 +9,9 @@ __global__ void sumSharedMemory(const float* input, float* result, int num_eleme
     sdata[tid] = (idx < num_elements) ? input[idx] : 0.0f;
     __syncthreads();
 
-    for (unsigned int s = blockDim.x / 2; s > 0; s >>= 1) {
-        if (tid < s) {
-            sdata[tid] += sdata[tid + s];
+    for (unsigned int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
+        if (tid < stride) {
+            sdata[tid] += sdata[tid + stride];
         }
         __syncthreads();
     }
