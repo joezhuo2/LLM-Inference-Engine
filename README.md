@@ -80,6 +80,30 @@ Other batch-1 times on the site come from other runs: 8.51 ms is from Oct 17 (co
 
 All numbers are from this one laptop GPU, whose clocks move by 10% to 20% between runs; a cloud GPU run has not been done.
 
+### Step by step
+
+Output tokens per second at max batch 16 after each step, every commit built and run in one session on 2026-12-02 by `scripts/step_sweep.sh`: the workload above, CUDA Graphs from the commit that added them on, median of 3 runs taken round-robin over the commits.
+
+| step | commit | date | tokens/s at batch 16 | change |
+| --- | --- | --- | --- | --- |
+| Naive kernels, paged KV cache, continuous batching | d5debf7 | Oct 15 | 1,054.0 | |
+| CUDA Graphs for the decode step | 7ce15d4 | Oct 17 | 1,114.5 | +5.7% |
+| Fused add + RMSNorm, RoPE and SwiGLU kernels | 7fd2390 | Oct 19 | 1,117.6 | +0.3% |
+| Paged attention v2 (online softmax, 8 lanes per key) | 908e0eb | Oct 20 | 1,455.7 | +30.3% |
+| Tuned fused norm | cded25e | Oct 20 | 1,480.1 | +1.7% |
+| Split attention for long contexts | b4fcb71 | Oct 24 | 1,474.8 | -0.4% |
+| Chunked prefill (token budget, off by default) | 5aa09a4 | Nov 5 | 1,476.2 | +0.1% |
+| Graph buckets between the powers of two | 25b3511 | Nov 9 | 1,470.5 | -0.4% |
+| FlashAttention-style prefill | 1feaba9 | Nov 10 | 1,555.7 | +5.8% |
+| The run behind this README | eaddcb7 | Nov 16 | 1,551.4 | -0.3% |
+
+From the first step to the last is 1.47x. Split attention, chunked prefill and graph buckets target long contexts and latency, not this short workload, so they leave it flat. The last row is the same commit as the 1,738.5 above, 11% lower here: the GPU's power limit read 60 W in this session, and the Nov 16 run did not record its limit. Compare the rows with each other, not with the table above.
+
+Two numbers from the first commit, d5debf7, by the same script:
+
+- **Paged KV cache:** the pool holds 12,915 blocks of 16 tokens (206,640 tokens, 4.3 GiB). Reserving a full 2,048-token slot per request fits 100 requests; 16 requests of 64 + 64 tokens peaked at 129 blocks, so paged blocks fit about 1,600 of them, 16x more.
+- **Continuous batching:** with 16 requests submitted at once, the median time to the first token falls from 4,015 ms one request at a time (`--max-batch 0`, p90 7,296 ms) to 126 ms with all 16 in the batch (p90 126 ms), 32x.
+
 ## The site
 
 [The site](https://llm-inference-engine-jz.vercel.app) (`web/`) is a static Next.js export built from the files in this repo, so its numbers cannot drift from the results above: the build fails if the CSV medians disagree with `results.md`. Run it with `cd web && npm ci && npm run dev`; `web/README.md` covers deploying it on Vercel.
