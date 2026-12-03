@@ -1,6 +1,6 @@
 # Reproduce
 
-How to run the engine and how to measure everything [results.md](results.md) reports again. Build first: see [Building](README.md#building).
+How to run the engine and how to measure everything [results.md](results.md) reports again. Build first: see [Quick start](README.md#quick-start).
 
 ## Running
 

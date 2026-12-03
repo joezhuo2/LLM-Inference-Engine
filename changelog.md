@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## docs/readme-intro
+
+- Part A: README rewritten as an introduction (what the engine does, a short results table, quick start, the site, docs); the full Features table with each run, the goals, the baseline comparison, the roofline and the step-by-step batch-16 history (`scripts/step_sweep.sh`, measured 2026-12-02: 1,054 to 1,551 tokens/s, paged KV fits 100 to about 1,600 requests, continuous batching takes the first token from 4,015 to 126 ms) moved to the new `performance.md`.
+
 ## results/refresh-2026-11-23
 
 - Part A: README rewritten: a Features table with one measured number and its commit per feature (TP, speculative decoding, prefix caching, chunked and FlashAttention prefill included), the "Beyond the MVP" section folded into it and a short "Next", HuggingFace's run-to-run spread (318 to 548 tokens/s at batch 16 on the same workload, 3.2x to 5.5x) and the source of every other batch-1 time and of the batch sweep's 1,424 tokens/s stated.
