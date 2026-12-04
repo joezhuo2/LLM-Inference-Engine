@@ -63,7 +63,7 @@ const longest = contextPrompts[contextPrompts.length - 1];
 const { eager, graphs, b16 } = stepRows;
 
 const batchAxis: Axis = { kind: "log", min: 0.85, max: 19, ticks: batchSizes, format: String, title: "max batch (concurrent requests)" };
-const tpsAxis: Axis = { kind: "linear", min: 0, max: 1500, ticks: [0, 500, 1000, 1500], format: (v) => n(v), title: "output tokens/s" };
+const tpsAxis: Axis = { kind: "linear", min: 0, max: 2000, ticks: [0, 500, 1000, 1500, 2000], format: (v) => n(v), title: "output tokens/s" };
 const tpotAxis: Axis = { kind: "linear", min: 0, max: 40, ticks: [0, 10, 20, 30, 40], format: String, title: "ms per output token (TPOT p50)" };
 const contextAxis: Axis = { kind: "linear", min: 0, max: 2048, ticks: contextPrompts, format: (v) => n(v), title: "prompt tokens, batch 1" };
 const contextY: Axis = { kind: "linear", min: 0, max: 16, ticks: [0, 4, 8, 12, 16], format: String, title: "ms per output token (TPOT p50, mean of 2 runs)" };
