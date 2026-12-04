@@ -10,7 +10,7 @@
 <img alt="Model: TinyLlama 1.1B BF16" src="https://img.shields.io/badge/model-TinyLlama%201.1B%20BF16-informational">
 </p>
 
-<p align="center"><a href="#what-it-does">What it does</a> • <a href="#results">Results</a> • <a href="#quick-start">Quick start</a> • <a href="#the-site">Site</a> • <a href="#documentation">Docs</a></p>
+<p align="center"><a href="#what-it-does">What it does</a> • <a href="#kernels">Kernels</a> • <a href="#results">Results</a> • <a href="#quick-start">Quick start</a> • <a href="#the-site">Site</a> • <a href="#documentation">Docs</a></p>
 
 A single-GPU LLM inference engine written from scratch in C++20 and CUDA. It serves [TinyLlama-1.1B-Chat](https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0) in BF16, matches HuggingFace token for token, and runs 16 requests at once about 12 times faster than one.
 
@@ -56,7 +56,7 @@ Sampling and multi-GPU:
 - [`sample`](src/sampling/sample.cu): draw a token after temperature, top-k and top-p.
 - [`all_reduce`](src/kernels/all_reduce.cu): sum the partial outputs of the tensor-parallel ranks.
 
-Not written yet (they throw "unimplemented"): [`gemm_fp8`](src/kernels/gemm_fp8.cu), [`fp8_kv`](src/kernels/fp8_kv.cu) and [`paged_attention_grouped`](src/kernels/paged_attention_grouped.cu).
+Not implemented yet: [`gemm_fp8`](src/kernels/gemm_fp8.cu), [`fp8_kv`](src/kernels/fp8_kv.cu) and [`paged_attention_grouped`](src/kernels/paged_attention_grouped.cu).
 
 ## Results
 
