@@ -75,3 +75,10 @@ grid - 3D matrix of blocks
 - can throw exceptions via `try` & `catch` but uncaught exceptions will cause the program to instantly terminate
 
 `#pragma once` - prevents the header file with this line from being included multiple times
+
+`X_kernel vs X` - functions have a `_kernel` suffix so that they can be ran on the GPU but launched on the CPU
+
+`KERNEL_CHECK` - checks if the kernel was launched correctly
+- kernel launch calls do not report errors (are asynchronous)
+- goes back to ask CUDA whether the launch was successful (for release builds only)
+  - in debug builds, it also waits for the kernel to finish to catch any runtime errors (eg. out of bounds access)
