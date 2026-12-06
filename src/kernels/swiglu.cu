@@ -14,13 +14,18 @@ constexpr int kThreads = 256;
 
 __global__ void swiglu_kernel(__nv_bfloat16* out, const __nv_bfloat16* gate_up, int64_t n, int ff) {
     const int64_t idx = int64_t(blockIdx.x) * blockDim.x + threadIdx.x;
+
     if (idx >= n) return;
-    const int64_t t = idx / ff;
-    const int64_t j = idx % ff;
-    const float g = __bfloat162float(gate_up[t * 2 * ff + j]);
-    const float u = __bfloat162float(gate_up[t * 2 * ff + ff + j]);
-    const float silu = __bfloat162float(__float2bfloat16(g / (1.0f + expf(-g))));
-    out[idx] = __float2bfloat16(silu * u);
+
+    const int64_t row_idx = idx / ff;
+    const int64_t col_idx = idx % ff;
+
+    const float gate_val = __bfloat162float(gate_up[row_idx * 2 * ff + col_idx]);
+    const float up_val = __bfloat162float(gate_up[row_idx * 2 * ff + ff + col_idx]);
+
+    const float silu = __bfloat162float(__float2bfloat16(gate_val / (1.0f + expf(-gate_val))));
+
+    out[idx] = __float2bfloat16(silu * up_val);
 }
 
 }  // namespace
@@ -33,10 +38,13 @@ void swiglu(const Tensor& out, const Tensor& gate_up, Stream stream) {
             "swiglu", "out must be BF16 [T, ff]");
 
     const int64_t n = out.numel();
+
     if (n == 0) return;
+
     swiglu_kernel<<<unsigned((n + kThreads - 1) / kThreads), kThreads, 0, stream>>>(
         static_cast<__nv_bfloat16*>(out.data), static_cast<const __nv_bfloat16*>(gate_up.data), n,
         int(out.shape[1]));
+
     KERNEL_CHECK(stream);
 }
 
