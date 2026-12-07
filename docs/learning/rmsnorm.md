@@ -1,0 +1,15 @@
+`rmsnorm` - (Root Mean Square Layer Normalization)
+- keeps the tokens (in a neural network) in a moderate size (not too big and not too close to zero) 
+- scales them based on current size
+- applied to all tokens in parallel at fixed checkpoints during every forward pass
+- `partial`
+  - at the start, holds the thread sub totals (the sum from the feature that the thread is in charge of)
+  - later combined into a grand total (from 256 sub totals at the start) for the entire token
+- `src` - pointer to token location in the input tensor
+- `dst` - target token location in the output tensor
+- first for loop - each `thread` squares its assigned feature and updates the local `sum`
+- local `sum` is updated to `partial`
+- second for loop - shared-memory tree reduction
+  - makes the sum of squares of individual features into the combined sum (last step described under `partial`)
+- takes the `reciprocal square root`
+- third for loop - `normalizes` and `scales` each individual feature and writes results to `dst`

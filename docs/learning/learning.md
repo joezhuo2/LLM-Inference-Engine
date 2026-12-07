@@ -82,3 +82,9 @@ grid - 3D matrix of blocks
 - kernel launch calls do not report errors (are asynchronous)
 - goes back to ask CUDA whether the launch was successful (for release builds only)
   - in debug builds, it also waits for the kernel to finish to catch any runtime errors (eg. out of bounds access)
+
+neural network - essentially a giant math equation (built from model weights) 
+- processes a token (already converted into numbers)
+- produces an output/prediction (on what comes next)
+
+forward pass - essentially one full path from token input to token output production
