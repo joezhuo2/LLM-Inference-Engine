@@ -88,3 +88,6 @@ neural network - essentially a giant math equation (built from model weights)
 - produces an output/prediction (on what comes next)
 
 forward pass - essentially one full path from token input to token output production
+
+`feature` - essentially a tag of an item (eg. feature of a token `apple` would be `fruit`)
+- instead of being described by words, it is described as a number that represents how relevant the tag is to the word (eg. how relevant `fruit` is to `apple`)
