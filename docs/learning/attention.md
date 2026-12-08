@@ -1,0 +1,77 @@
+naive `Grouped-Query Attention` (`GQA`) with `KV Cache` using `bf16` `inputs`/`outputs` and `fp32` `accumulation`
+- `attention` - allows each token to look at previous tokens
+- `query` (Q) - what the current token is looking for (tag filter), can be either:
+  - what the current token means based on the given context of surrounding tokens
+  - what the next token should be 
+- `key` (K) - what the prev/cur token contains
+  - essentially is just the tags that could be put on the token
+- `relevance score` - dot product of `Q` and `K`
+  - how much the tags (`K`) matches the filter (`Q`)
+- `value` (V) - information taken from the token if it matches the `query`
+- fused `qkv` tensor
+  - `Q` has `heads` vectors
+  - `K` and `V` each have `kv_heads` vectors
+    - each vector has `head_dim` numbers
+- `softmax` is used to create the weighted blend of all past tokens' `V` vector
+  - more relevant tokens get higher weighting
+  - `softmax` - scales all the weights into numbers between 0 and 1 such that the total from all the values is 1
+- `KV Cache` - instead of recomputing `K` and `V` every step, cache these vectors
+- `Grouped-Query Attention` (GQA) - shares a single `K` and `V` head across a group of query heads
+  - reduces memory and cache size
+  - `standard multi head attention` - gives every `Q` head its own `K` and `V` head
+    - `head` - essentially a thread but for calculating attention
+      - runs the same attention formula, on different weight matricies, so what each one is looking for is completely different
+
+`atttention_kernel`
+- `smem` - shared memory, dynamically allocated
+- `max_score` - reserves shared memory for keeping the `relevance score` of the single most relevant token
+- `sum` - reserves shared memory for sum of all processed scores
+  - in this case, processing the score means exponentiating and shifting the score so they are all strictly positive
+  - acts as the normalization denominator
+- `q` - holds the `Q` vector of the current token
+- `p` - holds the array of relevance scores from the first token to the current token
+  - later holds the softmax probability weights to calculate the weighted sum of `v_cache`
+- `q` and `p` are per token since each thread block handles a specific token/head pair
+  - each thread laods a different part of the (`t`, `h`) pair
+- `t` - the current token
+- `h` - the current query head
+- `kv_width` - number of elements in one full row of `KV heads`
+- `kv_offset` - column index of the current `KV head` (assigned by the current query head)
+- `context` - total tokens that the current token is allowed to get context from 
+  - incldes itself and previous tokens
+- first for loop
+  - loads the current `q` vector from global memory into shared memory
+  - increases precision from `bf16` to `fp32`
+  - ensures all threads finished writing their specific `q` before reading from them
+- second for loop
+  - calculates the `relevance scores` (dot product of `Q` and `K`)
+  - then scales them, and stores them
+  - ensures all threads are done storing the scores before continuing
+- thread 0 looks through the relevance scores and stores the largest one in shared memory
+- third for loop
+  - parallel across threads
+  - ensures all exponents are <= 0 so that `expf` maps the relevance scores to strictly positive in `(0, 1]`
+  - updates the relevance scores in place
+  - ensures all threads are done before continuing
+- thread 0 reduces all the exponentiated scores into a local register and then updates it in shared memory
+  - done inside local register to not repeatedly read/write in/out of shared memory
+- fourth for loop
+  - normalizes all relevance scores inside softmax attention
+  - ensures all threads are done before moving on
+- fifth for loop
+  - calculates the weighted blend of all past `V` and writes final output
+
+`store_kv`
+- takes the computed `K` and `V` for the current batch of tokens out of the fused `qkv` tensor and then stores them in the `k_cache` and `v_cache` tensors, starting at row `start`
+- `tokens` - how many tokens are being processed currently
+  - during prefill (prompt processing) - is the length of the prompt (eg. 128 prompt size will cause `qkv` to have 128 rows => `tokens` = 128)
+  - during decode (output generation) - for token by token genration, one token is being generated at a time => `qkv` will have one row for the newly generated token => `tokens` = 1
+- `width` - total number of numbers in one row of a `qkv` tensor
+- `kv_width` - total number of numbers in a full row of `K` or `V`
+- `elem` - size of one number, in bytes
+- `src` - pointer to the start of the first element in either `K` or `V`
+- `k_dst` and `v_dst`
+  - pointer to the memory address (inside `k_cache` and `v_cache`)
+  - start of the newly written (cached) `K` and `V` vectors
+  - after the `start` tokens are already stored there 
+    - goes after the cache from previous steps that are already saved there
