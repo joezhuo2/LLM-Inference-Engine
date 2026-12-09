@@ -93,3 +93,7 @@ forward pass - essentially one full path from token input to token output produc
 - instead of being described by words, it is described as a number that represents how relevant the tag is to the word (eg. how relevant `fruit` is to `apple`)
 
 `register` - fastest on chip memory inside an `SM` private to a single CUDA `thread`
+
+`__restrict__` - promises the compiler that no other pointer will be used to access the same memory location
+- loads the pointer into CPU register adn then reuses it as needed
+- without it, compiler assumes that different pointers of the same type can overlay => slower, re loads from memory

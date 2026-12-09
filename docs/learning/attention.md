@@ -8,7 +8,7 @@ naive `Grouped-Query Attention` (`GQA`) with `KV Cache` using `bf16` `inputs`/`o
 - `relevance score` - dot product of `Q` and `K`
   - how much the tags (`K`) matches the filter (`Q`)
 - `value` (V) - information taken from the token if it matches the `query`
-- fused `qkv` tensor
+- fused `qkv` tensor [ Q | K | V ]
   - `Q` has `heads` vectors
   - `K` and `V` each have `kv_heads` vectors
     - each vector has `head_dim` numbers
