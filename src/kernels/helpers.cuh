@@ -36,4 +36,27 @@ __device__ __forceinline__ float blockReduceSum(float val) {
     return val;
 }
 
+__device__ __forceinline__ float blockAllReduceSum(float val) {
+    __shared__ float shared[kWarpSize];
+    const int lane = threadIdx.x % kWarpSize;
+    const int warp_id = threadIdx.x / kWarpSize;
+
+    for (int mask = kWarpSize / 2; mask > 0; mask /= 2) {
+        val += __shfl_xor_sync(0xffffffff, val, mask);
+    }
+
+    if (lane == 0) shared[warp_id] = val;
+    __syncthreads();
+
+    val = (lane < blockDim.x / kWarpSize) ? shared[lane] : 0.0f;
+    for (int mask = kWarpSize / 2; mask > 0; mask /= 2) {
+        val += __shfl_xor_sync(0xffffffff, val, mask);
+    }
+    return val;
+}
+
+bool aligned16(const void* p) {
+    return reinterpret_cast<uintptr_t>(p) % 16 == 0;
+}
+
 }  // namespace engine::fast

@@ -58,25 +58,6 @@ constexpr int kVecWidth = 8;
 constexpr int kMaxVecsPerThread = 4;
 constexpr int kVecThreads = 256;
 
-__device__ __forceinline__ float blockAllReduceSum(float val) {
-    __shared__ float shared[kVecThreads / kWarpSize];
-    const int lane = threadIdx.x % kWarpSize;
-    const int warp_id = threadIdx.x / kWarpSize;
-
-    for (int mask = kWarpSize / 2; mask > 0; mask /= 2) {
-        val += __shfl_xor_sync(0xffffffff, val, mask);
-    }
-
-    if (lane == 0) shared[warp_id] = val;
-    __syncthreads();
-
-    val = (lane < blockDim.x / kWarpSize) ? shared[lane] : 0.0f;
-    for (int mask = kWarpSize / 2; mask > 0; mask /= 2) {
-        val += __shfl_xor_sync(0xffffffff, val, mask);
-    }
-    return val;
-}
-
 __global__ void add_rmsnorm_vec_kernel(__nv_bfloat16* sum, __nv_bfloat16* __restrict__ norm,
                                        const __nv_bfloat16* x, const __nv_bfloat16* residual,
                                        const __nv_bfloat16* __restrict__ weight, float eps,
@@ -130,9 +111,6 @@ __global__ void add_rmsnorm_vec_kernel(__nv_bfloat16* sum, __nv_bfloat16* __rest
     }
 }
 
-bool aligned16(const void* p) {
-    return reinterpret_cast<uintptr_t>(p) % 16 == 0;
-}
 
 void add_rmsnorm(const Tensor& sum, const Tensor& norm, const Tensor& x, const Tensor& residual,
                  const Tensor& weight, float eps, Stream stream) {
