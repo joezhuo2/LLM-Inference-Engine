@@ -35,17 +35,17 @@ __global__ void write_kv_kernel(const __nv_bfloat16* __restrict__ qkv,
     int64_t block_offset = physical_slot % block_size;
 
     const __nv_bfloat16* qkv_row = qkv + token_idx * width;
-    
+
     int64_t col_k = width - (2 * kv_width) + (kv_head_idx * head_dim) + dim_idx;
     int64_t col_v = width - kv_width + (kv_head_idx * head_dim) + dim_idx;
-    
+
     __nv_bfloat16 k_val = qkv_row[col_k];
     __nv_bfloat16 v_val = qkv_row[col_v];
 
     int64_t cache_idx =
         (((((block_index * kv_heads) + kv_head_idx) * block_size) + block_offset) * head_dim) +
         dim_idx;
-        
+
     k_cache[cache_idx] = k_val;
     v_cache[cache_idx] = v_val;
 }
