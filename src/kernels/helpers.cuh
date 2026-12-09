@@ -1,2 +1,39 @@
 #pragma once
 
+#include <cuda_runtime.h>
+
+namespace engine::fast {
+
+constexpr int kWarpSize = 32;
+
+__device__ __forceinline__ float warpReduceSum(float val) {
+    for (int mask = kWarpSize / 2; mask > 0; mask /= 2) {
+        val += __shfl_down_sync(0xffffffff, val, mask);
+    }
+
+    return val;
+}
+
+__device__ __forceinline__ float blockReduceSum(float val) {
+    static __shared__ float shared[32];
+    int lane = threadIdx.x % kWarpSize;
+    int warp_id = threadIdx.x / kWarpSize;
+
+    val = warpReduceSum(val);
+
+    if (lane == 0) {
+        shared[warp_id] = val;
+    }
+
+    __syncthreads();
+
+    int num_warps = blockDim.x / kWarpSize;
+    val = (lane < num_warps) ? shared[lane] : 0.0f;
+
+    if (warp_id == 0) {
+        val = warpReduceSum(val);
+    }
+    return val;
+}
+
+}  // namespace engine::fast
