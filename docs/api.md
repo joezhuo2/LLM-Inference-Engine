@@ -104,7 +104,7 @@ build/release/bin/engine bench --model models/tinyllama --prompts scripts/prompt
 build/release/bin/engine serve --model models/tinyllama --graphs
 ```
 
-Listens on `127.0.0.1:8000` once the model is loaded (`--host`, `--port`); `--max-batch` (default 16), `--graphs`, `--graph-steps`, `--token-budget`, `--speculate`, `--speculate-adaptive` and `--no-prefix-cache` are those of `bench`, and `--temperature`, `--top-k`, `--top-p` and `--max-tokens` set what a request gets when it does not say. One engine thread runs the scheduler; HTTP worker threads hand it requests and read tokens through queues, so requests join the batch between steps.
+Listens on `127.0.0.1:8000` once the model is loaded (`--host`, `--port`); `--max-batch` (default 16), `--graphs`, `--graph-steps`, `--token-budget`, `--speculate`, `--speculate-adaptive` and `--no-prefix-cache` are those of `bench`, `--gpu-memory-utilization F` caps the process near a share F of the GPU's memory as vLLM's flag does (the KV cache gets F times the total minus what the process holds after loading the weights; 0, the default, gives it 90% of the memory left), and `--temperature`, `--top-k`, `--top-p` and `--max-tokens` set what a request gets when it does not say. One engine thread runs the scheduler; HTTP worker threads hand it requests and read tokens through queues, so requests join the batch between steps.
 
 ### `GET /health`
 
@@ -147,6 +147,14 @@ data: {"id":"chatcmpl-341","object":"chat.completion.chunk","created":1793000000
 ```
 
 The `engine` field is an extension: the sequence id and step index of the token, so the playground can highlight its own sequence in the timeline. Without `stream` the response is one `chat.completion` object with `usage` (prompt, completion and total tokens). Text matching a stop string is not sent, and text that could still become one is held back until it is decided. Greedy output comes from the paged runner, so it equals `engine generate` except where two logits are nearly tied (see `tests/gpu/test_serve.cpp`).
+
+### `POST /v1/completions` (token ids, streaming only)
+
+For benchmark clients that send the same token ids to every server (`scripts/compare.py`). Request fields used: `prompt` (a non-empty list of token ids, each in `[0, vocab)`; no BOS is added), `max_tokens`, `temperature`, `top_p`, `top_k`, `seed`, `ignore_eos` (keep generating past EOS until `max_tokens`) and `stream`, which must be `true`. Others (`model`, `min_tokens`, `stream_options`) are accepted and ignored. Every token gets one `text_completion` chunk, also a token that adds no text, and every chunk carries `usage` with the completion tokens so far, as vLLM and SGLang send with `stream_options.continuous_usage_stats`; a last chunk has empty `text` and the `finish_reason`, then `data: [DONE]`.
+
+```
+data: {"id":"cmpl-7","object":"text_completion","created":1793000000,"model":"tinyllama","choices":[{"index":0,"text":" the","finish_reason":null}],"usage":{"prompt_tokens":64,"completion_tokens":3,"total_tokens":67}}
+```
 
 A client that disconnects cancels its request: `Scheduler::cancel` takes it out between steps, its blocks go back at once and the other sequences carry on unchanged. A stop string ends a sequence the same way.
 
