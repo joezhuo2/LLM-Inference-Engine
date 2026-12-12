@@ -122,6 +122,7 @@ struct HttpServer::Impl {
         : loop(l), encode(std::move(e)), options(std::move(o)), cors(options.cors_origins) {
         http.new_task_queue = [] { return new httplib::ThreadPool(kMinThreads, kMaxThreads); };
         http.set_payload_max_length(kMaxBody);
+        http.set_tcp_nodelay(true);
         http.set_pre_routing_handler([this](const httplib::Request& req, httplib::Response& res) {
             if (!host_ok(req)) {
                 refuse_host(req, res);
