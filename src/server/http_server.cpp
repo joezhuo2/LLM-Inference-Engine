@@ -23,7 +23,7 @@ constexpr auto kStreamPoll = milliseconds(1000);
 constexpr auto kWaitPoll = milliseconds(250);
 constexpr size_t kMaxBody = 1 << 20;
 constexpr size_t kMinThreads = 16;
-constexpr size_t kMaxThreads = 128;
+constexpr size_t kMaxThreads = 512;
 
 Json latency_json(const std::optional<Percentiles>& p) {
     if (!p) return nullptr;
