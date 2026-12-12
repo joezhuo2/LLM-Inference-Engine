@@ -71,9 +71,9 @@ function pathOf(px: number[], py: (number | undefined)[]): string {
   return px.flatMap((x, i) => (py[i] === undefined ? [] : [`${x} ${py[i]}`])).map((p, i) => `${i ? "L" : "M"} ${p}`).join(" ");
 }
 
-type Row = { s: Series; v: number; text: string; note?: string };
+export type Row = { s: Series; v: number; text: string; note?: string };
 
-function Readout({ x, W, heading, rows }: { x: number; W: number; heading: string; rows: Row[] }) {
+export function Readout({ x, W, heading, rows }: { x: number; W: number; heading: string; rows: Row[] }) {
   const width = Math.max(heading.length, ...rows.map((r) => Math.max(r.text.length, r.note?.length ?? 0) + 4)) * charWidth + 20;
   const offsets = rows.map((_, i) => rows.slice(0, i).reduce((y, r) => y + (r.note ? 30 : 16), 0));
   const height = 22 + rows.reduce((y, r) => y + (r.note ? 30 : 16), 0);
