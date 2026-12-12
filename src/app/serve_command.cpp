@@ -16,6 +16,7 @@
 
 #if ENGINE_HAS_CUDA
 #include "engine/core/version.h"
+#include "engine/runtime/kv_cache.h"
 #include "engine/runtime/weights.h"
 #include "engine/server/gpu_backend.h"
 #include "engine/server/http_server.h"
@@ -98,6 +99,7 @@ void run(const Options& o) {
 
     using Seconds = std::chrono::duration<double>;
     const auto started = std::chrono::steady_clock::now();
+    const size_t free_at_start = device_free_bytes();
     const Tokenizer tokenizer(o.model / "tokenizer.model");
     const DeviceWeights w = load_weights(o.model, nullptr);
     const auto loaded = std::chrono::steady_clock::now();
@@ -110,7 +112,8 @@ void run(const Options& o) {
                                      .speculate = o.speculate,
                                      .speculate_adaptive = o.speculate_adaptive,
                                      .prefix_cache = !o.no_prefix_cache,
-                                     .gpu_memory_utilization = o.gpu_memory_utilization});
+                                     .gpu_memory_utilization = o.gpu_memory_utilization,
+                                     .free_at_start = free_at_start});
     std::fprintf(stderr, "built the KV cache, runner and graphs in %.2f s\n",
                  Seconds(std::chrono::steady_clock::now() - loaded).count());
     server::ServingLoop loop(
@@ -195,8 +198,8 @@ void add_serve_command(CLI::App& app) {
                   "and prefills only the rest; the output does not change");
     cmd->add_option("--gpu-memory-utilization", opts->gpu_memory_utilization,
                     "Share of the GPU's total memory this process may use, as in vLLM: the KV "
-                    "cache gets the share minus the memory in use on the GPU after loading the "
-                    "weights; 0 gives the KV cache 90% of the memory free after loading")
+                    "cache gets the share minus what the process already holds after loading "
+                    "the weights; 0 gives the KV cache 90% of the memory free after loading")
         ->capture_default_str()
         ->check(CLI::Range(0.0, 1.0));
     cmd->add_option("--cors-origin", opts->cors_origins,

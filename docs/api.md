@@ -104,7 +104,7 @@ build/release/bin/engine bench --model models/tinyllama --prompts scripts/prompt
 build/release/bin/engine serve --model models/tinyllama --graphs
 ```
 
-Listens on `127.0.0.1:8000` once the model is loaded (`--host`, `--port`); `--max-batch` (default 16), `--graphs`, `--graph-steps`, `--token-budget`, `--speculate`, `--speculate-adaptive` and `--no-prefix-cache` are those of `bench`, `--gpu-memory-utilization F` caps the process near a share F of the GPU's memory as vLLM's flag does (the KV cache gets F times the total minus the memory in use on the GPU after loading the weights, so other GPU programs count against it too; 0, the default, gives it 90% of the memory left), and `--temperature`, `--top-k`, `--top-p` and `--max-tokens` set what a request gets when it does not say. One engine thread runs the scheduler; HTTP worker threads hand it requests and read tokens through queues, so requests join the batch between steps.
+Listens on `127.0.0.1:8000` once the model is loaded (`--host`, `--port`); `--max-batch` (default 16), `--graphs`, `--graph-steps`, `--token-budget`, `--speculate`, `--speculate-adaptive` and `--no-prefix-cache` are those of `bench`, `--gpu-memory-utilization F` caps the process near a share F of the GPU's memory as vLLM's flag does (the KV cache gets F times the total minus what the process holds after loading the weights; 0, the default, gives it 90% of the memory left), and `--temperature`, `--top-k`, `--top-p` and `--max-tokens` set what a request gets when it does not say. One engine thread runs the scheduler; HTTP worker threads hand it requests and read tokens through queues, so requests join the batch between steps.
 
 ### `GET /health`
 
