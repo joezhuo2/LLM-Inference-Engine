@@ -59,8 +59,7 @@ int kv_blocks(const ModelConfig& config, const GpuBackendOptions& o) {
     size_t free = 0, total = 0;
     if (cudaMemGetInfo(&free, &total) != cudaSuccess)
         throw std::runtime_error("cannot read the GPU's memory");
-    const double held = double(o.free_at_start) - double(free);
-    const double budget = o.gpu_memory_utilization * double(total) - held;
+    const double budget = o.gpu_memory_utilization * double(total) - double(total - free);
     return kv_cache_blocks(config, kKvBlockSize, size_t(std::max(budget, 0.0)), 1.0);
 }
 
