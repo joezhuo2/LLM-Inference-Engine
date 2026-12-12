@@ -249,7 +249,7 @@ async def send(session, base, request, start, gate=None):
 async def drive(base, requests, concurrency=None):
     import aiohttp
 
-    connector = aiohttp.TCPConnector(limit=0)
+    connector = aiohttp.TCPConnector(limit=0, force_close=True)
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None), connector=connector) as s:
         gate = asyncio.Semaphore(concurrency) if concurrency else None
         start = time.perf_counter()
