@@ -399,7 +399,7 @@ void Scheduler::update(std::span<const int32_t> tokens) {
                 req.first_token = Clock::now();
             }
 
-            finished = (config_.eos_id != -1 && token_val == config_.eos_id) ||
+            finished = (!req.ignore_eos && config_.eos_id != -1 && token_val == config_.eos_id) ||
                        (req.output.size() >= size_t(req.max_new_tokens));
         }
 

@@ -11,6 +11,7 @@ using engine::server::ChatRequest;
 using engine::server::Completion;
 using engine::server::FinishReason;
 using engine::server::parse_chat_request;
+using engine::server::parse_completion_request;
 using engine::server::resolve_max_tokens;
 using engine::server::SamplingDefaults;
 using Json = nlohmann::json;
@@ -160,4 +161,37 @@ TEST(Sse, FramesDataLinesAndEvents) {
     EXPECT_EQ(engine::server::sse_data("[DONE]"), "data: [DONE]\n\n");
     EXPECT_EQ(engine::server::sse_event("step", R"({"index":0})"),
               "event: step\ndata: {\"index\":0}\n\n");
+}
+
+TEST(ParseCompletionRequest, ReadsTokenIdsAndIgnoreEos) {
+    const auto r = parse_completion_request(
+        R"({"prompt":[1,5,31999],"max_tokens":8,"temperature":0,"ignore_eos":true,"stream":true})",
+        kDefaults, 32000);
+    EXPECT_EQ(r.prompt, (std::vector<int32_t>{1, 5, 31999}));
+    EXPECT_EQ(r.max_tokens, 8);
+    EXPECT_EQ(r.params.temperature, 0.0f);
+    EXPECT_EQ(r.params.top_k, 40);
+    EXPECT_TRUE(r.ignore_eos);
+}
+
+TEST(ParseCompletionRequest, RejectsBadPromptsAndUnstreamedRequestsWith400) {
+    for (const std::string& body : {
+             std::string(R"({"prompt":[1,2]})"),
+             std::string(R"({"prompt":[1,2],"stream":false})"),
+             std::string(R"({"prompt":[],"stream":true})"),
+             std::string(R"({"prompt":"hello","stream":true})"),
+             std::string(R"({"prompt":[1,32000],"stream":true})"),
+             std::string(R"({"prompt":[-1],"stream":true})"),
+             std::string(R"({"prompt":[1.5],"stream":true})"),
+             std::string(R"({"prompt":[1],"ignore_eos":1,"stream":true})"),
+             std::string(R"({"prompt":[1],"max_tokens":0,"stream":true})"),
+         }) {
+        int status = 200;
+        try {
+            parse_completion_request(body, kDefaults, 32000);
+        } catch (const ApiError& e) {
+            status = e.status();
+        }
+        EXPECT_EQ(status, 400) << body;
+    }
 }

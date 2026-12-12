@@ -43,6 +43,17 @@ struct ChatRequest {
 
 ChatRequest parse_chat_request(std::string_view body, const SamplingDefaults& defaults);
 
+struct CompletionRequest {
+    std::vector<int32_t> prompt{};
+    std::optional<int> max_tokens{};
+    SamplingParams params{};
+    std::optional<uint64_t> seed{};
+    bool ignore_eos = false;
+};
+
+CompletionRequest parse_completion_request(std::string_view body, const SamplingDefaults& defaults,
+                                           int32_t vocab);
+
 int resolve_max_tokens(std::optional<int> requested, int default_tokens, int prompt_tokens,
                        int max_context);
 
@@ -62,6 +73,9 @@ nlohmann::ordered_json finish_chunk(const Completion& c, FinishReason reason, in
 nlohmann::ordered_json completion_json(const Completion& c, const std::string& text,
                                        FinishReason reason, int64_t step, int prompt_tokens,
                                        int completion_tokens);
+nlohmann::ordered_json text_chunk(const Completion& c, const std::string& text,
+                                  std::optional<FinishReason> reason, int prompt_tokens,
+                                  int completion_tokens);
 nlohmann::ordered_json error_json(const std::string& message);
 
 std::string sse_data(std::string_view data);

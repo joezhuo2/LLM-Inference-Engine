@@ -96,7 +96,8 @@ void ServingLoop::admit(Pending pending) {
     Request request{.id = pending.id,
                     .prompt = std::move(pending.submission.prompt),
                     .max_new_tokens = pending.submission.max_tokens,
-                    .params = pending.submission.params};
+                    .params = pending.submission.params,
+                    .ignore_eos = pending.submission.ignore_eos};
     try {
         backend_.scheduler().submit(std::move(request));
     } catch (const std::invalid_argument& e) {
@@ -107,7 +108,8 @@ void ServingLoop::admit(Pending pending) {
     live_.emplace(pending.id, Live{.events = std::move(pending.events),
                                    .text = TextStream(decode_),
                                    .stop = StopMatcher(std::move(pending.submission.stop)),
-                                   .arrived = pending.arrived});
+                                   .arrived = pending.arrived,
+                                   .token_events = pending.submission.token_events});
 }
 
 void ServingLoop::drop(SeqId id) {
@@ -168,7 +170,8 @@ bool ServingLoop::deliver(Live& live, const std::string& text, int64_t step,
     if (live.delivered == 0) live.first_token = when;
     ++live.delivered;
     const StopMatcher::Result out = live.stop.push(text);
-    if (!out.text.empty()) live.events->push({.text = out.text, .step = step});
+    if (!out.text.empty() || live.token_events)
+        live.events->push({.text = out.text, .step = step, .completion_tokens = live.delivered});
     if (out.stopped) finish(live, FinishReason::Stop, step, when);
     return out.stopped;
 }
