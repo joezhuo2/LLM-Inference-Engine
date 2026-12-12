@@ -3,7 +3,9 @@
 #include <cuda_runtime.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -51,12 +53,22 @@ SchedulerConfig scheduler_config(const ModelConfig& config, int num_blocks, int 
             .prefix_cache = prefix_cache};
 }
 
+int kv_blocks(const ModelConfig& config, const GpuBackendOptions& o) {
+    if (o.gpu_memory_utilization <= 0.0)
+        return kv_cache_blocks(config, kKvBlockSize, device_free_bytes());
+    size_t free = 0, total = 0;
+    if (cudaMemGetInfo(&free, &total) != cudaSuccess)
+        throw std::runtime_error("cannot read the GPU's memory");
+    const double held = double(o.free_at_start) - double(free);
+    const double budget = o.gpu_memory_utilization * double(total) - held;
+    return kv_cache_blocks(config, kKvBlockSize, size_t(std::max(budget, 0.0)), 1.0);
+}
+
 class GpuBackend final : public Backend {
 public:
     GpuBackend(const DeviceWeights& w, const GpuBackendOptions& o)
-        : config_(scheduler_config(w.config,
-                                   kv_cache_blocks(w.config, kKvBlockSize, device_free_bytes()),
-                                   o.max_batch, o.speculate, o.speculate_adaptive, o.prefix_cache)),
+        : config_(scheduler_config(w.config, kv_blocks(w.config, o), o.max_batch, o.speculate,
+                                   o.speculate_adaptive, o.prefix_cache)),
           scheduler_(config_),
           stream_(o.graphs),
           cache_(w.config, config_.num_blocks, kKvBlockSize),
@@ -65,7 +77,13 @@ public:
           sampler_(o.max_batch),
           next_(size_t(o.max_batch) * sizeof(int32_t)),
           token_budget_(o.token_budget) {
-        if (o.graphs) graphs_.emplace(runner_, decode_graph_buckets(o.max_batch, o.graph_steps));
+        if (!o.graphs) return;
+        const auto start = std::chrono::steady_clock::now();
+        const auto buckets = decode_graph_buckets(o.max_batch, o.graph_steps);
+        graphs_.emplace(runner_, buckets);
+        std::fprintf(
+            stderr, "captured CUDA Graphs for %zu batch sizes in %.2f s\n", buckets.size(),
+            std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
     }
 
     Scheduler& scheduler() override { return scheduler_; }

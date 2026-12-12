@@ -1,0 +1,27 @@
+{
+ "system": "engine",
+ "config": "default",
+ "run": 2,
+ "startup": {
+  "health_s": 3.0539486190009484,
+  "ready_s": 3.0681666450000193,
+  "footprint_mib": 6030.0,
+  "load_s": 1.81,
+  "graphs_s": 0.44,
+  "kv_tokens": 167808.0
+ },
+ "command": [
+  "build/release/bin/engine",
+  "serve",
+  "--model",
+  "models/tinyllama",
+  "--port",
+  "8125",
+  "--max-batch",
+  "64",
+  "--graphs",
+  "--gpu-memory-utilization",
+  "0.7"
+ ],
+ "test": 7
+}

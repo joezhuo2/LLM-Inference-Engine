@@ -23,7 +23,7 @@ constexpr auto kStreamPoll = milliseconds(1000);
 constexpr auto kWaitPoll = milliseconds(250);
 constexpr size_t kMaxBody = 1 << 20;
 constexpr size_t kMinThreads = 16;
-constexpr size_t kMaxThreads = 128;
+constexpr size_t kMaxThreads = 512;
 
 Json latency_json(const std::optional<Percentiles>& p) {
     if (!p) return nullptr;
@@ -49,12 +49,23 @@ struct StreamState {
     ServingLoop* loop;
     Ticket ticket;
     Completion completion;
+    int prompt_tokens = 0;
+    bool text = false;
     bool started = false;
     bool done = false;
 };
 
+std::string stream_chunk(const StreamState& s, const TokenEvent& event) {
+    if (s.text)
+        return sse_data(text_chunk(s.completion, event.text, event.finish, s.prompt_tokens,
+                                   event.completion_tokens)
+                            .dump());
+    if (event.finish) return sse_data(finish_chunk(s.completion, *event.finish, event.step).dump());
+    return sse_data(content_chunk(s.completion, event.text, event.step).dump());
+}
+
 std::string next_stream_text(StreamState& s, httplib::DataSink& sink) {
-    if (!s.started) {
+    if (!s.started && !s.text) {
         s.started = true;
         return sse_data(role_chunk(s.completion).dump());
     }
@@ -64,11 +75,9 @@ std::string next_stream_text(StreamState& s, httplib::DataSink& sink) {
             if (s.ticket.events->closed()) break;
             continue;
         }
-        if (!event->finish)
-            return sse_data(content_chunk(s.completion, event->text, event->step).dump());
+        if (!event->finish) return stream_chunk(s, *event);
         s.done = true;
-        return sse_data(finish_chunk(s.completion, *event->finish, event->step).dump()) +
-               sse_data("[DONE]");
+        return stream_chunk(s, *event) + sse_data("[DONE]");
     }
     return {};
 }
@@ -113,6 +122,7 @@ struct HttpServer::Impl {
         : loop(l), encode(std::move(e)), options(std::move(o)), cors(options.cors_origins) {
         http.new_task_queue = [] { return new httplib::ThreadPool(kMinThreads, kMaxThreads); };
         http.set_payload_max_length(kMaxBody);
+        http.set_tcp_nodelay(true);
         http.set_pre_routing_handler([this](const httplib::Request& req, httplib::Response& res) {
             if (!host_ok(req)) {
                 refuse_host(req, res);
@@ -130,6 +140,9 @@ struct HttpServer::Impl {
                  [this](const httplib::Request&, httplib::Response& res) { stream_steps(res); });
         http.Post("/v1/chat/completions",
                   [this](const httplib::Request& req, httplib::Response& res) { chat(req, res); });
+        http.Post("/v1/completions", [this](const httplib::Request& req, httplib::Response& res) {
+            complete(req, res);
+        });
     }
 
     bool host_ok(const httplib::Request& req) const {
@@ -197,7 +210,7 @@ struct HttpServer::Impl {
             const Ticket ticket = loop.submit(std::move(submission));
             const Completion completion{ticket.id, int64_t(std::time(nullptr)), options.model};
             if (request.stream)
-                stream_chat(res, ticket, completion);
+                stream_chat(res, StreamState{&loop, ticket, completion});
             else
                 wait_chat(req, res, ticket, completion, prompt_tokens);
         } catch (const ApiError& e) {
@@ -205,9 +218,30 @@ struct HttpServer::Impl {
         }
     }
 
-    void stream_chat(httplib::Response& res, const Ticket& ticket, const Completion& completion) {
+    void complete(const httplib::Request& req, httplib::Response& res) {
+        try {
+            CompletionRequest request =
+                parse_completion_request(req.body, options.defaults, options.vocab);
+            const int prompt_tokens = int(request.prompt.size());
+            Submission submission{.prompt = std::move(request.prompt),
+                                  .params = request.params,
+                                  .ignore_eos = request.ignore_eos,
+                                  .token_events = true};
+            submission.max_tokens =
+                resolve_max_tokens(request.max_tokens, options.defaults.max_tokens, prompt_tokens,
+                                   options.max_context);
+            submission.params.seed = request.seed.value_or(random_seed());
+            const Ticket ticket = loop.submit(std::move(submission));
+            const Completion completion{ticket.id, int64_t(std::time(nullptr)), options.model};
+            stream_chat(res, StreamState{&loop, ticket, completion, prompt_tokens, true});
+        } catch (const ApiError& e) {
+            send_json(res, e.status(), error_json(e.what()));
+        }
+    }
+
+    void stream_chat(httplib::Response& res, StreamState initial) {
         set_event_stream_headers(res);
-        auto state = std::make_shared<StreamState>(StreamState{&loop, ticket, completion});
+        auto state = std::make_shared<StreamState>(std::move(initial));
         res.set_chunked_content_provider(
             "text/event-stream",
             [state](size_t, httplib::DataSink& sink) {

@@ -314,3 +314,36 @@ TEST_F(HttpServerTest, AClientThatDisconnectsMidStreamCancelsItsRequest) {
     EXPECT_EQ(m["kv"]["blocks_free"], 63);
     EXPECT_LT(m["steps_total"].get<int>(), 100);
 }
+
+TEST_F(HttpServerTest, StreamsATokenIdCompletionWithUsageOnEveryChunk) {
+    start([](const Request& r) { return r.output.size() == 1 ? kEos : 30; });
+    const Json body = {{"prompt", {1, 5, 9}},
+                       {"max_tokens", 3},
+                       {"temperature", 0},
+                       {"ignore_eos", true},
+                       {"stream", true}};
+    const auto res = client().Post("/v1/completions", body.dump(), "application/json");
+    ASSERT_TRUE(res);
+    EXPECT_EQ(res->status, 200);
+    const auto lines = sse_data_lines(res->body);
+    ASSERT_EQ(lines.size(), 5u);
+    for (int i = 0; i < 3; ++i) {
+        const Json chunk = Json::parse(lines[size_t(i)]);
+        EXPECT_EQ(chunk["object"], "text_completion");
+        EXPECT_TRUE(chunk["choices"][0]["finish_reason"].is_null());
+        EXPECT_EQ(chunk["usage"]["prompt_tokens"], 3);
+        EXPECT_EQ(chunk["usage"]["completion_tokens"], i + 1);
+    }
+    const Json last = Json::parse(lines[3]);
+    EXPECT_EQ(last["choices"][0]["finish_reason"], "length");
+    EXPECT_EQ(last["usage"]["completion_tokens"], 3);
+    EXPECT_EQ(lines[4], "[DONE]");
+}
+
+TEST_F(HttpServerTest, RejectsATokenIdOutsideTheVocabularyWith400) {
+    start(always_11);
+    const Json body = {{"prompt", {1, 32000}}, {"stream", true}};
+    const auto res = client().Post("/v1/completions", body.dump(), "application/json");
+    ASSERT_TRUE(res);
+    EXPECT_EQ(res->status, 400);
+}

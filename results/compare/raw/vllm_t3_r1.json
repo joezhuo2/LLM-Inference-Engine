@@ -1,0 +1,49 @@
+{
+ "system": "vllm",
+ "config": "default",
+ "run": 1,
+ "startup": {
+  "health_s": 61.06177814700095,
+  "ready_s": 61.10913330200128,
+  "footprint_mib": 5698.0,
+  "kv_tokens": 151136.0,
+  "load_s": 6.487631,
+  "compile_s": 0.34,
+  "graphs_s": 3.34,
+  "attention": "FLASH_ATTN"
+ },
+ "command": [
+  "/home/crystalflux/.venvs/llmie-vllm/bin/vllm",
+  "serve",
+  "models/tinyllama",
+  "--host",
+  "127.0.0.1",
+  "--port",
+  "8123",
+  "--dtype",
+  "bfloat16",
+  "--max-num-seqs",
+  "64",
+  "--gpu-memory-utilization",
+  "0.7",
+  "--max-model-len",
+  "2048",
+  "--generation-config",
+  "vllm",
+  "--served-model-name",
+  "default"
+ ],
+ "test": 3,
+ "seed": 1030,
+ "result": {
+  "prompt_tokens": 2040,
+  "ttft_s": [
+   0.1981070700003329,
+   0.19489357300153642,
+   0.20575835800082132,
+   0.19701130099929287,
+   0.19711727700087067
+  ],
+  "ttft_s_median": 0.19711727700087067
+ }
+}

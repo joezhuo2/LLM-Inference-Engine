@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <memory>
 #include <string>
 
@@ -16,6 +17,8 @@ struct GpuBackendOptions {
     int speculate = 0;
     bool speculate_adaptive = false;
     bool prefix_cache = false;
+    double gpu_memory_utilization = 0.0;
+    size_t free_at_start = 0;
 };
 
 std::unique_ptr<Backend> make_gpu_backend(const DeviceWeights& weights,

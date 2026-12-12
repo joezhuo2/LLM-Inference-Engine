@@ -24,6 +24,7 @@ struct HttpOptions {
     std::string model = "tinyllama";
     nlohmann::ordered_json meta = nlohmann::ordered_json::object();
     int max_context = 2048;
+    int32_t vocab = 32000;
     int block_size = kKvBlockSize;
 };
 

@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { PageTitle } from "@/components/page-title";
 import { PageTransition } from "@/components/page-transition";
 import { ResultsStory } from "@/components/results/story";
+import { Comparison } from "@/components/results/comparison";
 import { repoUrl } from "@/content/build-log";
 import { benchRun } from "@/content/results";
 import { batches, environment, format, medianOf, systems } from "@/lib/data";
 import { ogImage } from "@/lib/og";
 import { Glossed } from "@/components/glossed";
 
-const description = "Throughput, time per token, the decode step profile and the roofline of the engine against HuggingFace and llama.cpp, and serving under load against vLLM, all measured on one laptop GPU.";
+const description = "Throughput, time per token, the decode step profile and the roofline of the engine against HuggingFace and llama.cpp, serving under load against vLLM, and seven tests against vLLM and SGLang, all measured on one laptop GPU.";
 
 export const metadata: Metadata = {
   title: "results",
@@ -33,6 +34,7 @@ export default function Results() {
           </p></Glossed>
         </header>
         <ResultsStory />
+        <Comparison />
         <section aria-labelledby="runs" className="space-y-4">
           <h2 id="runs" className="font-serif text-3xl text-text">
             every run

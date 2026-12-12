@@ -1,0 +1,39 @@
+{
+ "system": "sglang",
+ "config": "default",
+ "run": 2,
+ "startup": {
+  "health_s": 65.88472136699966,
+  "ready_s": 66.14425607900012,
+  "footprint_mib": 5982.0,
+  "kv_tokens": 127678.0,
+  "load_s": 0.8,
+  "graphs_prefill_s": 8.87,
+  "graphs_decode_s": 2.16,
+  "attention": "flashinfer",
+  "graphs_s": 11.03
+ },
+ "command": [
+  "/home/crystalflux/.venvs/llmie-sglang/bin/python",
+  "-m",
+  "sglang.launch_server",
+  "--model-path",
+  "models/tinyllama",
+  "--host",
+  "127.0.0.1",
+  "--port",
+  "8124",
+  "--dtype",
+  "bfloat16",
+  "--mem-fraction-static",
+  "0.7",
+  "--max-running-requests",
+  "64",
+  "--context-length",
+  "2048",
+  "--cuda-graph-max-bs-decode",
+  "64",
+  "--enable-metrics"
+ ],
+ "test": 7
+}

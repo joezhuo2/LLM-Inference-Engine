@@ -1,0 +1,52 @@
+{
+ "system": "engine",
+ "config": "default",
+ "run": 3,
+ "startup": {
+  "health_s": 3.0846170040003926,
+  "ready_s": 3.1019528950000677,
+  "footprint_mib": 6030.0,
+  "load_s": 2.06,
+  "graphs_s": 0.5,
+  "kv_tokens": 167808.0
+ },
+ "command": [
+  "build/release/bin/engine",
+  "serve",
+  "--model",
+  "models/tinyllama",
+  "--port",
+  "8125",
+  "--max-batch",
+  "64",
+  "--graphs",
+  "--gpu-memory-utilization",
+  "0.7"
+ ],
+ "test": 4,
+ "seed": 3040,
+ "result": {
+  "requests": 32,
+  "prompt_tokens": 34816,
+  "output_tokens": 1024,
+  "wall_s": 14.017057529999875,
+  "request_throughput": 2.2829327718397603,
+  "output_throughput": 73.05384869887233,
+  "ttft_s_mean": 0.026040293558581715,
+  "ttft_s_p50": 0.023590751041116187,
+  "ttft_s_p90": 0.029395476428432737,
+  "ttft_s_p99": 0.08039535912859593,
+  "tpot_s_mean": 0.010534075800401591,
+  "tpot_s_p50": 0.009704971758090382,
+  "tpot_s_p90": 0.01528934479356981,
+  "tpot_s_p99": 0.016132948957421185,
+  "latency_s_mean": 0.352596643371031,
+  "latency_s_p50": 0.3260175536141423,
+  "latency_s_p90": 0.49945295236258663,
+  "latency_s_p99": 0.5221540713576517,
+  "multi_token_chunks": 0,
+  "first_ttft_s": 0.10075215100005153,
+  "later_ttft_s_p50": 0.02345919689823539,
+  "prefix_tokens": 1024
+ }
+}

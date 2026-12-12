@@ -2,6 +2,11 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## bench/compare-vllm-sglang
+
+- Part A: `engine serve` gets a token-id `POST /v1/completions` route (streaming only, per-request `ignore_eos`, `usage` on every chunk), `--gpu-memory-utilization` with vLLM's meaning, and logs the weight load, graph capture and backend build times; `Request::ignore_eos` lets one request run past EOS in the scheduler. Found while measuring: the server never set `TCP_NODELAY`, so Nagle held back small stream writes and a kept-alive connection lost about 20 ms per request (256 requests at concurrency 64: 11.3 s, 5.9 s with it set); its 128 HTTP worker threads also capped it at 128 open streams, now 512.
+- Part A: `scripts/compare.py` runs seven tests (throughput at concurrency 1 to 64, serving under load, a long prompt, a shared prefix, a long prompt mid-answer, requests running at once at 0.7 of the memory, startup) against the engine, vLLM 0.32.0 and SGLang 1.0.0 through one HTTP client, 3 interleaved runs, and `report` fills `docs/comparison.md` and `results/compare/summary.json`; `scripts/setup_sglang.sh` installs SGLang; the results page shows the comparison.
+
 ## docs/readme-intro
 
 - Part A: README rewritten as an introduction (what the engine does, a short results table, quick start, the site, docs); the full Features table with each run, the goals, the baseline comparison, the roofline and the step-by-step batch-16 history (`scripts/step_sweep.sh`, measured 2026-12-02: 1,054 to 1,551 tokens/s, paged KV fits 100 to about 1,600 requests, continuous batching takes the first token from 4,015 to 126 ms) moved to the new `performance.md`.

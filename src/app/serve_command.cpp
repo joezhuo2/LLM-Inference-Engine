@@ -1,3 +1,4 @@
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
@@ -15,6 +16,7 @@
 
 #if ENGINE_HAS_CUDA
 #include "engine/core/version.h"
+#include "engine/runtime/kv_cache.h"
 #include "engine/runtime/weights.h"
 #include "engine/server/gpu_backend.h"
 #include "engine/server/http_server.h"
@@ -37,6 +39,7 @@ struct Options {
     int speculate = 0;
     bool speculate_adaptive = false;
     bool no_prefix_cache = false;
+    double gpu_memory_utilization = 0.0;
     std::vector<std::string> cors_origins = server::kDefaultCorsOrigins;
     std::vector<std::string> allow_hosts;
     server::SamplingDefaults defaults{};
@@ -81,7 +84,8 @@ server::HttpOptions http_options(const Options& o, const ModelConfig& config) {
             .defaults = o.defaults,
             .model = model_name(o.model),
             .meta = std::move(meta),
-            .max_context = config.max_positions};
+            .max_context = config.max_positions,
+            .vocab = config.vocab};
 }
 
 void run(const Options& o) {
@@ -93,15 +97,25 @@ void run(const Options& o) {
                      "can reach this address can use the GPU\n",
                      o.host.c_str());
 
+    using Seconds = std::chrono::duration<double>;
+    const auto started = std::chrono::steady_clock::now();
+    const size_t free_at_start = device_free_bytes();
     const Tokenizer tokenizer(o.model / "tokenizer.model");
     const DeviceWeights w = load_weights(o.model, nullptr);
-    const auto backend = server::make_gpu_backend(w, {.max_batch = o.max_batch,
-                                                      .graphs = o.graphs,
-                                                      .graph_steps = o.graph_steps,
-                                                      .token_budget = o.token_budget,
-                                                      .speculate = o.speculate,
-                                                      .speculate_adaptive = o.speculate_adaptive,
-                                                      .prefix_cache = !o.no_prefix_cache});
+    const auto loaded = std::chrono::steady_clock::now();
+    std::fprintf(stderr, "loaded weights in %.2f s\n", Seconds(loaded - started).count());
+    const auto backend =
+        server::make_gpu_backend(w, {.max_batch = o.max_batch,
+                                     .graphs = o.graphs,
+                                     .graph_steps = o.graph_steps,
+                                     .token_budget = o.token_budget,
+                                     .speculate = o.speculate,
+                                     .speculate_adaptive = o.speculate_adaptive,
+                                     .prefix_cache = !o.no_prefix_cache,
+                                     .gpu_memory_utilization = o.gpu_memory_utilization,
+                                     .free_at_start = free_at_start});
+    std::fprintf(stderr, "built the KV cache, runner and graphs in %.2f s\n",
+                 Seconds(std::chrono::steady_clock::now() - loaded).count());
     server::ServingLoop loop(
         *backend, [&](std::span<const int32_t> ids) { return tokenizer.decode(ids); },
         w.config.eos_id);
@@ -182,6 +196,12 @@ void add_serve_command(CLI::App& app) {
                   "Turn off prefix caching: by default a request whose prompt starts with whole "
                   "blocks of tokens that are still in the KV cache reuses their keys and values "
                   "and prefills only the rest; the output does not change");
+    cmd->add_option("--gpu-memory-utilization", opts->gpu_memory_utilization,
+                    "Share of the GPU's total memory this process may use, as in vLLM: the KV "
+                    "cache gets the share minus what the process already holds after loading "
+                    "the weights; 0 gives the KV cache 90% of the memory free after loading")
+        ->capture_default_str()
+        ->check(CLI::Range(0.0, 1.0));
     cmd->add_option("--cors-origin", opts->cors_origins,
                     "Origin allowed to call the server from a browser, such as "
                     "https://example.vercel.app; repeat for several (default: "

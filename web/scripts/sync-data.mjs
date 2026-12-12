@@ -228,4 +228,6 @@ const speculativeExample = existsSync(speculativeFile) ? JSON.parse(readFileSync
 writeFileSync(join(dataDir, "speculative_example.json"), JSON.stringify(speculativeExample));
 const prefix = readPrefix();
 writeFileSync(join(dataDir, "prefix.json"), JSON.stringify(prefix));
+const compareFile = join(results, "compare/summary.json");
+writeFileSync(join(dataDir, "compare.json"), existsSync(compareFile) ? readFileSync(compareFile, "utf8") : "{}");
 console.log(`sync-data: ${summaries.length} summaries, ${traces.length} traces, ${profiling.length} profiling sections, ${resultsDoc.sections.length} results sections, ${Object.keys(decodeSteps).length} decode step profiles, ${Object.keys(launchGaps).length} launch gap lines, KV replay ${kvReplay.steps?.length ?? 0} steps, KV demo ${kvDemo.requests?.length ?? 0} requests, sampling logits ${samplingLogits.contexts?.length ?? 0} contexts, ${onchip.length} on-chip rows, prefix cache ${prefix.rows.length} settings, environment ${environment.commit ?? "missing"}`);

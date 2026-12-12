@@ -21,6 +21,7 @@ struct Request {
     std::vector<int32_t> output{};
     RequestState state = RequestState::Waiting;
     int preemptions = 0;
+    bool ignore_eos = false;
     Clock::time_point arrived{}, first_token{}, finished{};
 
     int64_t length() const { return int64_t(prompt.size() + output.size()); }

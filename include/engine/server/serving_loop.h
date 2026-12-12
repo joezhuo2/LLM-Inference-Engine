@@ -25,6 +25,8 @@ struct Submission {
     int max_tokens = 1;
     SamplingParams params{};
     std::vector<std::string> stop{};
+    bool ignore_eos = false;
+    bool token_events = false;
 };
 
 struct TokenEvent {
@@ -95,6 +97,7 @@ private:
         Clock::time_point arrived{}, first_token{};
         int generated = 0;
         int delivered = 0;
+        bool token_events = false;
         bool done = false;
     };
 

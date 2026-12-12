@@ -261,3 +261,19 @@ TEST(ServingLoop, ServesRequestsSubmittedFromManyThreadsWhileItRuns) {
     clients.clear();
     for (int c = 0; c < 16; ++c) EXPECT_EQ(tokens[c], 5 + c) << c;
 }
+
+TEST(ServingLoop, IgnoreEosRunsPastEosAndTokenEventsCountEveryToken) {
+    ScriptedBackend backend([](const Request& r) { return r.output.size() == 1 ? kEos : 12; });
+    ServingLoop loop(backend, word_decode, kEos);
+    Submission s = ask(5, 4);
+    s.ignore_eos = true;
+    s.token_events = true;
+    const Ticket t = loop.submit(std::move(s));
+    run_until_idle(loop);
+    const auto events = drain(t);
+    ASSERT_EQ(events.size(), 5u);
+    for (int i = 0; i < 4; ++i) EXPECT_EQ(events[size_t(i)].completion_tokens, i + 1);
+    EXPECT_EQ(events[1].text, "");
+    EXPECT_EQ(events[4].finish, FinishReason::Length);
+    EXPECT_EQ(events[4].completion_tokens, 4);
+}

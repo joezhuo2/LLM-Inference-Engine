@@ -90,15 +90,8 @@ const char* reason_name(FinishReason reason) {
     return reason == FinishReason::Stop ? "stop" : "length";
 }
 
-}  // namespace
-
-ChatRequest parse_chat_request(std::string_view body, const SamplingDefaults& defaults) {
-    const Json j = Json::parse(body, nullptr, false);
-    if (j.is_discarded()) reject("the body is not valid JSON");
-    if (!j.is_object()) reject("the body must be a JSON object");
-
-    ChatRequest r;
-    r.messages = parse_messages(j);
+template <typename Parsed>
+void parse_sampling(const Json& j, const SamplingDefaults& defaults, Parsed& r) {
     if (const auto max_tokens = integer(j, "max_tokens")) {
         if (*max_tokens < 1 || *max_tokens > INT32_MAX) reject("\"max_tokens\" must be positive");
         r.max_tokens = int(*max_tokens);
@@ -114,8 +107,47 @@ ChatRequest parse_chat_request(std::string_view body, const SamplingDefaults& de
     } catch (const std::invalid_argument& e) {
         reject(e.what());
     }
+}
+
+}  // namespace
+
+ChatRequest parse_chat_request(std::string_view body, const SamplingDefaults& defaults) {
+    const Json j = Json::parse(body, nullptr, false);
+    if (j.is_discarded()) reject("the body is not valid JSON");
+    if (!j.is_object()) reject("the body must be a JSON object");
+
+    ChatRequest r;
+    r.messages = parse_messages(j);
+    parse_sampling(j, defaults, r);
     r.stop = parse_stop(j);
     r.stream = parse_stream(j);
+    return r;
+}
+
+CompletionRequest parse_completion_request(std::string_view body, const SamplingDefaults& defaults,
+                                           int32_t vocab) {
+    const Json j = Json::parse(body, nullptr, false);
+    if (j.is_discarded()) reject("the body is not valid JSON");
+    if (!j.is_object()) reject("the body must be a JSON object");
+    const Json* stream = field(j, "stream");
+    if (!stream || !stream->is_boolean() || !stream->get<bool>())
+        reject("/v1/completions only streams; send \"stream\": true");
+
+    CompletionRequest r;
+    const Json* prompt = field(j, "prompt");
+    if (!prompt || !prompt->is_array() || prompt->empty())
+        reject("\"prompt\" must be a non-empty array of token ids");
+    for (const Json& id : *prompt) {
+        if (!id.is_number_integer() || id.get<int64_t>() < 0 || id.get<int64_t>() >= vocab)
+            reject("every token id in \"prompt\" must be an integer in [0, " +
+                   std::to_string(vocab) + ")");
+        r.prompt.push_back(int32_t(id.get<int64_t>()));
+    }
+    parse_sampling(j, defaults, r);
+    if (const Json* ignore = field(j, "ignore_eos")) {
+        if (!ignore->is_boolean()) reject("\"ignore_eos\" must be true or false");
+        r.ignore_eos = ignore->get<bool>();
+    }
     return r;
 }
 
@@ -166,6 +198,24 @@ nlohmann::ordered_json completion_json(const Completion& c, const std::string& t
               {"completion_tokens", completion_tokens},
               {"total_tokens", prompt_tokens + completion_tokens}}},
             {"engine", {{"seq_id", c.seq}, {"step", step}}}};
+}
+
+nlohmann::ordered_json text_chunk(const Completion& c, const std::string& text,
+                                  std::optional<FinishReason> reason, int prompt_tokens,
+                                  int completion_tokens) {
+    return {
+        {"id", "cmpl-" + std::to_string(c.seq)},
+        {"object", "text_completion"},
+        {"created", c.created},
+        {"model", c.model},
+        {"choices",
+         {{{"index", 0},
+           {"text", text},
+           {"finish_reason", reason ? nlohmann::ordered_json(reason_name(*reason)) : nullptr}}}},
+        {"usage",
+         {{"prompt_tokens", prompt_tokens},
+          {"completion_tokens", completion_tokens},
+          {"total_tokens", prompt_tokens + completion_tokens}}}};
 }
 
 nlohmann::ordered_json error_json(const std::string& message) {

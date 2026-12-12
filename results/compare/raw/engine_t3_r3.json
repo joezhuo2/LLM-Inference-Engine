@@ -1,0 +1,39 @@
+{
+ "system": "engine",
+ "config": "default",
+ "run": 3,
+ "startup": {
+  "health_s": 3.0846170040003926,
+  "ready_s": 3.1019528950000677,
+  "footprint_mib": 6030.0,
+  "load_s": 2.06,
+  "graphs_s": 0.5,
+  "kv_tokens": 167808.0
+ },
+ "command": [
+  "build/release/bin/engine",
+  "serve",
+  "--model",
+  "models/tinyllama",
+  "--port",
+  "8125",
+  "--max-batch",
+  "64",
+  "--graphs",
+  "--gpu-memory-utilization",
+  "0.7"
+ ],
+ "test": 3,
+ "seed": 3030,
+ "result": {
+  "prompt_tokens": 2040,
+  "ttft_s": [
+   0.20432021700071346,
+   0.20661335899967526,
+   0.20955498600051214,
+   0.2085653390004154,
+   0.2071745209996152
+  ],
+  "ttft_s_median": 0.2071745209996152
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "system": "vllm",
+ "config": "default",
+ "run": 2,
+ "startup": {
+  "health_s": 59.889682032000565,
+  "ready_s": 59.93493046700132,
+  "footprint_mib": 5698.0,
+  "kv_tokens": 151136.0,
+  "load_s": 6.494763,
+  "compile_s": 0.31,
+  "graphs_s": 3.31,
+  "attention": "FLASH_ATTN"
+ },
+ "command": [
+  "/home/crystalflux/.venvs/llmie-vllm/bin/vllm",
+  "serve",
+  "models/tinyllama",
+  "--host",
+  "127.0.0.1",
+  "--port",
+  "8123",
+  "--dtype",
+  "bfloat16",
+  "--max-num-seqs",
+  "64",
+  "--gpu-memory-utilization",
+  "0.7",
+  "--max-model-len",
+  "2048",
+  "--generation-config",
+  "vllm",
+  "--served-model-name",
+  "default"
+ ],
+ "test": 7
+}
