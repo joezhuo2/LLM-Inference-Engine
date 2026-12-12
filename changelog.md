@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## web/results-roadmap
+
+- Part A: the results page is one scrolling story of 18 steps: the seven vLLM and SGLang tests are steps 10 to 16, each with its test's description and a pinned chart (throughput and goodput as lines, the rest as grouped bars), and "every run" (bars of tokens/s, TPOT on hover) and "reproduce" are steps 17 and 18; the tables below the story are gone. The tokens/s and TPOT axes of steps 2 and 3 now fit the data, so HuggingFace's batch 2 and 4 TPOT points are no longer cut off at 40 ms.
+
 ## bench/compare-vllm-sglang
 
 - Part A: `engine serve` gets a token-id `POST /v1/completions` route (streaming only, per-request `ignore_eos`, `usage` on every chunk), `--gpu-memory-utilization` with vLLM's meaning, and logs the weight load, graph capture and backend build times; `Request::ignore_eos` lets one request run past EOS in the scheduler. Found while measuring: the server never set `TCP_NODELAY`, so Nagle held back small stream writes and a kept-alive connection lost about 20 ms per request (256 requests at concurrency 64: 11.3 s, 5.9 s with it set); its 128 HTTP worker threads also capped it at 128 open streams, now 512.
