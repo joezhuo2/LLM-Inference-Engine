@@ -20,6 +20,7 @@ import {
   loadValue,
   nearTies,
   type Provenance,
+  type Series,
   profileB16Run,
   profileRun,
   opRank,
@@ -39,9 +40,12 @@ import {
   valueAt,
   workload,
 } from "@/content/results";
+import { repoUrl } from "@/content/build-log";
+import { cell, compare, compareRates, compareRun, compareSeries, compareValue, concurrency } from "@/content/compare";
 import { ceilings } from "@/lib/data";
 import { usePrefersReducedMotion } from "@/lib/reduced-motion";
 import { type Axis, Legend, LineChart, type Stat, Stats } from "./line-chart";
+import { BarLegend, RunBars } from "./run-bars";
 import { Scoreboard } from "./scoreboard";
 import { GroupLegend, StepBars } from "./step-bars";
 
@@ -63,8 +67,13 @@ const longest = contextPrompts[contextPrompts.length - 1];
 const { eager, graphs, b16 } = stepRows;
 
 const batchAxis: Axis = { kind: "log", min: 0.85, max: 19, ticks: batchSizes, format: String, title: "max batch (concurrent requests)" };
-const tpsAxis: Axis = { kind: "linear", min: 0, max: 2000, ticks: [0, 500, 1000, 1500, 2000], format: (v) => n(v), title: "output tokens/s" };
-const tpotAxis: Axis = { kind: "linear", min: 0, max: 40, ticks: [0, 10, 20, 30, 40], format: String, title: "ms per output token (TPOT p50)" };
+function fitAxis(series: Series[], step: number, title: string): Axis {
+  const max = Math.ceil(Math.max(...series.flatMap((s) => s.values.filter((v): v is number => v !== undefined))) / step) * step;
+  return { kind: "linear", min: 0, max, ticks: Array.from({ length: max / step + 1 }, (_, i) => i * step), format: (v) => n(v), title };
+}
+
+const tpsAxis = fitAxis(throughput, 500, "output tokens/s");
+const tpotAxis = fitAxis(tpot, 10, "ms per output token (TPOT p50)");
 const contextAxis: Axis = { kind: "linear", min: 0, max: 2048, ticks: contextPrompts, format: (v) => n(v), title: "prompt tokens, batch 1" };
 const contextY: Axis = { kind: "linear", min: 0, max: 16, ticks: [0, 4, 8, 12, 16], format: String, title: "ms per output token (TPOT p50, mean of 2 runs)" };
 const intensityAxis: Axis = { kind: "log", min: 0.5, max: 200, ticks: [1, 10, 100], format: String, title: "FLOP per byte of DRAM traffic" };
@@ -97,7 +106,236 @@ function Roof({ sx, sy }: { sx: (v: number) => number; sy: (v: number) => number
   );
 }
 
-const views = ["score", "bench", "bench", "context", "profile", "profile", "roof", "goodput", "tail"] as const;
+const ms1 = (v: number) => `${n(v, 1)} ms`;
+const sec = (v: number) => `${n(v, 1)} s`;
+const pick3 = (series: Series[], i: number, label: (s: Series) => string, digits: number, suffix: string): Stat[] =>
+  series.map((s) => ({ label: label(s), value: compareValue(series, s.id, i), digits, suffix }));
+
+type Chapter = { step: StoryStep; figure: ReactNode };
+
+function compareChapters(): Chapter[] {
+  const c = compare;
+  if (!c) return [];
+  const env = c.environment;
+  const group = "vLLM and SGLang";
+  const cc = concurrency.map(Number);
+  const t1 = compareSeries(
+    (sy) => concurrency.map((k) => cell(c.t1[sy][k]?.output_throughput)),
+    (sy) => concurrency.map((k) => `TPOT p50 ${n(cell(c.t1[sy][k]?.tpot_s_p50, 1e3) ?? 0, 1)} ms`),
+  );
+  const t2 = compareSeries(
+    (sy) => compareRates.map((q) => cell(c.t2[sy][q].goodput)),
+    (sy) => compareRates.map((q) => `TTFT p99 ${n(cell(c.t2[sy][q].ttft_s_p99, 1e3) ?? 0)} ms, TPOT p50 ${n(cell(c.t2[sy][q].tpot_s_p50, 1e3) ?? 0, 1)} ms`),
+  );
+  const rates = compareRates.map(Number);
+  const t3 = compareSeries((sy) => [cell(c.t3[sy], 1e3)]);
+  const t4 = compareSeries((sy) => [cell(c.t4[sy].nocache.ttft_s_p50, 1e3), cell(c.t4[sy].default.ttft_s_p50, 1e3)]);
+  const t5 = compareSeries((sy) => [cell(c.t5[sy].long_ttft_s, 1e3), cell(c.t5[sy].gap_s_p99, 1e3), cell(c.t5[sy].gap_s_max, 1e3)]);
+  const t6 = compareSeries(
+    (sy) => [cell(c.t6[sy].peak_running), cell(c.t6[sy].preemptions)],
+    (sy) => {
+      const note = `${n(cell(c.t6[sy].kv_tokens) ?? 0)} KV tokens, ${n((cell(c.t6[sy].footprint_mib) ?? 0) / 1024, 2)} GiB`;
+      return [note, note];
+    },
+  );
+  const t7 = compareSeries((sy) => [cell(c.t7[sy].ready_s), cell(c.t7[sy].load_s), cell(c.t7[sy].graphs_s)]);
+  const kv = compareSeries((sy) => [cell(c.t6[sy].kv_tokens)]);
+  const last = cc.length - 1;
+  const top = rates.length - 1;
+  const at = (series: Series[], id: string, i = 0) => compareValue(series, id, i);
+  const bars = (series: Series[], groups: string[], axis: Axis, label: string, value: (v: number) => string, xTitle: string) => (
+    <RunBars label={label} groups={groups} xTitle={xTitle} yAxis={axis} series={series} heading={(i) => groups[i]} value={value} />
+  );
+  return [
+    {
+      step: {
+        id: "vs-throughput",
+        group,
+        title: "throughput at concurrency 1, 4, 16 and 64",
+        body: (
+          <>
+            <p>
+              Seven tests put the engine next to vLLM {env.vllm.split(" ")[0]} and SGLang {env.sglang.split(" ")[0]}: one Python client
+              streams token ids to all three servers over HTTP, TinyLlama in BF16, 0.7 of the GPU&apos;s memory each, median of{" "}
+              {env.runs} runs. Method and caveats are in{" "}
+              <a href={`${repoUrl}/blob/main/docs/comparison.md`} className="link-underline text-accent">
+                docs/comparison.md
+              </a>
+              .
+            </p>
+            <p>
+              The first: 64 prompt and 64 output tokens per request, output tokens per second with C requests in flight. With one in
+              flight the engine makes <Num>{n(at(t1, "engine"), 1)}</Num> tokens/s against <Num>{n(at(t1, "vllm"), 1)}</Num> for vLLM;
+              at 64 it makes <Num>{n(at(t1, "engine", last))}</Num> against <Num>{n(at(t1, "vllm", last))}</Num> and{" "}
+              <Num>{n(at(t1, "sglang", last))}</Num> for SGLang.
+            </p>
+          </>
+        ),
+      },
+      figure: (
+        <>
+          <Legend series={t1} />
+          <LineChart
+            view="vs-throughput"
+            label="Output tokens per second against requests in flight for the engine, vLLM and SGLang"
+            xs={cc}
+            xAxis={{ kind: "log", min: 0.8, max: 80, ticks: cc, format: String, title: "requests in flight" }}
+            yAxis={fitAxis(t1, 1000, "output tokens/s")}
+            series={t1}
+            heading={(i) => `${cc[i]} in flight`}
+            value={(v) => `${v.toFixed(1)} tok/s`}
+          />
+          <Stats stats={pick3(t1, last, (s) => `${s.label}, 64 in flight`, 0, " tok/s")} />
+        </>
+      ),
+    },
+    {
+      step: {
+        id: "vs-load",
+        group,
+        title: "serving under load",
+        body: (
+          <p>
+            Poisson arrivals, 16 to 512 prompt and 16 to 256 output tokens. Goodput counts the requests per second with TTFT at most
+            500 ms and TPOT at most 50 ms; hover a rate for the tail TTFT and the median TPOT. At {rates[top]} requests/s offered the
+            engine&apos;s goodput is <Num>{n(at(t2, "engine", top), 2)}</Num>, vLLM&apos;s <Num>{n(at(t2, "vllm", top), 2)}</Num> and
+            SGLang&apos;s <Num>{n(at(t2, "sglang", top), 2)}</Num>.
+          </p>
+        ),
+      },
+      figure: (
+        <>
+          <Legend series={t2} />
+          <LineChart
+            view="vs-load"
+            label="Goodput against offered load for the engine, vLLM and SGLang"
+            xs={rates}
+            xAxis={{ kind: "linear", min: 0.5, max: rates[top] + 0.5, ticks: rates, format: String, title: "offered load (requests per second, Poisson)" }}
+            yAxis={fitAxis(t2, 2, "goodput (requests/s meeting TTFT 500 ms, TPOT 50 ms)")}
+            series={t2}
+            heading={(i) => `${rates[i]} requests/s offered`}
+            value={(v) => `${v.toFixed(2)} req/s`}
+          />
+          <Stats stats={pick3(t2, top, (s) => `${s.label}, at ${rates[top]}`, 2, " req/s")} />
+        </>
+      ),
+    },
+    {
+      step: {
+        id: "vs-long-prompt",
+        group,
+        title: "a long prompt",
+        body: (
+          <p>
+            Time to the first token of a 2,040-token prompt, one request at a time: all prefill, no batching. The engine takes{" "}
+            <Num>{ms1(at(t3, "engine"))}</Num>, vLLM <Num>{ms1(at(t3, "vllm"))}</Num> and SGLang <Num>{ms1(at(t3, "sglang"))}</Num>.
+          </p>
+        ),
+      },
+      figure: (
+        <>
+          <BarLegend series={t3} />
+          {bars(t3, ["2,040-token prompt"], fitAxis(t3, 50, "TTFT (ms)"), "Time to first token of a 2,040-token prompt for the engine, vLLM and SGLang", ms1, "one request at a time")}
+          <Stats stats={pick3(t3, 0, (s) => s.label, 1, " ms")} />
+        </>
+      ),
+    },
+    {
+      step: {
+        id: "vs-prefix",
+        group,
+        title: "a shared system prompt",
+        body: (
+          <p>
+            32 requests at 2 per second sharing a 1,024-token prefix, each with 64 tokens of its own, with each server&apos;s prefix cache
+            off and on. With the cache on, the median TTFT is <Num>{ms1(at(t4, "engine", 1))}</Num> for the engine,{" "}
+            <Num>{ms1(at(t4, "vllm", 1))}</Num> for vLLM and <Num>{ms1(at(t4, "sglang", 1))}</Num> for SGLang, against{" "}
+            <Num>{ms1(at(t4, "engine", 0))}</Num>, <Num>{ms1(at(t4, "vllm", 0))}</Num> and <Num>{ms1(at(t4, "sglang", 0))}</Num> without it.
+          </p>
+        ),
+      },
+      figure: (
+        <>
+          <BarLegend series={t4} />
+          {bars(t4, ["cache off", "cache on"], fitAxis(t4, 25, "TTFT p50 (ms)"), "Median time to first token with the prefix cache off and on for the engine, vLLM and SGLang", ms1, "prefix cache")}
+          <Stats stats={pick3(t4, 1, (s) => `${s.label}, cache on`, 1, " ms")} />
+        </>
+      ),
+    },
+    {
+      step: {
+        id: "vs-mid-answer",
+        group,
+        title: "a long prompt arriving mid-answer",
+        body: (
+          <p>
+            A 1,917-token prompt arrives while 15 short requests decode, with a token budget of 512 in all three, and the short
+            requests&apos; tokens are timed. The largest gap between two of their tokens is <Num>{ms1(at(t5, "engine", 2))}</Num> for the
+            engine, <Num>{ms1(at(t5, "vllm", 2))}</Num> for vLLM and <Num>{ms1(at(t5, "sglang", 2))}</Num> for SGLang.
+          </p>
+        ),
+      },
+      figure: (
+        <>
+          <BarLegend series={t5} />
+          {bars(t5, ["long prompt TTFT", "gap p99", "largest gap"], fitAxis(t5, 50, "ms"), "Long prompt TTFT and the gaps between the short requests' tokens for the engine, vLLM and SGLang", ms1, "while 15 short requests decode")}
+          <Stats stats={pick3(t5, 2, (s) => `${s.label}, largest gap`, 0, " ms")} />
+        </>
+      ),
+    },
+    {
+      step: {
+        id: "vs-running",
+        group,
+        title: "requests running at once",
+        body: (
+          <p>
+            192 requests of 1,536 prompt and 256 output tokens arrive at once, with room for 256 sequences and 0.7 of the memory. The
+            engine fits <Num>{n(at(kv, "engine"))}</Num> KV tokens and runs up to <Num>{n(at(t6, "engine"))}</Num> requests together,
+            vLLM <Num>{n(at(kv, "vllm"))}</Num> and <Num>{n(at(t6, "vllm"))}</Num>, SGLang <Num>{n(at(kv, "sglang"))}</Num> and{" "}
+            <Num>{n(at(t6, "sglang"))}</Num>. Hover for each one&apos;s VRAM.
+          </p>
+        ),
+      },
+      figure: (
+        <>
+          <BarLegend series={t6} />
+          {bars(t6, ["peak running", "preemptions"], fitAxis(t6, 20, "requests"), "Peak running requests and preemptions for the engine, vLLM and SGLang", (v) => n(v), "192 requests at once")}
+          <Stats stats={kv.map((s) => ({ label: `${s.label}, KV tokens`, value: compareValue(kv, s.id, 0), digits: 0 }))} />
+        </>
+      ),
+    },
+    {
+      step: {
+        id: "vs-startup",
+        group,
+        title: "startup",
+        body: (
+          <p>
+            Launch to the first answered request, with warm compile caches; weights and graph times come from each server&apos;s log.
+            The engine is ready in <Num>{sec(at(t7, "engine"))}</Num>, vLLM in <Num>{sec(at(t7, "vllm"))}</Num> and SGLang in{" "}
+            <Num>{sec(at(t7, "sglang"))}</Num>.
+          </p>
+        ),
+      },
+      figure: (
+        <>
+          <BarLegend series={t7} />
+          {bars(t7, ["ready", "weights", "graphs and compile"], fitAxis(t7, 10, "seconds"), "Startup, weight loading and graph capture times for the engine, vLLM and SGLang", sec, "launch to first answer")}
+          <Stats stats={pick3(t7, 0, (s) => `${s.label}, ready`, 1, " s")} />
+        </>
+      ),
+    },
+  ];
+}
+
+
+const rebuilt = [
+  { what: "benchmark CSVs", where: "results/*_summary.csv" },
+  { what: "three decode step profiles", where: "eager, CUDA Graphs, batch 16" },
+  { what: "the roofline", where: "scripts/roofline.py" },
+  { what: "generated parts of results.md", where: "tables and charts" },
+];
 
 function benchStats(metric: "tps" | "tpot"): Stat[] {
   if (metric === "tps") {
@@ -141,6 +379,8 @@ function SloLine({ sx, sy }: { sx: (v: number) => number; sy: (v: number) => num
 }
 
 function View({ step }: { step: number }) {
+  const chapter = chapters.find((c) => c.step.id === views[step]);
+  if (chapter) return chapter.figure;
   switch (views[step]) {
     case "goodput":
       return (
@@ -188,6 +428,51 @@ function View({ step }: { step: number }) {
             ]}
           />
         </>
+      );
+    case "runs":
+      return (
+        <>
+          <BarLegend series={runSeries} />
+          <RunBars
+            label="Output tokens per second at every max batch for four systems, with the median time per output token of each run"
+            groups={batchSizes.map(String)}
+            xTitle="max batch (concurrent requests)"
+            yAxis={tpsAxis}
+            series={runSeries}
+            heading={(i) => `max batch ${batchSizes[i]}`}
+            value={(v) => `${v.toFixed(1)} tok/s`}
+          />
+          <Stats
+            stats={[
+              { label: "graphs, batch 16", value: tps("engine_graphs", 16), digits: 1, suffix: " tok/s" },
+              { label: "llama.cpp, batch 16", value: tps("llamacpp", 16), digits: 1, suffix: " tok/s" },
+              { label: "HF, batch 16", value: tps("hf", 16), digits: 1, suffix: " tok/s" },
+            ]}
+          />
+        </>
+      );
+    case "reproduce":
+      return (
+        <div className="flex h-full flex-col justify-center gap-4 text-[11px]">
+          <pre className="rounded border border-border bg-bg p-3 font-mono text-sm text-text">
+            <span className="text-muted">$ </span>scripts/reproduce.sh
+          </pre>
+          <ul className="space-y-2">
+            {rebuilt.map((r) => (
+              <li key={r.what} className="flex items-baseline justify-between gap-4 border-b border-border pb-2">
+                <span className="text-text">{r.what}</span>
+                <span className="text-muted">{r.where}</span>
+              </li>
+            ))}
+          </ul>
+          <Stats
+            stats={[
+              { label: "commands", value: 1, digits: 0 },
+              { label: "about", value: 10, digits: 0, suffix: " min" },
+              { label: "systems measured", value: throughput.length, digits: 0 },
+            ]}
+          />
+        </div>
       );
     case "score":
       return <Scoreboard criteria={scoreboard} />;
@@ -305,7 +590,6 @@ function Source({ p }: { p: Provenance }) {
   );
 }
 
-const sources = [benchRun, benchRun, benchRun, contextRun, profileRun, profileB16Run, { ...benchRun, source: "results.md, Roofline (scripts/roofline.py)" }, loadProvenance, loadProvenance];
 
 function Story({ to, children }: { to: string; children: ReactNode }) {
   return (
@@ -316,6 +600,33 @@ function Story({ to, children }: { to: string; children: ReactNode }) {
 }
 
 const Num = ({ children }: { children: ReactNode }) => <span className="text-text">{children}</span>;
+
+const chapters = compareChapters();
+
+const views = ["score", "bench", "bench", "context", "profile", "profile", "roof", "goodput", "tail", ...chapters.map((c) => c.step.id), "runs", "reproduce"];
+
+const sources: Provenance[] = [
+  benchRun,
+  benchRun,
+  benchRun,
+  contextRun,
+  profileRun,
+  profileB16Run,
+  { ...benchRun, source: "results.md, Roofline (scripts/roofline.py)" },
+  loadProvenance,
+  loadProvenance,
+  ...chapters.map(() => compareRun ?? benchRun),
+  benchRun,
+  benchRun,
+];
+
+const runSeries: Series[] = throughput.map((s) => ({
+  ...s,
+  notes: s.values.map((_, i) => {
+    const t = tpot.find((x) => x.id === s.id)?.values[i];
+    return t === undefined ? undefined : `${t.toFixed(2)} ms per token`;
+  }),
+}));
 
 const steps: StoryStep[] = [
   {
@@ -488,6 +799,38 @@ const steps: StoryStep[] = [
           vLLM&apos;s tail stays at <Num>{n(loadValue(ttftTailSeries, "vllm", gapAt))} ms</Num>. Past its peak the
           engine&apos;s queue grows whatever the budget: chunks move prefill work between steps but do not shrink it, and
           with the <Story to="/kernels/flash-prefill">FlashAttention prefill</Story> kernel prefill is the smaller part of a loaded run. The rest of the gap is the decode step at a batch of 16, not scheduling.
+        </p>
+      </>
+    ),
+  },
+  ...chapters.map((c) => c.step),
+  {
+    id: "runs",
+    title: "every run",
+    body: (
+      <>
+        <p>
+          All four systems side by side at every max batch: output tokens per second for each. Hover or focus a batch for its median time per output token too. Workload: {workload}.
+        </p>
+        <p>
+          At batch 16 the engine with CUDA Graphs makes <Num>{n(tps("engine_graphs", 16), 1)}</Num> tokens/s, llama.cpp{" "}
+          <Num>{n(tps("llamacpp", 16), 1)}</Num> and HuggingFace <Num>{n(tps("hf", 16), 1)}</Num>.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "reproduce",
+    title: "reproduce",
+    body: (
+      <>
+        <p>
+          One script rebuilds the benchmark CSVs, the three decode step profiles, the roofline and the generated parts of
+          results.md, in about 10 minutes, plugged in and with no other GPU program running.
+        </p>
+        <p>
+          Every number on this page is read from <code className="font-mono text-text">results/</code> and results.md when
+          the site is built, so a fresh run changes the charts with it.
         </p>
       </>
     ),
