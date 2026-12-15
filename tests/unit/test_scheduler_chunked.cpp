@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <random>
 #include <set>
 #include <span>
@@ -13,12 +14,14 @@
 
 using engine::ChunkedStep;
 using engine::Clock;
+using engine::kDefaultTokenBudget;
 using engine::PrefillChunk;
 using engine::Request;
 using engine::RequestState;
 using engine::Scheduler;
 using engine::SchedulerConfig;
 using engine::SeqId;
+using engine::token_budget_or_default;
 
 namespace {
 
@@ -577,4 +580,12 @@ TEST(SchedulerChunked, RandomRunsWithPreemptionMatchAlone) {
         for (const auto& [id, count] : most) preempted += count;
     }
     EXPECT_GT(preempted, 0);
+}
+
+TEST(SchedulerChunked, TheDefaultBudgetCoversTheBatchAndZeroStaysWholePrompt) {
+    EXPECT_EQ(token_budget_or_default(std::nullopt, 16), kDefaultTokenBudget);
+    EXPECT_EQ(token_budget_or_default(std::nullopt, 1024), 1024);
+    EXPECT_EQ(token_budget_or_default(std::nullopt, 0), 0);
+    EXPECT_EQ(token_budget_or_default(0, 16), 0);
+    EXPECT_EQ(token_budget_or_default(64, 16), 64);
 }

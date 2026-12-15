@@ -55,7 +55,7 @@ struct Options {
     int max_batch = 0;
     bool graphs = false;
     int graph_steps = 2;
-    int token_budget = 0;
+    std::optional<int> token_budget;
     int speculate = 0;
     bool speculate_adaptive = false;
     bool no_prefix_cache = false;
@@ -158,13 +158,14 @@ void run(const Options& o) {
     const DeviceWeights w = load_weights(o.model, nullptr);
     const int32_t eos_id = o.stop_at_eos ? w.config.eos_id : -1;
     const bool batched = o.max_batch > 0;
+    const int token_budget = token_budget_or_default(o.token_budget, o.max_batch);
     if (o.graphs && !batched)
         throw std::invalid_argument("--graphs needs --max-batch of at least 1");
     if (!o.trace.empty() && !batched)
         throw std::invalid_argument("--trace needs --max-batch of at least 1");
-    if (o.token_budget > 0 && !batched)
+    if (token_budget > 0 && !batched)
         throw std::invalid_argument("--token-budget needs --max-batch of at least 1");
-    if (o.token_budget > 0 && o.token_budget < o.max_batch)
+    if (token_budget > 0 && token_budget < o.max_batch)
         throw std::invalid_argument("--token-budget must be at least --max-batch");
     if (o.speculate > 0 && !batched)
         throw std::invalid_argument("--speculate needs --max-batch of at least 1");
@@ -207,7 +208,7 @@ void run(const Options& o) {
         if (o.graphs) owned_stream.emplace();
         cache.emplace(w.config, num_blocks, kKvBlockSize);
         paged_runner.emplace(w.config, w.weights, *cache,
-                             std::max<int64_t>(max_prefill, o.token_budget), o.max_batch, context,
+                             std::max<int64_t>(max_prefill, token_budget), o.max_batch, context,
                              o.graphs ? owned_stream->stream : nullptr);
         paged_runner->set_flash_prefill(o.prefill_attention == "flash");
         sampler.emplace(o.max_batch);
@@ -229,7 +230,7 @@ void run(const Options& o) {
             });
         return run_batched(scheduler, *paged_runner, *sampler, load, start,
                            graphs ? &*graphs : nullptr,
-                           timed && !o.trace.empty() ? &steps : nullptr, o.token_budget);
+                           timed && !o.trace.empty() ? &steps : nullptr, token_budget);
     };
     if (o.warmup > 0) {
         WorkloadConfig warm = wc;
@@ -293,7 +294,7 @@ void run(const Options& o) {
         fields.emplace_back("steps", std::to_string(stats.steps));
         fields.emplace_back("prefill_steps", std::to_string(stats.prefill_steps));
         fields.emplace_back("preemptions", std::to_string(preemptions));
-        fields.emplace_back("token_budget", std::to_string(o.token_budget));
+        fields.emplace_back("token_budget", std::to_string(token_budget));
         fields.emplace_back("graph_steps", std::to_string(o.graphs ? o.graph_steps : 0));
         fields.emplace_back("prefill_attention", o.prefill_attention);
         fields.emplace_back("speculate", std::to_string(o.speculate));
@@ -322,7 +323,7 @@ void run(const Options& o) {
         meta["max_batch"] = o.max_batch;
         meta["graphs"] = o.graphs;
         meta["graph_steps"] = o.graphs ? o.graph_steps : 0;
-        meta["token_budget"] = o.token_budget;
+        meta["token_budget"] = token_budget;
         meta["speculate"] = o.speculate;
         meta["speculate_adaptive"] = o.speculate_adaptive;
         meta["draft_model"] = o.draft_model.filename().string();
@@ -410,8 +411,7 @@ void add_bench_command(CLI::App& app) {
     cmd->add_option("--token-budget", opts->token_budget,
                     "Chunked prefill: at most this many tokens per step, decode rows first and "
                     "prompts split across steps; at least --max-batch; 0 keeps whole-prompt "
-                    "prefill steps")
-        ->capture_default_str()
+                    "prefill steps (default: 512, or --max-batch if that is larger)")
         ->check(CLI::NonNegativeNumber);
     cmd->add_option("--speculate", opts->speculate,
                     "Speculative decoding by prompt lookup: guess up to this many next tokens per "

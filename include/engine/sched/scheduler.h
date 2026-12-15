@@ -1,8 +1,10 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <optional>
 #include <span>
 #include <unordered_map>
 #include <vector>
@@ -12,6 +14,13 @@
 #include "engine/sched/request.h"
 
 namespace engine {
+
+inline constexpr int kDefaultTokenBudget = 512;
+
+constexpr int token_budget_or_default(std::optional<int> asked, int max_batch) {
+    if (asked) return *asked;
+    return max_batch > 0 ? std::max(kDefaultTokenBudget, max_batch) : 0;
+}
 
 struct SchedulerConfig {
     int num_blocks = 0;
