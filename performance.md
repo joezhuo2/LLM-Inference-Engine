@@ -88,7 +88,7 @@ Output tokens per second at max batch 16 after each step, every commit built and
 | Paged attention v2 (online softmax, 8 lanes per key) | 908e0eb | Oct 20 | 1,455.7 | +30.3% |
 | Tuned fused norm | cded25e | Oct 20 | 1,480.1 | +1.7% |
 | Split attention for long contexts | b4fcb71 | Oct 24 | 1,474.8 | -0.4% |
-| Chunked prefill (token budget, off by default) | 5aa09a4 | Nov 5 | 1,476.2 | +0.1% |
+| Chunked prefill (token budget, off by default until Dec 15) | 5aa09a4 | Nov 5 | 1,476.2 | +0.1% |
 | Graph buckets between the powers of two | 25b3511 | Nov 9 | 1,470.5 | -0.4% |
 | FlashAttention-style prefill | 1feaba9 | Nov 10 | 1,555.7 | +5.8% |
 | The run behind this README | eaddcb7 | Nov 16 | 1,551.4 | -0.3% |
