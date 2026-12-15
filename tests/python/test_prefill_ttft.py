@@ -22,7 +22,7 @@ class Commands(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--seed") + 1], "3")
         self.assertNotIn("--graphs", cmd)
         self.assertIn("--graphs", pt.engine_command("engine", "m", 512, 3, 2, "o.csv", True))
-        self.assertNotIn("--token-budget", cmd)
+        self.assertEqual(cmd[cmd.index("--token-budget") + 1], "0")
 
     def test_a_budget_adds_the_flag(self):
         cmd = pt.engine_command("engine", "m", 2048, 1, 2, "o.csv", True, 512)

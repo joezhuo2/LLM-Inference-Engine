@@ -24,7 +24,7 @@ class Prompts(unittest.TestCase):
 
     def test_budget_zero_keeps_whole_prompt_prefill(self):
         cmd = sp.engine_command("e", "m", "p.json", 16, 16.0, 128, 0, "o.csv", "t.json")
-        self.assertNotIn("--token-budget", cmd)
+        self.assertEqual(cmd[cmd.index("--token-budget") + 1], "0")
         self.assertEqual(cmd[cmd.index("--trace") + 1], "t.json")
         cmd = sp.engine_command("e", "m", "p.json", 16, 16.0, 128, 512, "o.csv", "t.json")
         self.assertEqual(cmd[cmd.index("--token-budget") + 1], "512")

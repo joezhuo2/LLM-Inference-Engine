@@ -31,7 +31,7 @@ def engine_command(engine, model, prompt_len, run, warmup, out, graphs, budget=0
         cmd.append("--graphs")
     if paged:
         cmd += ["--prefill-attention", "paged"]
-    return cmd + ["--token-budget", str(budget)] if budget else cmd
+    return cmd + ["--token-budget", str(budget)]
 
 
 def base_system(system):
