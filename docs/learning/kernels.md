@@ -1,7 +1,7 @@
 `embedding` - finds a given token inside an embedding table
 - embedding_fast
 `rmsnorm` - prevents tokens from being too small or too large
-add_rmsnorm
+`add_rmsnorm` - combines `rmsnorm` and `residual add` into one kernel
 `gemm` - general matrix multiply
 rope
 - rope_fast
