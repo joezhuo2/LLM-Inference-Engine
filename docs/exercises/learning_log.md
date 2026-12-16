@@ -2597,3 +2597,13 @@
 - **a fused bias in q, k, v order** => 
 - **an output head that shares the embedding's memory** => 
 - **sliding window attention** => 
+
+### Byte-level BPE and ChatML
+
+- **a merge rank** => 
+- **merging with a heap of candidate pairs and stale entries** => 
+- **the byte to printable character table of GPT-2** => 
+- **NFC normalization** => 
+- **splitting text before BPE by Unicode category** => 
+- **an added token matched before the split** => 
+- **ChatML** => 

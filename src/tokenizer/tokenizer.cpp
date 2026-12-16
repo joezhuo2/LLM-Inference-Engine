@@ -7,6 +7,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "engine/tokenizer/bpe.h"
+
 namespace engine {
 
 namespace {
@@ -17,20 +19,27 @@ namespace {
 
 }  // namespace
 
-Tokenizer::Tokenizer(const std::filesystem::path& model)
-    : sp_(std::make_unique<sentencepiece::SentencePieceProcessor>()) {
-    if (const auto status = sp_->Load(model.string()); !status.ok())
-        fail("cannot load " + model.string() + ": " + status.ToString());
+Tokenizer::Tokenizer(const std::filesystem::path& file) {
+    if (file.extension() == ".json") {
+        bpe_ = std::make_unique<BpeTokenizer>(file);
+        vocab_size_ = bpe_->vocab_size();
+        unk_id_ = bos_id_ = -1;
+        eos_id_ = bpe_->eos_id();
+        return;
+    }
+    sp_ = std::make_unique<sentencepiece::SentencePieceProcessor>();
+    if (const auto status = sp_->Load(file.string()); !status.ok())
+        fail("cannot load " + file.string() + ": " + status.ToString());
     vocab_size_ = sp_->GetPieceSize();
     unk_id_ = sp_->unk_id();
     bos_id_ = sp_->bos_id();
     eos_id_ = sp_->eos_id();
-    if (bos_id_ < 0 || eos_id_ < 0) fail(model.string() + " has no BOS or EOS piece");
+    if (bos_id_ < 0 || eos_id_ < 0) fail(file.string() + " has no BOS or EOS piece");
     const auto ids = sp_->EncodeAsIds("\n");
     sentinel_.assign(ids.begin(), ids.end());
     if (sentinel_.size() != 2 || sp_->IdToPiece(sentinel_[0]) != "▁" ||
         sp_->IdToPiece(sentinel_[1]) != "<0x0A>")
-        fail(model.string() + " must encode '\\n' as the dummy prefix and the <0x0A> byte piece");
+        fail(file.string() + " must encode '\\n' as the dummy prefix and the <0x0A> byte piece");
 }
 
 Tokenizer::~Tokenizer() = default;
@@ -47,7 +56,12 @@ void Tokenizer::append_text(std::vector<int32_t>& out, std::string_view text, bo
     out.insert(out.end(), ids.begin() + 2, ids.end());
 }
 
+ChatTemplate Tokenizer::chat_template() const {
+    return bpe_ ? ChatTemplate::chatml : ChatTemplate::zephyr;
+}
+
 std::vector<int32_t> Tokenizer::encode(std::string_view text, bool add_bos) const {
+    if (bpe_) return bpe_->encode(text);
     const std::array<std::pair<std::string, int32_t>, 3> specials{{
         {sp_->IdToPiece(unk_id_), unk_id_},
         {sp_->IdToPiece(bos_id_), bos_id_},
@@ -76,6 +90,7 @@ std::vector<int32_t> Tokenizer::encode(std::string_view text, bool add_bos) cons
 }
 
 std::string Tokenizer::decode(std::span<const int32_t> ids) const {
+    if (bpe_) return bpe_->decode(ids);
     std::vector<int> kept;
     kept.reserve(ids.size());
     for (const int32_t id : ids) {
@@ -85,6 +100,11 @@ std::string Tokenizer::decode(std::span<const int32_t> ids) const {
         if (id != unk_id_ && id != bos_id_ && id != eos_id_) kept.push_back(id);
     }
     return sp_->DecodeIds(kept);
+}
+
+std::filesystem::path tokenizer_file(const std::filesystem::path& model_dir) {
+    const auto sentencepiece = model_dir / "tokenizer.model";
+    return std::filesystem::exists(sentencepiece) ? sentencepiece : model_dir / "tokenizer.json";
 }
 
 }  // namespace engine

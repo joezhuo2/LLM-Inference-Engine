@@ -12,10 +12,11 @@ namespace engine::test {
 
 class TempFile {
 public:
-    explicit TempFile(std::string_view contents) {
+    explicit TempFile(std::string_view contents, std::string_view extension = {}) {
         static std::atomic<int> counter{0};
         path_ = std::filesystem::temp_directory_path() /
-                ("engine_test_" + std::to_string(::getpid()) + "_" + std::to_string(counter++));
+                ("engine_test_" + std::to_string(::getpid()) + "_" + std::to_string(counter++) +
+                 std::string(extension));
         std::ofstream(path_, std::ios::binary)
             .write(contents.data(), std::streamsize(contents.size()));
     }

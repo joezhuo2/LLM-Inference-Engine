@@ -41,13 +41,19 @@ FetchContent_Declare(httplib
   URL https://github.com/yhirose/cpp-httplib/archive/refs/tags/v0.61.0.tar.gz
   URL_HASH SHA256=f03bdb0bee4911d6db0335bc103f0f441ae70c527e993c1f4b3f177586b042d3
   SYSTEM)
+FetchContent_Declare(utf8proc
+  URL https://github.com/JuliaStrings/utf8proc/archive/refs/tags/v2.10.0.tar.gz
+  URL_HASH SHA256=6f4f1b639daa6dca9f80bc5db1233e9cbaa31a67790887106160b33ef743f136
+  EXCLUDE_FROM_ALL
+  SYSTEM)
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 set(HTTPLIB_USE_OPENSSL_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
 set(HTTPLIB_USE_ZLIB_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
 set(HTTPLIB_USE_BROTLI_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
 set(HTTPLIB_USE_ZSTD_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
 set(HTTPLIB_INSTALL OFF CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(googletest nlohmann_json cli11 httplib)
+set(UTF8PROC_INSTALL OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(googletest nlohmann_json cli11 httplib utf8proc)
 
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
