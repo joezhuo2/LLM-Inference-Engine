@@ -14,7 +14,7 @@ Each feature with one measured number and the run it comes from.
 | Batch-1 decode near the bandwidth roof (fused add + RMSNorm, RoPE and SwiGLU kernels, cuBLAS GEMVs) | 302 GB/s of weights per token at batch 1, 93% of the measured 323.6 | commit eaddcb7, Nov 16 |
 | Split decode attention for long contexts | 14.05 → 9.13 ms per token at a 1,984-token prompt, batch 1, graphs | [profiling.md](profiling.md), Oct 23 |
 | FlashAttention-style prefill on the tensor cores | 1,508 → 203 ms to the first token of a 2,048-token prompt (llama.cpp: 231) | measured together on Nov 10, median of 5 |
-| Chunked prefill (a token budget per step) | longest wait between two tokens 241 → 38 ms when a 1,917-token prompt arrives | commit 1feaba9, Nov 11 |
+| Chunked prefill (a token budget per step) | longest wait between two tokens 211 → 61 ms when a 1,917-token prompt arrives, at the default budget of 512 | commit 551adee, Dec 15 |
 | Batches past 16 | 3,146 tok/s at max batch 256 | commit 434e99d, Nov 9 |
 | Speculative decoding (prompt lookup or a draft model) | 1.92x tokens/s on prompts the answer repeats, batch 1 | commit 2209da5, Nov 12 |
 | Prefix caching | 127 → 24 ms to the first token with a shared 1,024-token prefix | commit 23cce91, Nov 22 |

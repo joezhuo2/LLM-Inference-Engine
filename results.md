@@ -159,6 +159,8 @@ Gaps between consecutive output tokens of one request, from the engine's step tr
 | engine + graphs, budget 2048 | 8 | 13.0 | 51.4 | 77 | 3 |
 <!-- /auto:load -->
 
+Since 2026-12-15 a budget of 512 is the default of `engine bench --max-batch N` and `engine serve`, and whole prompts need `--token-budget 0`. `docs/comparison.md` ("Whole prompts against chunks") measures that change over HTTP with up to 64 sequences; the rows here keep their names, so "engine + graphs" is whole-prompt prefill.
+
 The stalls are about half as long as on 2026-11-05, with or without a budget, because a prefill step is that much cheaper with the FlashAttention kernel. With whole-prompt steps, every prompt is one step and every running sequence waits for it, so the longest gap between two tokens of a request is 86 to 120 ms across the rates (158 to 212 ms before), against a median gap of 9 to 13 ms. Chunked prefill still shortens them: a budget of 256 caps the longest gap at 41 to 47 ms, 512 at 53 to 67 ms, and 2,048 at 54 to 77 ms. The gap p99 falls with it at 2 QPS and above, from 55 to 31 ms at 4 QPS with a budget of 256. The TTFT tail improves too, because a waiting prompt no longer queues behind a whole prefill step: TTFT p99 at 4 QPS falls from 467 ms to 289 (256), 295 (512) and 298 ms (2,048).
 
 Goodput did not move with the new prefill kernel. The engine's peak is 4.45 requests per second with whole-prompt steps and 4.54 with any of the three budgets, both at an offered 5 (4.42 and 4.57 on 2026-11-05), and past the peak the budgets hold up better (4.32 against 3.83 at an offered 6) but the queue still grows. vLLM, measured in the same boot with the same token ids, arrival times and limit of 16 sequences, reaches 6.30 at an offered 6 and 7.49 at 8, where it still meets the SLO for 92% of requests, about 1.65x the engine's best. TPOT p99 hides the stalls: it is the per-request mean of the gaps, so a 100 ms stall spread over a 200-token answer adds 0.5 ms, and it stays under 18 ms for every engine configuration.
@@ -221,6 +223,15 @@ Padding. 17 requests at max batch 32 decode 17 rows; with `--graph-steps 1` they
 | 8 | 18 | 13.27 | 1235 |
 
 Padding 17 rows to 32 costs about 1.7 ms per step (14%) against 24 or 20. These runs are short and were the noisiest of the sweep (`--graph-steps 1` ranged from 12.9 to 18.0 ms over its 5 runs), so the difference is real but its size is rough. Finer than two buckets per power of two gained nothing, and 8 was slower than 4 in 4 of 5 runs; why (a different cuBLAS kernel at M = 18 is the first suspect) was not profiled. Decision: two buckets per power of two are worth it and more are not. The default became 2 after this sweep (#121); every graph result above and below that was measured before 2026-11-09 used power-of-two buckets, which at max batch 1, 4 and 16 give the same graphs as 2 buckets except for 3 at max batch 4 and 3, 6 and 12 at max batch 16. The extra graphs (10 instead of 6 buckets at max batch 32, each times its split counts) cost capture time and device memory, neither measured.
+
+Profiled again at max batch 64 on 2026-12-15 (commit 551adee, same command, then with 512-token prompts):
+
+| prompt tokens | attention µs | GEMMs µs | attention share | gate_up µs | busy µs |
+|---:|---:|---:|---:|---:|---:|
+| 64 | 5,647 | 7,221 | 43% | 3,379 | 12,847 |
+| 512 | 12,658 | 8,303 | 60% | 4,040 | 20,650 |
+
+The QKV and the gate and up projections already run as one fused GEMM each, and at 64 rows all the GEMMs together are within 13% of the 6.4 ms weight-read floor, so fusing has nothing left to give there. Attention is the part that grows, with the rows and with the context.
 
 Limits. One workload shape (64 and 64 tokens, offline), one GPU, outside CPU load during the runs, and no profile with graphs at these sizes (the nsys spans above are eager and include launch gaps of 14% to 37%).
 
