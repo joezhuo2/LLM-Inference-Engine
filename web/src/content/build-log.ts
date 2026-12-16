@@ -604,7 +604,7 @@ export const milestones: Milestone[] = [
       },
       {
         date: "Dec 15",
-        prs: [232],
+        prs: [235],
         branch: "sched/chunked-default",
         scene: "chunked",
         title: "Chunks and mixed steps by default",
