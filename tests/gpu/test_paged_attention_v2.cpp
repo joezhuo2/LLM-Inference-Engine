@@ -78,6 +78,12 @@ TEST(PagedAttentionDecodeV2, PaddingRowsAreNotWritten) {
     check(make_batch(kTinyLlama, {0, 0, 0}, 16), 17);
 }
 
+TEST(PagedAttentionDecodeV2, LargeCloseScoresKeepTheirDifferences) {
+    Batch b = make_batch(kQwen, {2, 17, 300}, 61);
+    make_scores_large_and_close(b.l, b.qkv, b.k, 62);
+    check(b, 63);
+}
+
 TEST(PagedAttentionDecodeV2, LargeScoresDoNotOverflow) {
     Batch b = make_batch(kTinyLlama, {1, 17, 300}, 18);
     std::mt19937 rng(19);

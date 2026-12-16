@@ -2571,3 +2571,17 @@
 - **a title fitted to its line by shrinking the type** => 
 - **a toolbar that drops its least needed parts on a narrow screen** => 
 - **a status snapshot that says what was measured and what was left** => 
+
+## A second model, Qwen2.5 (Branch 165)
+
+### Scores that must not be rounded
+
+- **why rounding a large score to BF16 changes the softmax** => 
+- **a noise floor: the same model in BF16 against FP32** => 
+- **eager attention against scaled_dot_product_attention** => 
+- **a test whose scores are large and close together** => 
+- **why an oracle can be wrong** => 
+
+### The sdpa reference
+
+- **a bit-exact test against a value-scale bound** => 

@@ -2,6 +2,11 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## model/qwen2.5
+
+- Part C, written by Claude at Joe's request: `paged_attention_decode_v2`, `paged_attention_decode_split` and `flash_attention_prefill` keep each score in FP32 instead of rounding it to BF16 before and after the scale. The rounding copied Hugging Face's eager attention; on Qwen2.5, whose first-layer scores reach 22,519 (TinyLlama's stay below 34 on the same prompt), it costs accuracy: 93.2% of HF eager's BF16 argmaxes match FP32 against 97.8% for HF's `sdpa`, and both HF eager and the engine answered "What is 12*12?" with 4.
+- Part B: `naive::attention` and its host reference keep the scores in FP32 too, and `scripts/dump_reference.py` dumps `sdpa` attention with no repetition penalty. New tests with scores near 180 that differ by about one BF16 step fail on the old v2, split and flash kernels. `sdpa` cannot be matched bit for bit, so the naive kernel's Hugging Face test keeps only the value-scale bound; v1, which the engine does not call, still rounds its scores and may leave 1 element in 10,000 outside that bound. **Rerun `scripts/dump_reference.py` after pulling: the old dumps came from eager attention.**
+
 ## sched/chunked-default
 
 - Part A: `engine serve` and `engine bench --max-batch N` chunk prefills and mix them with decode by default: `--token-budget` is 512 when it is not given, or the max batch if that is larger, and 0 goes back to whole-prompt steps. The scripts that measure whole prompts (`load_sweep.sh`, `stall_probe.py`, `prefill_ttft.py`) now pass `--token-budget 0`.

@@ -38,7 +38,7 @@ __global__ void attention_kernel(__nv_bfloat16* out, const __nv_bfloat16* qkv,
         const __nv_bfloat16* k = k_cache + j * kv_width + kv_offset;
         float dot = 0.0f;
         for (int d = 0; d < head_dim; ++d) dot = fmaf(q[d], __bfloat162float(k[d]), dot);
-        p[j] = __bfloat162float(__float2bfloat16(__bfloat162float(__float2bfloat16(dot)) * scale));
+        p[j] = dot * scale;
     }
     __syncthreads();
 

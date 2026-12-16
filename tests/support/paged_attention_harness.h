@@ -35,6 +35,7 @@ struct Layout {
 };
 
 inline const Layout kTinyLlama{32, 4, 64, 16};
+inline const Layout kQwen{12, 2, 128, 16};
 inline constexpr int kMaxContext = 2048;
 inline constexpr int64_t kGuard = 256;
 inline constexpr double kTolerance = 1.0 / 64;
@@ -124,6 +125,14 @@ inline Batch make_prefill(const Layout& l, int len, uint32_t seed) {
     }
     fill_cache(b, seed, 2.0f);
     return b;
+}
+
+inline void make_scores_large_and_close(const Layout& l, std::vector<uint16_t>& qkv,
+                                        std::vector<uint16_t>& k, uint32_t seed) {
+    const auto close = random_bf16(qkv.size(), seed, 3.75f, 4.25f);
+    for (size_t i = 0; i < qkv.size(); ++i)
+        if (int64_t(i) % l.width() < l.q_width() + l.kv_width()) qkv[i] = close[i];
+    k = random_bf16(k.size(), seed + 1, 3.75f, 4.25f);
 }
 
 inline Batch single_row(const Batch& b, int64_t row) {

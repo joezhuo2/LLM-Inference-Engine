@@ -92,10 +92,7 @@ __global__ void paged_attention_split_partial_kernel(
             dot += __shfl_xor_sync(0xffffffffu, dot, 1);
 
             if (lane_in_group == 0) {
-                nv_bfloat16 dot_bf16 = __float2bfloat16(dot);
-                nv_bfloat16 scaled_bf16 =
-                    __float2bfloat16(static_cast<float>(dot_bf16) * attention_scale);
-                shared_probs[slot] = static_cast<float>(scaled_bf16);
+                shared_probs[slot] = dot * attention_scale;
             }
         }
 
