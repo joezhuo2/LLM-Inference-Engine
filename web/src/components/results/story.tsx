@@ -30,6 +30,10 @@ import {
   roofPct,
   roofRows,
   scoreboard,
+  scoreRounding,
+  secondModel,
+  secondModelMatch,
+  secondModelRun,
   segmentUs,
   splitsAt,
   stepRows,
@@ -105,6 +109,9 @@ function Roof({ sx, sy }: { sx: (v: number) => number; sy: (v: number) => number
     </g>
   );
 }
+
+const secondAxis = fitAxis(secondModel, 500, "output tokens/s");
+const second = (id: string, batch: number) => valueAt(secondModel, id, batch);
 
 const ms1 = (v: number) => `${n(v, 1)} ms`;
 const sec = (v: number) => `${n(v, 1)} s`;
@@ -481,6 +488,29 @@ function View({ step }: { step: number }) {
           />
         </>
       );
+    case "qwen":
+      return (
+        <>
+          <Legend series={secondModel} />
+          <LineChart
+            view="qwen"
+            label="Output tokens per second against max batch for Qwen2.5-1.5B and TinyLlama, both with CUDA Graphs"
+            xs={batchSizes}
+            xAxis={batchAxis}
+            yAxis={secondAxis}
+            series={secondModel}
+            heading={(i) => `max batch ${batchSizes[i]}`}
+            value={(v) => `${v.toFixed(1)} tok/s`}
+          />
+          <Stats
+            stats={[
+              { label: "Qwen2.5, batch 1", value: second("qwen", 1), digits: 1, suffix: " tok/s" },
+              { label: "Qwen2.5, batch 16", value: second("qwen", 16), digits: 1, suffix: " tok/s" },
+              { label: "argmax match with HF", value: secondModelMatch.qwen, digits: 2, suffix: "%" },
+            ]}
+          />
+        </>
+      );
     case "runs":
       return (
         <>
@@ -655,7 +685,7 @@ const Num = ({ children }: { children: ReactNode }) => <span className="text-tex
 
 const chapters = compareChapters();
 
-const views = ["score", "bench", "bench", "context", "profile", "profile", "roof", "goodput", "tail", ...chapters.map((c) => c.step.id), "runs", "reproduce"];
+const views = ["score", "bench", "bench", "context", "profile", "profile", "roof", "goodput", "tail", ...chapters.map((c) => c.step.id), "qwen", "runs", "reproduce"];
 
 const sources: Provenance[] = [
   benchRun,
@@ -668,6 +698,7 @@ const sources: Provenance[] = [
   loadProvenance,
   loadProvenance,
   ...chapters.map(() => compareRun ?? benchRun),
+  secondModelRun,
   benchRun,
   benchRun,
 ];
@@ -856,6 +887,26 @@ const steps: StoryStep[] = [
     ),
   },
   ...chapters.map((c) => c.step),
+  {
+    id: "second-model",
+    title: "a second model",
+    body: (
+      <>
+        <p>
+          The same engine and kernels running Qwen2.5-1.5B, whose head is 128 wide instead of 64, whose projections have a bias and whose output head
+          is the embedding table. It makes <Num>{n(second("qwen", 1), 1)}</Num> tokens/s at batch 1 and{" "}
+          <Num>{n(second("qwen", 16), 1)}</Num> at 16, against <Num>{n(second("tinyllama", 1), 1)}</Num> and{" "}
+          <Num>{n(second("tinyllama", 16), 1)}</Num> for TinyLlama in the same session: each step has half again as many bytes of weights to read.
+        </p>
+        <p>
+          It also found a mistake. The attention kernels rounded each score to BF16, as HuggingFace&apos;s eager attention does, and
+          Qwen&apos;s scores are too large for that. Rounded, HuggingFace&apos;s own BF16 run picks the FP32 run&apos;s token{" "}
+          <Num>{n(scoreRounding.rounded, 1)}%</Num> of the time; kept in FP32, <Num>{n(scoreRounding.kept, 1)}%</Num>. The engine
+          now keeps them, and matches HuggingFace on <Num>{n(secondModelMatch.qwen, 2)}%</Num> of Qwen&apos;s tokens.
+        </p>
+      </>
+    ),
+  },
   {
     id: "runs",
     title: "every run",

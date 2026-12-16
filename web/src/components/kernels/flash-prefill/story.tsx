@@ -189,7 +189,7 @@ const steps: StoryStep[] = [
           After the two halves, a lane holds the scores of its two query rows against four keys. That is exactly what the next product, weights times values, wants from that lane as its first operand. So the scores turn into weights where they are, and nothing is passed between lanes to set it up.
         </p>
         <p>
-          In between sits the online softmax, once per row. Each score is rounded as in the other attention kernels and masked, then the row&apos;s maximum and sum are reduced over the <span className="text-accent">{s.lanesPerRow}</span> lanes that share the row, with two shuffles. The weights are rounded to BF16 and multiplied with the values through the same instruction.
+          In between sits the online softmax, once per row. Each score is scaled in FP32 and masked, then the row&apos;s maximum and sum are reduced over the <span className="text-accent">{s.lanesPerRow}</span> lanes that share the row, with two shuffles. The weights are rounded to BF16 and multiplied with the values through the same instruction.
         </p>
         <p>
           A row carries only its maximum, its sum and its weighted values from one key tile to the next, and the lanes that hold the row keep them in registers. The scores of a tile are used and dropped, so the kernel needs no shared memory and no barrier.

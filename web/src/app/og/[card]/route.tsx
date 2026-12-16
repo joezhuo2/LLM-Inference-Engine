@@ -55,7 +55,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ car
     return ogCard({
       eyebrow: "overview",
       title: "llm-inference-engine",
-      text: "A TinyLlama inference engine written from scratch in C++ and CUDA: paged KV cache, continuous batching, CUDA Graphs.",
+      text: "An inference engine for TinyLlama and Qwen2.5, written from scratch in C++ and CUDA: paged KV cache, continuous batching, CUDA Graphs.",
       stats: headlineStats().slice(0, 3),
     });
   }

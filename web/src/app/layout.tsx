@@ -19,7 +19,7 @@ const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.e
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: { default: "llm-inference-engine", template: "%s · llm-inference-engine" },
-  description: "A TinyLlama inference engine written from scratch in C++ and CUDA: paged KV cache, continuous batching, CUDA Graphs.",
+  description: "An inference engine for TinyLlama and Qwen2.5, written from scratch in C++ and CUDA: paged KV cache, continuous batching, CUDA Graphs.",
   openGraph: { siteName: "llm-inference-engine", type: "website", images: [ogImage("overview", "llm-inference-engine: a TinyLlama inference engine in C++ and CUDA")] },
   twitter: { card: "summary_large_image" },
 };

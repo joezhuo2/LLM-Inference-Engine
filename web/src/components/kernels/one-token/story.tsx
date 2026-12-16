@@ -36,7 +36,7 @@ const steps: StoryStep[] = [
     body: (
       <>
         <p>
-          The model has never seen a letter. It knows {fmt(journey.vocab)} tokens, each with a number, and the tokenizer&apos;s job is to cut text into them. First the chat template wraps the question in the markers TinyLlama was trained with. Then SentencePiece cuts the result into <span className="text-accent">{journey.promptCount} pieces</span> and looks up the ID of each.
+          The model has never seen a letter. It knows {fmt(journey.vocab)} tokens, each with a number, and the tokenizer&apos;s job is to cut text into them. First the chat template wraps the question in the markers TinyLlama was trained with. Then SentencePiece cuts the result into <span className="text-accent">{journey.promptCount} pieces</span> and looks up the ID of each. The engine&apos;s second model, Qwen2.5, brings its own template and cuts the text with byte-level BPE instead.
         </p>
         <p>
           This runs on the CPU and it is cheap: {rus(hostTimes.encode)} for the whole prompt, measured. It also happens only once per request, before the first step. Against a decoded token of {tokenMs} it is {about((hostTimes.encode / tokenUs) * 100)}%.

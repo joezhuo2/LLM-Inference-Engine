@@ -286,4 +286,28 @@ export const deadEnds: DeadEnd[] = [
       ],
     },
   },
+  {
+    slug: "attention-v2",
+    kernel: "attention v2",
+    date: "Dec 16",
+    prs: [],
+    branch: "model/qwen2.5",
+    author: "both",
+    kind: "broke",
+    title: "Copying a rounding step that only suited one model",
+    tried: "Rounding each attention score to BF16 before and after the scale, in every attention kernel, because Hugging Face's eager attention does it and the tests compare against Hugging Face.",
+    happened: "On TinyLlama it made no visible difference. On Qwen2.5, whose first layer has scores in the thousands, one BF16 step is 16 or more, so different scores became equal: the engine and Hugging Face's eager attention both said 12 times 12 is 4.",
+    kept: "The scores stay in FP32 in the naive kernel, v2, split and FlashAttention prefill, the reference is Hugging Face's sdpa attention, which does the same, and a test with large scores close together fails if the rounding comes back.",
+    source: { label: "A second model", path: "results.md#a-second-model-qwen25-15b" },
+    metric: {
+      kind: "bars",
+      label: "Qwen2.5: how often Hugging Face's BF16 run picks the FP32 run's token, %",
+      unit: "%",
+      digits: 1,
+      bars: [
+        { label: "scores rounded", value: measured("a-second-model-qwen2-5-1-5b", { model: "Qwen2.5-1.5B" }, "HF eager, BF16 against FP32 %", 4, "results") },
+        { label: "scores in FP32", value: measured("a-second-model-qwen2-5-1-5b", { model: "Qwen2.5-1.5B" }, "HF sdpa, BF16 against FP32 %", 4, "results"), highlight: true },
+      ],
+    },
+  },
 ];

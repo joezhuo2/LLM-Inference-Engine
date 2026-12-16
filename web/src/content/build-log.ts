@@ -18,7 +18,7 @@ export type Entry = {
   title: string;
   text: string;
   metric?: Metric;
-  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix";
+  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded";
 };
 
 export type Milestone = { id: string; name: string; dates: string; goal: string; entries: Entry[] };
@@ -38,6 +38,11 @@ function goodputAt(system: string, qps: string) {
 }
 
 const sweep = "batch-size-past-16";
+
+const secondModel = "a-second-model-qwen2-5-1-5b";
+const qwenTokens = (batch: string) => tableValue(secondModel, { "max batch": batch }, "graphs tokens/s", 0, "results");
+const qwenNoise = (column: string) => tableValue(secondModel, { model: "Qwen2.5-1.5B" }, column, 4, "results");
+const qwenMatch = qwenNoise("argmax match %");
 
 function sweepTokens(maxBatch: string) {
   return tableValue(sweep, { "max batch": maxBatch }, "graphs tokens/s", 0, "results");
@@ -617,6 +622,32 @@ export const milestones: Milestone[] = [
           bars: [
             { label: "whole prompts", value: prefillMs("whole", (p) => p.t5.gap_s_max) },
             { label: "chunks of up to 512", value: prefillMs("chunked", (p) => p.t5.gap_s_max), highlight: true },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "M8",
+    name: "a second model",
+    dates: "Dec 16",
+    goal: "Run a model the engine was not written around, and fix what only worked for TinyLlama.",
+    entries: [
+      {
+        date: "Dec 16",
+        prs: [],
+        branch: "model/qwen2.5",
+        scene: "rounded",
+        title: "Qwen2.5-1.5B on the same kernels",
+        text: `Qwen2.5 ties its output head to the embedding table, adds a bias to the query, key and value projections, and cuts text with byte-level BPE instead of SentencePiece. The loader, one GEMM and the tokenizer learned those; the scheduler and the paged cache did not change. Its first answers were wrong, though: 12 times 12 was 4. The attention kernels rounded every score to BF16, copied from Hugging Face's eager attention, and Qwen's scores are too large for that. With the scores kept in FP32 it answers 144 and matches Hugging Face on ${qwenMatch.toFixed(2)}% of tokens. With CUDA Graphs it makes ${Math.round(qwenTokens("1"))} tokens per second alone and ${Math.round(qwenTokens("16")).toLocaleString("en-US")} at 16 requests.`,
+        metric: {
+          kind: "bars",
+          label: "Qwen2.5: how often Hugging Face's BF16 run picks the FP32 run's token",
+          unit: "%",
+          digits: 1,
+          bars: [
+            { label: "scores rounded", value: qwenNoise("HF eager, BF16 against FP32 %") },
+            { label: "scores in FP32", value: qwenNoise("HF sdpa, BF16 against FP32 %"), highlight: true },
           ],
         },
       },

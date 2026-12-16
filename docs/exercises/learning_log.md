@@ -2626,3 +2626,7 @@
 
 - **an A/B run in one session, alternating the two builds** => 
 - **comparing two models by the bytes a step reads** => 
+
+### The second model on the site
+
+- **a figure whose numbers are computed from its own inputs** => 
