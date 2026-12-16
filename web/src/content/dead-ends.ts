@@ -290,7 +290,7 @@ export const deadEnds: DeadEnd[] = [
     slug: "attention-v2",
     kernel: "attention v2",
     date: "Dec 16",
-    prs: [],
+    prs: [236],
     branch: "model/qwen2.5",
     author: "both",
     kind: "broke",

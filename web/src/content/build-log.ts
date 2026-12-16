@@ -635,7 +635,7 @@ export const milestones: Milestone[] = [
     entries: [
       {
         date: "Dec 16",
-        prs: [],
+        prs: [236],
         branch: "model/qwen2.5",
         scene: "rounded",
         title: "Qwen2.5-1.5B on the same kernels",

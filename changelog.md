@@ -14,6 +14,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: `engine bench --max-batch` writes `decode_weight_bytes` to its summary too, so `scripts/profile_report.py` and `scripts/plot.py` divide by the bytes of the model that ran. They fell back to TinyLlama's 2.07 GB, which put Qwen2.5 (3.09 GB) at 52% of the peak bandwidth instead of 77%.
 - Part A: Qwen2.5-1.5B measured (`results.md`, "A second model", raw files in `results/qwen/`): 85.4 tokens/s at batch 1 with graphs, 264 GB/s of weights or 82% of the peak, 1,008 at batch 16, 2,591 at 128, and every request inside the SLO up to 2 requests/s. TinyLlama before and after this branch in the same session is within 3%. README, architecture, reproduce, performance and ownership name the second model.
 - Part A: the site shows the second model: timeline milestone M8 with a figure of three close scores rounded to one BF16 value, a step on the results page read from `results.md`, a dead end (also in the book's errata) for the copied score rounding, and corrected text in the one-token, FlashAttention prefill, attention v2 and Beyond pages.
+- Part A: the timeline and dead-end entries link to their pull request.
 
 ## sched/chunked-default
 

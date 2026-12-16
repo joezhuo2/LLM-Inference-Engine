@@ -495,7 +495,7 @@ Open:
 
 ## Snapshot, 2026-12-16: a second model, Qwen2.5-1.5B (#127, worktree `llm-inference-engine-qwen`)
 
-Landed on `main` without a PR, at Joe's request.
+Landed through #236, opened and merged by Claude at Joe's request.
 
 - The engine runs Qwen2.5-1.5B-Instruct: `qwen2` config, fused QKV bias, tied embeddings, byte-level BPE from `tokenizer.json`, ChatML. Llama-3.2-1B would still need `rope_scaling`.
 - The attention scores stay in FP32 in naive, v2, split and flash (Part C edit by Claude at Joe's request, only those lines). The reference is HF `sdpa`. Goldens made before this must be regenerated with `scripts/dump_reference.py`; `scripts/tokenizer_golden.py` has more cases too.
