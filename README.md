@@ -27,7 +27,7 @@ A request goes in as text and comes back as a stream of tokens. On the way, the 
 - **replays the decode step as a CUDA Graph**, so the GPU stops waiting on the CPU between kernels;
 - **serves over HTTP** with streaming, OpenAI-style (`engine serve`).
 
-It also does chunked prefill, prefix caching, speculative decoding (prompt lookup or a draft model) and tensor parallelism checked on one GPU. [architecture.md](architecture.md) walks through the decode loop and why each piece is built the way it is.
+Long prompts are prefilled in chunks that share each step with decoding (a budget of 512 tokens per step, on by default), so they do not stop the sequences already running. It also does prefix caching, speculative decoding (prompt lookup or a draft model) and tensor parallelism checked on one GPU. [architecture.md](architecture.md) walks through the decode loop and why each piece is built the way it is.
 
 ## Kernels
 

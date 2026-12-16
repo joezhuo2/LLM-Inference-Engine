@@ -14,7 +14,7 @@ Each feature with one measured number and the run it comes from.
 | Batch-1 decode near the bandwidth roof (fused add + RMSNorm, RoPE and SwiGLU kernels, cuBLAS GEMVs) | 302 GB/s of weights per token at batch 1, 93% of the measured 323.6 | commit eaddcb7, Nov 16 |
 | Split decode attention for long contexts | 14.05 → 9.13 ms per token at a 1,984-token prompt, batch 1, graphs | [profiling.md](profiling.md), Oct 23 |
 | FlashAttention-style prefill on the tensor cores | 1,508 → 203 ms to the first token of a 2,048-token prompt (llama.cpp: 231) | measured together on Nov 10, median of 5 |
-| Chunked prefill (a token budget per step) | longest wait between two tokens 241 → 38 ms when a 1,917-token prompt arrives | commit 1feaba9, Nov 11 |
+| Chunked prefill (a token budget per step) | longest wait between two tokens 211 → 61 ms when a 1,917-token prompt arrives, at the default budget of 512 | commit 551adee, Dec 15 |
 | Batches past 16 | 3,146 tok/s at max batch 256 | commit 434e99d, Nov 9 |
 | Speculative decoding (prompt lookup or a draft model) | 1.92x tokens/s on prompts the answer repeats, batch 1 | commit 2209da5, Nov 12 |
 | Prefix caching | 127 → 24 ms to the first token with a shared 1,024-token prefix | commit 23cce91, Nov 22 |
@@ -88,7 +88,7 @@ Output tokens per second at max batch 16 after each step, every commit built and
 | Paged attention v2 (online softmax, 8 lanes per key) | 908e0eb | Oct 20 | 1,455.7 | +30.3% |
 | Tuned fused norm | cded25e | Oct 20 | 1,480.1 | +1.7% |
 | Split attention for long contexts | b4fcb71 | Oct 24 | 1,474.8 | -0.4% |
-| Chunked prefill (token budget, off by default) | 5aa09a4 | Nov 5 | 1,476.2 | +0.1% |
+| Chunked prefill (token budget, off by default until Dec 15) | 5aa09a4 | Nov 5 | 1,476.2 | +0.1% |
 | Graph buckets between the powers of two | 25b3511 | Nov 9 | 1,470.5 | -0.4% |
 | FlashAttention-style prefill | 1feaba9 | Nov 10 | 1,555.7 | +5.8% |
 | The run behind this README | eaddcb7 | Nov 16 | 1,551.4 | -0.3% |

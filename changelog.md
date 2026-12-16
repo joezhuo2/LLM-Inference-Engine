@@ -2,6 +2,12 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## sched/chunked-default
+
+- Part A: `engine serve` and `engine bench --max-batch N` chunk prefills and mix them with decode by default: `--token-budget` is 512 when it is not given, or the max batch if that is larger, and 0 goes back to whole-prompt steps. The scripts that measure whole prompts (`load_sweep.sh`, `stall_probe.py`, `prefill_ttft.py`) now pass `--token-budget 0`.
+- Part A: `scripts/compare.py` also runs the engine with whole prompts, and the comparison with vLLM and SGLang is measured again with the new default: the longest wait between two tokens when a long prompt arrives falls from 211 to 61 ms, time per token at 8 requests/s from 23.0 to 21.2 ms (vLLM: 10.4), and the first token comes 3 to 12 ms later. `docs/comparison.md` no longer blames whole-prompt steps for the engine's time per token under load, and `results.md` gets a batch-64 profile.
+- Part A: the homepage timeline gets a milestone M7 with the comparison and this change, and the results story a step on whole prompts against chunks.
+
 ## web/results-roadmap
 
 - Part A: the results page is one scrolling story of 18 steps: the seven vLLM and SGLang tests are steps 10 to 16, each with its test's description and a pinned chart (throughput and goodput as lines, the rest as grouped bars), and "every run" (bars of tokens/s, TPOT on hover) and "reproduce" are steps 17 and 18; the tables below the story are gone. The tokens/s and TPOT axes of steps 2 and 3 now fit the data, so HuggingFace's batch 2 and 4 TPOT points are no longer cut off at 40 ms.

@@ -46,8 +46,8 @@ def server_command(system, cfg, args):
     if system == "engine":
         cmd = [str(args.engine), "serve", "--model", str(args.model), "--port", port,
                "--max-batch", str(seqs), "--graphs", "--gpu-memory-utilization", str(SHARE)]
-        if cfg == "budget":
-            cmd += ["--token-budget", str(BUDGET)]
+        if cfg in ("budget", "whole"):
+            cmd += ["--token-budget", str(BUDGET if cfg == "budget" else 0)]
         if cfg == "nocache":
             cmd += ["--no-prefix-cache"]
     elif system == "vllm":
@@ -381,7 +381,13 @@ def test_memory(server, seed):
 PLAN = {"default": ((1, test_throughput), (2, test_load), (3, test_long_prompt), (4, test_prefix)),
         "nocache": ((4, test_prefix),),
         "budget": ((5, test_stall),),
-        "memory": ((6, test_memory),)}
+        "memory": ((6, test_memory),),
+        "whole": ((1, test_throughput), (2, test_load), (3, test_long_prompt), (5, test_stall))}
+ENGINE_ONLY = ("whole",)
+
+
+def suffix(test, cfg):
+    return cfg if test == 4 or cfg in ENGINE_ONLY else ""
 
 
 def raw_path(out, system, test, run, cfg=""):
@@ -398,7 +404,7 @@ def save(path, data):
 def run_config(args, system, cfg, run):
     tests = [(t, fn) for t, fn in PLAN[cfg] if t in args.tests]
     startup = cfg == "default" and 7 in args.tests
-    paths = {t: raw_path(args.out_dir, system, t, run, cfg if t == 4 else "") for t, _ in tests}
+    paths = {t: raw_path(args.out_dir, system, t, run, suffix(t, cfg)) for t, _ in tests}
     todo = [(t, fn) for t, fn in tests if not (args.resume and paths[t].exists())]
     s_path = raw_path(args.out_dir, system, 7, run)
     if not todo and not (startup and not (args.resume and s_path.exists())):
@@ -460,6 +466,8 @@ def cmd_run(args):
     if args.prewarm:
         for system in args.systems:
             for cfg in configs:
+                if cfg in ENGINE_ONLY and system != "engine":
+                    continue
                 print(f"prewarm {system} {cfg}", flush=True)
                 try:
                     with Server(system, cfg, args, args.out_dir / "logs" / f"{system}_{cfg}_prewarm.log"):
@@ -470,6 +478,8 @@ def cmd_run(args):
         order = list(args.systems[(run - 1) % len(args.systems):]) + list(args.systems[:(run - 1) % len(args.systems)])
         for system in order:
             for cfg in configs:
+                if cfg in ENGINE_ONLY and system != "engine":
+                    continue
                 run_config(args, system, cfg, run)
     print("done", flush=True)
 
@@ -480,7 +490,7 @@ def load_raw(out):
         if path.name.endswith(".error.json"):
             continue
         d = json.loads(path.read_text())
-        data.setdefault((d["system"], d["test"], d["config"] if d["test"] == 4 else ""), []).append(d)
+        data.setdefault((d["system"], d["test"], suffix(d["test"], d["config"])), []).append(d)
     return data
 
 
@@ -522,6 +532,18 @@ def aggregate(out):
     s["t7"] = {sy: {k: med([r["startup"].get(k) for r in runs(sy, 7)])
                     for k in ("ready_s", "health_s", "load_s", "graphs_s", "footprint_mib", "kv_tokens")}
                for sy in SYSTEMS}
+    s["prefill"] = {}
+    for name, cfg in (("whole", "whole"), ("chunked", "")):
+        load = {str(q): {k: med([r["result"][str(q)][k] for r in runs("engine", 2, cfg)])
+                         for k in ("output_throughput", "ttft_s_p50", "ttft_s_p99", "tpot_s_p50", "tpot_s_p99", "goodput")}
+                for q in RATES}
+        s["prefill"][name] = {
+            "t1": {str(c): {"output_throughput": med([r["result"][str(c)]["output_throughput"] for r in runs("engine", 1, cfg)])}
+                   for c in CONCURRENCY},
+            "t2": load,
+            "t3": med([r["result"]["ttft_s_median"] for r in runs("engine", 3, cfg)]),
+            "t5": {k: med([r["result"][k] for r in runs("engine", 5, cfg)]) for k in ("long_ttft_s", "gap_s_p50", "gap_s_p99", "gap_s_max")},
+        }
     s["attention"] = {sy: next((r["startup"].get("attention") for r in runs(sy, 7) if r["startup"].get("attention")), None)
                       for sy in SYSTEMS}
     return s
@@ -588,6 +610,19 @@ def tables(s):
         rows.append(f"| {LABEL[sy]} | {fmt(c['ready_s'])} | {fmt(c['load_s'], 1, 1, False)} | "
                     f"{fmt(c['graphs_s'], 1, 1, False)} | {fmt(c['footprint_mib'], 1 / 1024, 2, False)} |")
     t["t7"] = rows
+    whole, chunked = s["prefill"]["whole"], s["prefill"]["chunked"]
+    rows = ["| engine | whole prompts (`--token-budget 0`) | chunked, the default (512) |", "|---|---|---|"]
+    lines = [(f"output tok/s, {c} in flight", lambda p, c=c: fmt(p["t1"][str(c)]["output_throughput"])) for c in CONCURRENCY]
+    for q in RATES:
+        lines += [(f"{label} at {q} req/s", lambda p, q=q, k=k, scale=scale, digits=digits: fmt(p["t2"][str(q)][k], scale, digits))
+                  for label, k, scale, digits in (("TTFT p50 ms", "ttft_s_p50", 1e3, 0), ("TTFT p99 ms", "ttft_s_p99", 1e3, 0),
+                                                  ("TPOT p50 ms", "tpot_s_p50", 1e3, 1), ("TPOT p99 ms", "tpot_s_p99", 1e3, 1))]
+    lines += [("TTFT ms, 2,040-token prompt alone", lambda p: fmt(p["t3"], 1e3)),
+              ("long prompt TTFT ms, mid-answer", lambda p: fmt(p["t5"]["long_ttft_s"], 1e3, 0)),
+              ("gap p99 ms, mid-answer", lambda p: fmt(p["t5"]["gap_s_p99"], 1e3)),
+              ("largest gap ms, mid-answer", lambda p: fmt(p["t5"]["gap_s_max"], 1e3, 0))]
+    rows += [f"| {label} | {cell(whole)} | {cell(chunked)} |" for label, cell in lines]
+    t["prefill"] = rows
     return {k: "\n".join(v) for k, v in t.items()}
 
 

@@ -4,6 +4,7 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -18,6 +19,7 @@
 #include "engine/core/version.h"
 #include "engine/runtime/kv_cache.h"
 #include "engine/runtime/weights.h"
+#include "engine/sched/scheduler.h"
 #include "engine/server/gpu_backend.h"
 #include "engine/server/http_server.h"
 #include "engine/server/serving_loop.h"
@@ -35,7 +37,7 @@ struct Options {
     int max_batch = 16;
     bool graphs = false;
     int graph_steps = 2;
-    int token_budget = 0;
+    std::optional<int> token_budget;
     int speculate = 0;
     bool speculate_adaptive = false;
     bool no_prefix_cache = false;
@@ -69,16 +71,17 @@ std::vector<std::string> allowed_hosts(const Options& o) {
 }
 
 server::HttpOptions http_options(const Options& o, const ModelConfig& config) {
-    nlohmann::ordered_json meta = {{"engine_version", std::string(version())},
-                                   {"gpu", server::gpu_name()},
-                                   {"model", model_name(o.model)},
-                                   {"max_batch", o.max_batch},
-                                   {"graphs", o.graphs},
-                                   {"graph_steps", o.graphs ? o.graph_steps : 0},
-                                   {"token_budget", o.token_budget},
-                                   {"speculate", o.speculate},
-                                   {"speculate_adaptive", o.speculate_adaptive},
-                                   {"prefix_cache", !o.no_prefix_cache}};
+    nlohmann::ordered_json meta = {
+        {"engine_version", std::string(version())},
+        {"gpu", server::gpu_name()},
+        {"model", model_name(o.model)},
+        {"max_batch", o.max_batch},
+        {"graphs", o.graphs},
+        {"graph_steps", o.graphs ? o.graph_steps : 0},
+        {"token_budget", token_budget_or_default(o.token_budget, o.max_batch)},
+        {"speculate", o.speculate},
+        {"speculate_adaptive", o.speculate_adaptive},
+        {"prefix_cache", !o.no_prefix_cache}};
     return {.cors_origins = o.cors_origins,
             .allowed_hosts = allowed_hosts(o),
             .defaults = o.defaults,
@@ -104,16 +107,16 @@ void run(const Options& o) {
     const DeviceWeights w = load_weights(o.model, nullptr);
     const auto loaded = std::chrono::steady_clock::now();
     std::fprintf(stderr, "loaded weights in %.2f s\n", Seconds(loaded - started).count());
-    const auto backend =
-        server::make_gpu_backend(w, {.max_batch = o.max_batch,
-                                     .graphs = o.graphs,
-                                     .graph_steps = o.graph_steps,
-                                     .token_budget = o.token_budget,
-                                     .speculate = o.speculate,
-                                     .speculate_adaptive = o.speculate_adaptive,
-                                     .prefix_cache = !o.no_prefix_cache,
-                                     .gpu_memory_utilization = o.gpu_memory_utilization,
-                                     .free_at_start = free_at_start});
+    const auto backend = server::make_gpu_backend(
+        w, {.max_batch = o.max_batch,
+            .graphs = o.graphs,
+            .graph_steps = o.graph_steps,
+            .token_budget = token_budget_or_default(o.token_budget, o.max_batch),
+            .speculate = o.speculate,
+            .speculate_adaptive = o.speculate_adaptive,
+            .prefix_cache = !o.no_prefix_cache,
+            .gpu_memory_utilization = o.gpu_memory_utilization,
+            .free_at_start = free_at_start});
     std::fprintf(stderr, "built the KV cache, runner and graphs in %.2f s\n",
                  Seconds(std::chrono::steady_clock::now() - loaded).count());
     server::ServingLoop loop(
@@ -178,8 +181,7 @@ void add_serve_command(CLI::App& app) {
     cmd->add_option("--token-budget", opts->token_budget,
                     "Chunked prefill: at most this many tokens per step, decode rows first and "
                     "prompts split across steps; at least --max-batch; 0 keeps whole-prompt "
-                    "prefill steps")
-        ->capture_default_str()
+                    "prefill steps (default: 512, or --max-batch if that is larger)")
         ->check(CLI::NonNegativeNumber);
     cmd->add_option("--speculate", opts->speculate,
                     "Speculative decoding by prompt lookup: guess up to this many next tokens per "

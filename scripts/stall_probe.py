@@ -28,7 +28,7 @@ def engine_command(engine, model, prompts, count, rate, output_len, budget, out,
     cmd = [str(engine), "bench", "--model", str(model), "--max-batch", str(count), "--graphs",
            "--prompts", str(prompts), "--num-requests", str(count), "--output-len", str(output_len),
            "--request-rate", str(rate), "--seed", "0", "--out", str(out), "--trace", str(trace)]
-    return cmd + ["--token-budget", str(budget)] if budget else cmd
+    return cmd + ["--token-budget", str(budget)]
 
 
 def stall_run(requests, steps):

@@ -1,6 +1,6 @@
 {
- "date": "2026-12-12T16:08:33Z",
- "commit": "54044c8",
+ "date": "2026-12-15T20:06:18Z",
+ "commit": "551adee",
  "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 591.84, 8151 MiB",
  "vllm": "0.32.0 2.13.0",
  "sglang": "1.0.0 2.14.1",

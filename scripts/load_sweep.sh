@@ -49,8 +49,7 @@ for r in $runs; do
     for rate in $rates; do
         echo "$name qps $rate run $r"
         run=${name}_q${rate}_r$r
-        extra=()
-        [ "$budget" -gt 0 ] && extra+=(--token-budget "$budget")
+        extra=(--token-budget "$budget")
         [ -n "$traces" ] && extra+=(--trace "$traces/$run.json")
         "$engine" bench --model "$model" --max-batch "$max_batch" --graphs \
             --num-requests "$requests" --prompt-len "$prompt_len" --output-len "$output_len" \
