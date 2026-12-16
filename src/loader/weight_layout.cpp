@@ -67,7 +67,6 @@ private:
 }  // namespace
 
 WeightLayout plan_weight_layout(const ModelConfig& c, const SafetensorsHeader& header) {
-    if (c.tie_embeddings) fail("tied embeddings are not supported");
     const int64_t d = c.hidden, kv = c.kv_dim(), ff = c.intermediate, vocab = c.vocab;
     const uint64_t row = uint64_t(d) * dtype_size(DType::BF16);
 
@@ -88,6 +87,14 @@ WeightLayout plan_weight_layout(const ModelConfig& c, const SafetensorsHeader& h
         p.copy(pre + "self_attn.k_proj.weight", {kv, d}, l.wqkv.offset + uint64_t(d) * row);
         p.copy(pre + "self_attn.v_proj.weight", {kv, d}, l.wqkv.offset + uint64_t(d + kv) * row);
 
+        if (c.qkv_bias) {
+            const uint64_t size = dtype_size(DType::BF16);
+            l.bqkv = p.region({c.qkv_dim()});
+            p.copy(pre + "self_attn.q_proj.bias", {d}, l.bqkv.offset);
+            p.copy(pre + "self_attn.k_proj.bias", {kv}, l.bqkv.offset + uint64_t(d) * size);
+            p.copy(pre + "self_attn.v_proj.bias", {kv}, l.bqkv.offset + uint64_t(d + kv) * size);
+        }
+
         l.wo = p.region({d, d});
         p.copy(pre + "self_attn.o_proj.weight", {d, d}, l.wo.offset);
 
@@ -104,8 +111,12 @@ WeightLayout plan_weight_layout(const ModelConfig& c, const SafetensorsHeader& h
 
     w.final_norm = p.region({d});
     p.copy("model.norm.weight", {d}, w.final_norm.offset);
-    w.lm_head = p.region({vocab, d});
-    p.copy("lm_head.weight", {vocab, d}, w.lm_head.offset);
+    if (c.tie_embeddings) {
+        w.lm_head = w.embed;
+    } else {
+        w.lm_head = p.region({vocab, d});
+        p.copy("lm_head.weight", {vocab, d}, w.lm_head.offset);
+    }
 
     w.copies = p.finish();
     w.total_bytes = p.end();

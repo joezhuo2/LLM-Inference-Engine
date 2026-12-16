@@ -19,6 +19,7 @@ struct ModelConfig {
     int bos_id = 0;
     int eos_id = 0;
     bool tie_embeddings = false;
+    bool qkv_bias = false;
 
     int q_dim() const { return heads * head_dim; }
     int kv_dim() const { return kv_heads * head_dim; }

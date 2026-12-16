@@ -41,19 +41,42 @@ inline ModelConfig tinyllama_config() {
     return c;
 }
 
+inline ModelConfig qwen_config() {
+    ModelConfig c = tiny_config();
+    c.hidden = 1536;
+    c.layers = 28;
+    c.heads = 12;
+    c.kv_heads = 2;
+    c.head_dim = 128;
+    c.intermediate = 8960;
+    c.vocab = 151936;
+    c.max_positions = 32768;
+    c.rope_theta = 1000000.0;
+    c.rms_eps = 1e-6;
+    c.bos_id = 151643;
+    c.eos_id = 151645;
+    c.tie_embeddings = true;
+    c.qkv_bias = true;
+    return c;
+}
+
 inline std::vector<std::pair<std::string, std::vector<int64_t>>> llama_tensors(
     const ModelConfig& c) {
     const int64_t d = c.hidden, kv = c.kv_dim(), ff = c.intermediate, v = c.vocab;
     std::vector<std::pair<std::string, std::vector<int64_t>>> t = {
-        {"model.embed_tokens.weight", {v, d}},
-        {"model.norm.weight", {d}},
-        {"lm_head.weight", {v, d}}};
+        {"model.embed_tokens.weight", {v, d}}, {"model.norm.weight", {d}}};
+    if (!c.tie_embeddings) t.push_back({"lm_head.weight", {v, d}});
     for (int i = 0; i < c.layers; ++i) {
         const std::string p = "model.layers." + std::to_string(i) + ".";
         t.push_back({p + "input_layernorm.weight", {d}});
         t.push_back({p + "self_attn.q_proj.weight", {d, d}});
         t.push_back({p + "self_attn.k_proj.weight", {kv, d}});
         t.push_back({p + "self_attn.v_proj.weight", {kv, d}});
+        if (c.qkv_bias) {
+            t.push_back({p + "self_attn.q_proj.bias", {d}});
+            t.push_back({p + "self_attn.k_proj.bias", {kv}});
+            t.push_back({p + "self_attn.v_proj.bias", {kv}});
+        }
         t.push_back({p + "self_attn.o_proj.weight", {d, d}});
         t.push_back({p + "post_attention_layernorm.weight", {d}});
         t.push_back({p + "mlp.gate_proj.weight", {ff, d}});

@@ -18,6 +18,7 @@ using engine::Region;
 using engine::SafetensorsHeader;
 using engine::WeightLayout;
 using engine::test::fake_header;
+using engine::test::qwen_config;
 using engine::test::tiny_config;
 using engine::test::tinyllama_config;
 
@@ -25,9 +26,13 @@ namespace {
 
 std::vector<Region> regions(const WeightLayout& w) {
     std::vector<Region> r = {w.embed};
-    for (const auto& l : w.layers) r.insert(r.end(), {l.ln1, l.wqkv, l.wo, l.ln2, l.wgu, l.wdown});
+    for (const auto& l : w.layers) {
+        r.insert(r.end(), {l.ln1, l.wqkv});
+        if (l.bqkv.bytes > 0) r.push_back(l.bqkv);
+        r.insert(r.end(), {l.wo, l.ln2, l.wgu, l.wdown});
+    }
     r.push_back(w.final_norm);
-    r.push_back(w.lm_head);
+    if (w.lm_head.offset != w.embed.offset) r.push_back(w.lm_head);
     return r;
 }
 
@@ -158,8 +163,47 @@ TEST(WeightLayout, RejectsUnexpectedTensor) {
     expect_rejected(h, "unexpected tensor model.layers.0.self_attn.rotary_emb.inv_freq");
 }
 
-TEST(WeightLayout, RejectsTiedEmbeddings) {
+TEST(WeightLayout, TiedEmbeddingsShareOneRegion) {
     auto c = tiny_config();
     c.tie_embeddings = true;
-    expect_rejected(fake_header(c), "tied embeddings", c);
+    const WeightLayout w = plan_weight_layout(c, fake_header(c));
+    EXPECT_EQ(w.lm_head.offset, w.embed.offset);
+    EXPECT_EQ(w.lm_head.shape, w.embed.shape);
+    EXPECT_EQ(w.total_bytes, w.final_norm.offset + w.final_norm.bytes);
+    expect_rejected(fake_header(tiny_config()), "unexpected tensor lm_head.weight", c);
+}
+
+TEST(WeightLayout, FusesQkvBiasAsQThenKThenV) {
+    const auto c = qwen_config();
+    const WeightLayout w = plan_weight_layout(c, fake_header(c));
+    const auto& l = w.layers[1];
+    EXPECT_EQ(l.bqkv.shape, (std::vector<int64_t>{c.qkv_dim()}));
+    EXPECT_EQ(copy_of(w, "model.layers.1.self_attn.q_proj.bias").dst, l.bqkv.offset);
+    EXPECT_EQ(copy_of(w, "model.layers.1.self_attn.k_proj.bias").dst,
+              l.bqkv.offset + uint64_t(c.hidden) * 2);
+    const CopyOp v = copy_of(w, "model.layers.1.self_attn.v_proj.bias");
+    EXPECT_EQ(v.dst, l.bqkv.offset + uint64_t(c.hidden + c.kv_dim()) * 2);
+    EXPECT_EQ(v.dst + v.bytes, l.bqkv.offset + l.bqkv.bytes);
+    auto biased = tiny_config();
+    biased.qkv_bias = true;
+    expect_rejected(fake_header(tiny_config()),
+                    "missing tensor model.layers.0.self_attn.q_proj.bias", biased);
+    expect_rejected(fake_header(biased), "unexpected tensor model.layers.0.self_attn.k_proj.bias");
+}
+
+TEST(WeightLayout, QwenLayoutCoversEveryByteOnce) {
+    const auto c = qwen_config();
+    const WeightLayout w = plan_weight_layout(c, fake_header(c));
+    const auto r = regions(w);
+    uint64_t copied = 0, held = 0;
+    for (size_t i = 0; i < r.size(); ++i) {
+        EXPECT_EQ(r[i].offset % kWeightAlignment, 0u) << "region " << i;
+        if (i + 1 < r.size()) {
+            EXPECT_LE(r[i].offset + r[i].bytes, r[i + 1].offset) << "region " << i;
+        }
+        held += r[i].bytes;
+    }
+    for (const CopyOp& op : w.copies) copied += op.bytes;
+    EXPECT_EQ(copied, held);
+    EXPECT_EQ(w.copies.size(), 338u);
 }

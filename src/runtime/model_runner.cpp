@@ -95,7 +95,7 @@ Tensor ModelRunner::forward(std::span<const int32_t> ids, bool all_logits, const
         const Tensor k_cache = rows(kv, 2 * i * max_context_, max_context_);
         const Tensor v_cache = rows(kv, (2 * i + 1) * max_context_, max_context_);
         naive::rmsnorm(norm, x, w.ln1, eps, stream_);
-        gemm(blas_, qkv, norm, w.wqkv);
+        gemm(blas_, qkv, norm, w.wqkv, w.bqkv);
         naive::rope(qkv, positions, c.heads, c.kv_heads, float(c.rope_theta), stream_);
         naive::store_kv(k_cache, v_cache, qkv, start, stream_);
         naive::attention(attn, qkv, k_cache, v_cache, start, c.heads, c.kv_heads, stream_);

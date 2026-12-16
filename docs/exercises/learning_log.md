@@ -2591,3 +2591,9 @@
 - **beta in a GEMM** => 
 - **adding a bias inside the GEMM instead of after it** => 
 - **addmm** => 
+
+### What Qwen2.5 changes in the checkpoint
+
+- **a fused bias in q, k, v order** => 
+- **an output head that shares the embedding's memory** => 
+- **sliding window attention** => 
