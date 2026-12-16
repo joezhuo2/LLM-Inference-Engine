@@ -2617,3 +2617,7 @@
 
 - **a tolerance per model, from its own noise floor** => 
 - **a static object that must be destroyed before the CUDA runtime** => 
+
+### Weight bytes in the bench summary
+
+- **a constant that was true for one model** => 

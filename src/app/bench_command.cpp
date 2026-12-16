@@ -306,6 +306,7 @@ void run(const Options& o) {
         fields.emplace_back("prefill_tokens", std::to_string(stats.prefix.prefill));
         fields.emplace_back("cached_tokens", std::to_string(stats.prefix.cached));
         fields.emplace_back("prefix_hit_rate", csv_number(hit_rate));
+        fields.emplace_back("decode_weight_bytes", std::to_string(weight_bytes));
     } else {
         fields.emplace_back("decode_weight_bytes", std::to_string(weight_bytes));
         fields.emplace_back("bandwidth_gb_s", csv_number(bandwidth));
