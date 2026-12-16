@@ -3,13 +3,13 @@
  "config": "default",
  "run": 3,
  "startup": {
-  "health_s": 62.44226255099966,
-  "ready_s": 62.49024383899996,
+  "health_s": 91.2107639980004,
+  "ready_s": 91.37533408400122,
   "footprint_mib": 5698.0,
   "kv_tokens": 151136.0,
-  "load_s": 6.544526,
-  "compile_s": 0.34,
-  "graphs_s": 3.34,
+  "load_s": 9.481052,
+  "compile_s": 0.61,
+  "graphs_s": 3.61,
   "attention": "FLASH_ATTN"
  },
  "command": [
