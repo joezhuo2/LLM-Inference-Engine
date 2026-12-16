@@ -13,6 +13,12 @@ export type CompareSummary = {
   t5: BySystem<Record<"long_ttft_s" | "gap_s_p99" | "gap_s_max", Cell>>;
   t6: BySystem<Record<"kv_tokens" | "peak_running" | "preemptions" | "footprint_mib", Cell>>;
   t7: BySystem<Record<"ready_s" | "load_s" | "graphs_s", Cell>>;
+  prefill: Record<"whole" | "chunked", {
+    t1: Record<string, { output_throughput: Cell }>;
+    t2: Record<string, Record<"ttft_s_p50" | "ttft_s_p99" | "tpot_s_p50" | "tpot_s_p99", Cell>>;
+    t3: Cell;
+    t5: Record<"long_ttft_s" | "gap_s_p99" | "gap_s_max", Cell>;
+  }>;
 };
 
 export const compare = (Object.keys(compareJson).length ? compareJson : null) as unknown as CompareSummary | null;
@@ -32,6 +38,12 @@ export function compareSeries(at: (system: string) => (number | undefined)[], no
 export function compareValue(series: Series[], id: string, i: number): number {
   const v = series.find((s) => s.id === id)?.values[i];
   if (v === undefined) throw new Error(`no ${id} comparison value at ${i}`);
+  return v;
+}
+
+export function prefillMs(mode: "whole" | "chunked", at: (p: CompareSummary["prefill"]["whole"]) => Cell | undefined): number {
+  const v = compare && cell(at(compare.prefill[mode]), 1e3);
+  if (!v) throw new Error(`results/compare/summary.json: no ${mode} prefill value`);
   return v;
 }
 

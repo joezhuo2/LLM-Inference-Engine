@@ -3,6 +3,7 @@ import { cellNumber, embeddingLaunch, environment, medianOf, profilingTable } fr
 import { more as specMore, spec, specFmt } from "./kernels/speculative-decoding";
 import { shardedForward } from "./kernels/tensor-parallelism";
 import { pcFmt, prefix } from "./kernels/prefix-caching";
+import { prefillMs } from "./compare";
 
 export type Bar = { label: string; value: number; highlight?: boolean };
 
@@ -571,6 +572,51 @@ export const milestones: Milestone[] = [
           bars: [
             { label: "cache off", value: prefix.largest.quiet.off.later_ttft_ms },
             { label: "cache on", value: prefix.largest.quiet.on.later_ttft_ms, highlight: true },
+          ],
+        },
+      },
+    ],
+  },
+  {
+    id: "M7",
+    name: "against vLLM and SGLang",
+    dates: "Dec 12 to 15",
+    goal: "Put the engine next to the servers people use, then close the gaps the tests show.",
+    entries: [
+      {
+        date: "Dec 12",
+        prs: [230, 231],
+        branch: "bench/compare-vllm-sglang",
+        scene: "sweep",
+        title: "Seven tests against vLLM and SGLang",
+        text: "One client streams the same token ids to all three servers, at the same memory share, three runs each. With 1 to 4 requests in flight the engine keeps up, and its prefix cache gives the fastest first token on a shared prompt. With 64 in flight vLLM makes 55% and SGLang 44% more tokens per second. At 8 requests per second the engine answers first but takes more than twice as long per token.",
+        metric: {
+          kind: "bars",
+          label: "measured output tokens/s with 64 requests in flight: commit 54044c8, Dec 12",
+          unit: "tok/s",
+          digits: 0,
+          bars: [
+            { label: "engine", value: 2547.4, highlight: true },
+            { label: "SGLang", value: 3670.1 },
+            { label: "vLLM", value: 3958.7 },
+          ],
+        },
+      },
+      {
+        date: "Dec 15",
+        prs: [232],
+        branch: "sched/chunked-default",
+        scene: "chunked",
+        title: "Chunks and mixed steps by default",
+        text: `Chunked prefill had been a flag since November. Now every step holds at most 512 tokens unless told otherwise: decode rows first, prompts in chunks beside them. When a long prompt arrives, the longest wait between two tokens falls from ${Math.round(prefillMs("whole", (p) => p.t5.gap_s_max))} to ${Math.round(prefillMs("chunked", (p) => p.t5.gap_s_max))} ms, and the long prompt's own first token comes ${Math.round(prefillMs("chunked", (p) => p.t5.long_ttft_s) - prefillMs("whole", (p) => p.t5.long_ttft_s))} ms later. Time per token at 8 requests per second only goes from ${prefillMs("whole", (p) => p.t2["8"].tpot_s_p50).toFixed(1)} to ${prefillMs("chunked", (p) => p.t2["8"].tpot_s_p50).toFixed(1)} ms. The rest of the gap to vLLM is the decode step, where attention is the part with room.`,
+        metric: {
+          kind: "bars",
+          label: "longest wait between two tokens when a 1,917-token prompt arrives while 15 requests decode",
+          unit: "ms",
+          digits: 0,
+          bars: [
+            { label: "whole prompts", value: prefillMs("whole", (p) => p.t5.gap_s_max) },
+            { label: "chunks of up to 512", value: prefillMs("chunked", (p) => p.t5.gap_s_max), highlight: true },
           ],
         },
       },

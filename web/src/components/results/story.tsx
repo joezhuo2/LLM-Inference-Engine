@@ -41,7 +41,7 @@ import {
   workload,
 } from "@/content/results";
 import { repoUrl } from "@/content/build-log";
-import { cell, compare, compareRates, compareRun, compareSeries, compareValue, concurrency } from "@/content/compare";
+import { cell, compare, compareRates, compareRun, compareSeries, compareValue, concurrency, prefillMs } from "@/content/compare";
 import { ceilings } from "@/lib/data";
 import { usePrefersReducedMotion } from "@/lib/reduced-motion";
 import { type Axis, Legend, LineChart, type Stat, Stats } from "./line-chart";
@@ -128,6 +128,13 @@ function compareChapters(): Chapter[] {
     (sy) => compareRates.map((q) => `TTFT p99 ${n(cell(c.t2[sy][q].ttft_s_p99, 1e3) ?? 0)} ms, TPOT p50 ${n(cell(c.t2[sy][q].tpot_s_p50, 1e3) ?? 0, 1)} ms`),
   );
   const rates = compareRates.map(Number);
+  const modes: Series[] = [
+    { id: "whole", label: "engine, whole prompts", tone: "series-2", values: compareRates.map((q) => prefillMs("whole", (p) => p.t2[q].tpot_s_p50)) },
+    ...compareSeries(
+      (sy) => compareRates.map((q) => cell(c.t2[sy][q].tpot_s_p50, 1e3)),
+      (sy) => compareRates.map((q) => `TTFT p50 ${n(cell(c.t2[sy][q].ttft_s_p50, 1e3) ?? 0)} ms`),
+    ),
+  ];
   const t3 = compareSeries((sy) => [cell(c.t3[sy], 1e3)]);
   const t4 = compareSeries((sy) => [cell(c.t4[sy].nocache.ttft_s_p50, 1e3), cell(c.t4[sy].default.ttft_s_p50, 1e3)]);
   const t5 = compareSeries((sy) => [cell(c.t5[sy].long_ttft_s, 1e3), cell(c.t5[sy].gap_s_p99, 1e3), cell(c.t5[sy].gap_s_max, 1e3)]);
@@ -217,6 +224,51 @@ function compareChapters(): Chapter[] {
             value={(v) => `${v.toFixed(2)} req/s`}
           />
           <Stats stats={pick3(t2, top, (s) => `${s.label}, at ${rates[top]}`, 2, " req/s")} />
+        </>
+      ),
+    },
+    {
+      step: {
+        id: "vs-chunked",
+        group,
+        title: "whole prompts against chunks",
+        body: (
+          <>
+            <p>
+              The same load, the engine against itself. Until Dec 15 a prompt had a step of its own; now a step holds at most 512
+              tokens, decode rows first and prompts in chunks beside them.
+            </p>
+            <p>
+              At {rates[top]} requests/s the median time per token goes from <Num>{ms1(at(modes, "whole", top))}</Num> to{" "}
+              <Num>{ms1(at(modes, "engine", top))}</Num>, still far from vLLM&apos;s <Num>{ms1(at(modes, "vllm", top))}</Num>: most of that
+              distance is the decode step, not the scheduling. What chunks fix is the stall. When a 1,917-token prompt arrives while 15
+              requests decode, their longest wait for a token falls from <Num>{n(prefillMs("whole", (p) => p.t5.gap_s_max))} ms</Num> to{" "}
+              <Num>{n(prefillMs("chunked", (p) => p.t5.gap_s_max))} ms</Num>, and the long prompt&apos;s own first token comes later,{" "}
+              <Num>{n(prefillMs("chunked", (p) => p.t5.long_ttft_s))}</Num> against <Num>{n(prefillMs("whole", (p) => p.t5.long_ttft_s))} ms</Num>.
+            </p>
+          </>
+        ),
+      },
+      figure: (
+        <>
+          <Legend series={modes} />
+          <LineChart
+            view="vs-chunked"
+            label="Median time per output token against offered load for the engine with whole prompts and with chunks, vLLM and SGLang"
+            xs={rates}
+            xAxis={{ kind: "linear", min: 0.5, max: rates[top] + 0.5, ticks: rates, format: String, title: "offered load (requests per second, Poisson)" }}
+            yAxis={fitAxis(modes, 5, "TPOT p50 (ms)")}
+            series={modes}
+            heading={(i) => `${rates[i]} requests/s offered`}
+            value={(v) => ms1(v)}
+          />
+          <Stats
+            stats={[
+              { label: `whole prompts, at ${rates[top]}`, value: at(modes, "whole", top), digits: 1, suffix: " ms" },
+              { label: `chunks, at ${rates[top]}`, value: at(modes, "engine", top), digits: 1, suffix: " ms" },
+              { label: `vLLM, at ${rates[top]}`, value: at(modes, "vllm", top), digits: 1, suffix: " ms" },
+            ]}
+          />
         </>
       ),
     },
