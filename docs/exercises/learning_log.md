@@ -2585,3 +2585,9 @@
 ### The sdpa reference
 
 - **a bit-exact test against a value-scale bound** => 
+
+### A bias on a fused projection
+
+- **beta in a GEMM** => 
+- **adding a bias inside the GEMM instead of after it** => 
+- **addmm** => 

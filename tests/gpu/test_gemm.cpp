@@ -58,11 +58,18 @@ protected:
     }
 
     std::vector<float> run(const std::vector<uint16_t>& x, const std::vector<uint16_t>& w,
-                           int64_t b, int64_t in, int64_t out) {
+                           int64_t b, int64_t in, int64_t out,
+                           const std::vector<uint16_t>& bias = {}) {
         DeviceBuffer dx = upload(x), dw = upload(w), dy(size_t(b * out) * sizeof(uint16_t));
+        DeviceBuffer db;
+        Tensor bias_row;
+        if (!bias.empty()) {
+            db = upload(bias);
+            bias_row = Tensor(db.data(), DType::BF16, {out});
+        }
         engine::gemm(*blas_, Tensor(dy.data(), DType::BF16, {b, out}),
                      Tensor(dx.data(), DType::BF16, {b, in}),
-                     Tensor(dw.data(), DType::BF16, {out, in}));
+                     Tensor(dw.data(), DType::BF16, {out, in}), bias_row);
         CUDA_CHECK(cudaStreamSynchronize(stream_));
         return download(dy);
     }
@@ -96,6 +103,21 @@ TEST_F(GemmTest, HandExampleIsExact) {
     EXPECT_EQ(run(to_bf16(x), to_bf16(w), 3, 4, 5), expected);
 }
 
+TEST_F(GemmTest, AddsTheBiasToEveryRow) {
+    const std::vector<float> x = {1, 2, 3, 4, 0, -1, 2, 1, 3, 0, -2, 5};
+    const std::vector<float> w = {1, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 2, -1, 0, 3, -1, 2, -3, 1};
+    const std::vector<float> bias = {10, -1, 0, 0.5, 100};
+    const std::vector<float> expected = {11,  1,  10, 12.5, 98, 10,   -2, 2,
+                                         4.5, 93, 13, -1,   6,  21.5, 108};
+    EXPECT_EQ(run(to_bf16(x), to_bf16(w), 3, 4, 5, to_bf16(bias)), expected);
+}
+
+TEST_F(GemmTest, RoundsTheBiasedSumOnce) {
+    const std::vector<float> x = {1.0f, 0x1p-8f}, w = {1.0f, 1.0f}, bias = {0x1p-8f};
+    EXPECT_EQ(run(to_bf16(x), to_bf16(w), 1, 2, 1, to_bf16(bias)),
+              std::vector<float>{1.0f + 0x1p-7f});
+}
+
 TEST_F(GemmTest, RejectsMismatchedShapes) {
     DeviceBuffer buf(4096);
     void* p = buf.data();
@@ -105,6 +127,10 @@ TEST_F(GemmTest, RejectsMismatchedShapes) {
     EXPECT_THROW(engine::gemm(*blas_, Tensor(p, DType::BF16, {2, 4}),
                               Tensor(p, DType::BF16, {2, 3}), Tensor(p, DType::BF16, {5, 3})),
                  std::invalid_argument);
+    EXPECT_THROW(
+        engine::gemm(*blas_, Tensor(p, DType::BF16, {2, 5}), Tensor(p, DType::BF16, {2, 3}),
+                     Tensor(p, DType::BF16, {5, 3}), Tensor(p, DType::BF16, {4})),
+        std::invalid_argument);
     EXPECT_THROW(engine::gemm(*blas_, Tensor(p, DType::F32, {2, 5}), Tensor(p, DType::BF16, {2, 3}),
                               Tensor(p, DType::BF16, {5, 3})),
                  std::invalid_argument);

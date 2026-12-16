@@ -52,6 +52,7 @@ if(ENGINE_CUDA)
     kernels/add_rmsnorm.cu
     kernels/all_reduce.cu
     kernels/attention.cu
+    kernels/broadcast.cu
     kernels/embedding.cu
     kernels/embedding_fast.cu
     kernels/flash_prefill.cu
