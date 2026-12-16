@@ -2621,3 +2621,8 @@
 ### Weight bytes in the bench summary
 
 - **a constant that was true for one model** => 
+
+### Benchmarking a second model
+
+- **an A/B run in one session, alternating the two builds** => 
+- **comparing two models by the bytes a step reads** => 

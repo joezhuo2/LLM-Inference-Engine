@@ -39,7 +39,10 @@ Everything below has landed unless its row says stub.
 
 | Component | Part | Written by |
 | --- | --- | --- |
-| Tokenizer wrapper and chat template | A | Claude |
+| Tokenizer wrapper, byte-level BPE tokenizer and chat templates | A | Claude |
+| Second model (Qwen2.5): config, tied embeddings, QKV bias in the weight layout | A | Claude |
+| `naive::broadcast_row` and the bias argument of `gemm` | B | Claude; landed before Joe's line-by-line review |
+| Attention scores kept in FP32 in `paged_attention_decode_v2`, `paged_attention_decode_split` and `flash_attention_prefill` | C | written by Claude at Joe's request; the kernels are Joe's |
 | Python reference dumps and logit comparison (`dump_reference.py`, `dump_logits.py`), golden-test harness | A | Claude |
 | Naive oracle kernels, forward pass wiring, sampler | B | Claude drafted, Joe reviewed |
 | Paged decode attention v1 and v2 (`paged_attention_decode`, `paged_attention_decode_v2`) | C | Joe, from Claude's stubs, specs and tests; Claude fixed the spec violations of the first draft and drafted two v2 optimizations (8 lanes per key, the value sum spread over all threads) |

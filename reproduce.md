@@ -47,6 +47,16 @@ The golden data the correctness tests compare against is generated from the mode
 ~/.venvs/llmie/bin/python scripts/dump_reference.py --model models/tinyllama --out tests/golden/reference
 ```
 
+The golden tests also run on Qwen2.5-1.5B-Instruct when `models/qwen2.5-1.5b-instruct` (or `ENGINE_QWEN_DIR`) and its golden data exist, and skip otherwise:
+
+```bash
+~/.venvs/llmie/bin/python scripts/tokenizer_golden.py --model models/qwen2.5-1.5b-instruct --out tests/golden/qwen/tokenizer.json
+```
+
+```bash
+~/.venvs/llmie/bin/python scripts/dump_reference.py --model models/qwen2.5-1.5b-instruct --out tests/golden/qwen/reference
+```
+
 The llama.cpp baseline is a pinned release (b11870) built outside the repo, plus a BF16 GGUF of the same weights; without it `reproduce.sh` skips the llama.cpp rows. On a GPU other than the RTX 5060 set `LLAMA_CUDA_ARCH` (89 for an L4 or an RTX 4090):
 
 ```bash
