@@ -2612,3 +2612,8 @@
 
 - **a context cap below what the model allows** => 
 - **a second end-of-sequence token** => 
+
+### Golden tests over two models
+
+- **a tolerance per model, from its own noise floor** => 
+- **a static object that must be destroyed before the CUDA runtime** => 
