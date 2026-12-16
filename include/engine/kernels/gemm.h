@@ -25,6 +25,7 @@ private:
     Stream stream_ = nullptr;
 };
 
-void gemm(const Blas& blas, const Tensor& y, const Tensor& x, const Tensor& w);
+void gemm(const Blas& blas, const Tensor& y, const Tensor& x, const Tensor& w,
+          const Tensor& bias = {});
 
 }  // namespace engine

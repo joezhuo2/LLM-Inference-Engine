@@ -12,6 +12,7 @@
 #include "engine/server/cors.h"
 #include "engine/server/host_check.h"
 #include "engine/server/serving_loop.h"
+#include "engine/tokenizer/chat.h"
 
 namespace engine::server {
 
@@ -23,6 +24,7 @@ struct HttpOptions {
     SamplingDefaults defaults{};
     std::string model = "tinyllama";
     nlohmann::ordered_json meta = nlohmann::ordered_json::object();
+    ChatTemplate chat_template = ChatTemplate::zephyr;
     int max_context = 2048;
     int32_t vocab = 32000;
     int block_size = kKvBlockSize;

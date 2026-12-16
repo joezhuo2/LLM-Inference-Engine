@@ -34,7 +34,8 @@ std::vector<std::vector<int32_t>> load_chat_prompts(const std::filesystem::path&
                 reject("every message needs string \"role\" and \"content\"");
             messages.push_back({m["role"].get<std::string>(), m["content"].get<std::string>()});
         }
-        prompts.push_back(tokenizer.encode(chat_prompt(messages, true), true));
+        prompts.push_back(
+            tokenizer.encode(chat_prompt(messages, true, tokenizer.chat_template()), true));
     }
     return prompts;
 }

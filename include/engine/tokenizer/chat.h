@@ -10,6 +10,9 @@ struct ChatMessage {
     std::string content;
 };
 
-std::string chat_prompt(std::span<const ChatMessage> messages, bool add_generation_prompt);
+enum class ChatTemplate { zephyr, chatml };
+
+std::string chat_prompt(std::span<const ChatMessage> messages, bool add_generation_prompt,
+                        ChatTemplate format = ChatTemplate::zephyr);
 
 }  // namespace engine

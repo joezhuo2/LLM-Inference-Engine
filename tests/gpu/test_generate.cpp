@@ -35,20 +35,26 @@ protected:
     engine::test::CudaStream stream;
 };
 
+class GenerateGolden : public ::testing::TestWithParam<engine::test::TestModel> {};
+
 const std::vector<int32_t> kPrompt = {1, 15043, 29892, 920, 526, 366};
 
 }  // namespace
 
-TEST_F(GenerateTest, FreeRunningGreedyMatchesHuggingFaceUpToNearTies) {
-    ModelRunner runner(w().config, w().weights, 512, 2048, stream);
-    const int64_t vocab = w().config.vocab;
+TEST_P(GenerateGolden, FreeRunningGreedyMatchesHuggingFaceUpToNearTies) {
+    if (const auto why = engine::test::reference_skip_reason(GetParam()); !why.empty())
+        GTEST_SKIP() << why;
+    const engine::DeviceWeights& w = engine::test::weights_of(GetParam());
+    engine::test::CudaStream stream;
+    ModelRunner runner(w.config, w.weights, 512, 2048, stream);
+    const int64_t vocab = w.config.vocab;
     int identical = 0;
-    for (const auto& prompt : engine::test::load_reference_manifest()) {
+    for (const auto& prompt : engine::test::load_reference_manifest(GetParam())) {
         SCOPED_TRACE(prompt.name);
         const engine::test::SafetensorsFile ref(prompt.file);
         const auto ids = ref.read<int32_t>("input_ids");
         const auto out = generate(runner, std::span(ids).first(size_t(prompt.prompt_len)),
-                                  kMaxNewTokens, w().config.eos_id);
+                                  kMaxNewTokens, w.config.eos_id);
         if (out == prompt.generated_ids) {
             ++identical;
             std::printf("%-16s identical (%zu tokens)\n", prompt.name.c_str(), out.size());
@@ -71,6 +77,11 @@ TEST_F(GenerateTest, FreeRunningGreedyMatchesHuggingFaceUpToNearTies) {
     }
     std::printf("free-running greedy identical to HF on %d of 20 prompts\n", identical);
 }
+
+INSTANTIATE_TEST_SUITE_P(Models, GenerateGolden,
+                         ::testing::Values(engine::test::tinyllama_model(),
+                                           engine::test::qwen_model()),
+                         [](const auto& info) { return std::string(info.param.name); });
 
 TEST_F(GenerateTest, StopsAtMaxNewTokensOrAfterEos) {
     ModelRunner runner(w().config, w().weights, 16, 64, stream);

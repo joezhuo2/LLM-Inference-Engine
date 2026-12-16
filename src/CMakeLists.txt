@@ -21,12 +21,13 @@ add_library(engine_core
   sched/request.cpp
   sched/scheduler.cpp
   sched/speculative.cpp
+  tokenizer/bpe.cpp
   tokenizer/chat.cpp
   tokenizer/text_stream.cpp
   tokenizer/tokenizer.cpp
 )
 target_include_directories(engine_core PUBLIC ${PROJECT_SOURCE_DIR}/include)
-target_link_libraries(engine_core PUBLIC nlohmann_json::nlohmann_json PRIVATE engine_sentencepiece)
+target_link_libraries(engine_core PUBLIC nlohmann_json::nlohmann_json PRIVATE engine_sentencepiece utf8proc)
 
 add_library(engine_server
   server/broadcaster.cpp
@@ -52,6 +53,7 @@ if(ENGINE_CUDA)
     kernels/add_rmsnorm.cu
     kernels/all_reduce.cu
     kernels/attention.cu
+    kernels/broadcast.cu
     kernels/embedding.cu
     kernels/embedding_fast.cu
     kernels/flash_prefill.cu

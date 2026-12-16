@@ -32,7 +32,7 @@ export { beyondTitle };
 
 export const beyondIntro = [
   `This book's argument fits in one sentence. At batch 1 a decode step reads every weight once, so tokens per second can be no higher than the memory bandwidth divided by the bytes read per token. Chapter ${chapterNumber("foundations")}, ${title("foundations")}, sets up that bound, and chapter ${chapterNumber("gemm")}, ${title("gemm")}, measures the projections against it.`,
-  "The engine in this book stops at one model in BF16 on one GPU. Real engines go further in four ways, and each one changes the bytes read per token.",
+  "The engine in this book stops at BF16 weights on one GPU, with two small models to run: TinyLlama, the one this book follows, and Qwen2.5-1.5B. Real engines go further in four ways, and each one changes the bytes read per token.",
   `Quantization is not implemented or measured in this engine (it is planned, and chapter ${chapterNumber("quantization")} has its arithmetic), and of multiple GPUs the engine has the split, checked on one GPU: chapter ${chapterNumber("tensor-parallelism")}, ${title("tensor-parallelism")}. Speculative decoding is, in its simplest form: chapter ${chapterNumber("speculative-decoding")}, ${title("speculative-decoding")}, guesses by copying from the context. The form with a draft model runs too, with a draft model that turned out too slow to pay. Prefix caching is in, for whole blocks of a shared start: chapter ${chapterNumber("prefix-caching")}, ${title("prefix-caching")}. What follows says what each one does to the book's unit and what it costs, with one source to read for each.`,
 ];
 

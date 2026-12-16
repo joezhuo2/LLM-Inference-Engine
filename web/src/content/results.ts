@@ -316,6 +316,27 @@ export function largestGap(id: string, qps: number): number {
 
 const run = loadRun();
 
+const secondModelSection = "a-second-model-qwen2-5-1-5b";
+const secondModelRow = (batch: number, column: string, table: number) => measured(secondModelSection, { "max batch": String(batch) }, column, table, "results");
+
+export const secondModel: Series[] = [
+  { id: "qwen", label: "Qwen2.5-1.5B", tone: "accent", values: batchSizes.map((b) => secondModelRow(b, "graphs tokens/s", 0)) },
+  { id: "tinyllama", label: "TinyLlama 1.1B", tone: "series-2", values: batchSizes.map((b) => ([1, 4, 16].includes(b) ? secondModelRow(b, "after tokens/s", 1) : undefined)) },
+];
+
+const agreement = (model: string, column: string) => measured(secondModelSection, { model }, column, 4, "results");
+
+export const secondModelMatch = { tinyllama: agreement("TinyLlama 1.1B", "argmax match %"), qwen: agreement("Qwen2.5-1.5B", "argmax match %") };
+export const scoreRounding = { rounded: agreement("Qwen2.5-1.5B", "HF eager, BF16 against FP32 %"), kept: agreement("Qwen2.5-1.5B", "HF sdpa, BF16 against FP32 %") };
+
+export const secondModelRun: Provenance = {
+  gpu,
+  commit: "73e070b",
+  date: "2026-12-16",
+  source: "results/qwen/, results.md (A second model)",
+  command: "build/release/bin/engine bench --model models/qwen2.5-1.5b-instruct --num-requests 32 --prompt-len 64 --output-len 64 --max-batch N --graphs",
+};
+
 export const loadProvenance: Provenance = {
   gpu: run.gpu.replace(/^NVIDIA GeForce /, ""),
   commit: run.commit,

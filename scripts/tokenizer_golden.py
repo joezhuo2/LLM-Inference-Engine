@@ -34,9 +34,20 @@ HAND_WRITTEN = [
     "a b",
     "'quoted' \"double\"",
     "1234567890",
+    "I'll say it'S DON'T we'Ve",
+    "'\u017f long s",
+    "e\u0301 a\u030a \u1100\u1161\u11a8 \ufb01 \u212b",
+    "x\u00a0y\u3000z\u2028w\u0085v",
+    "\u0663\u00bd\u2167 \u4e00\u4e8c",
+    "\u0939\u093f\u0928\u094d\u0926\u0940 \u0e44\u0e17\u0e22 \u0627\u0644\u0639",
+    "\U0001f468\u200d\U0001f469\u200d\U0001f467 \U0001f1e8\U0001f1e6",
+    "a \n\n  b\t\n c  ",
+    "<|im_start|>user\nHi<|im_end|>\n<|endoftext|>",
+    "<|im_start <|im_end|><|im_end|>> <tool_call>{}</tool_call>",
 ]
 
 ALPHABET = list("abcdefgh XYZ.,;:!?<>|/\\\n\t'\"0123456789") + ["</s>", "<s>", "<unk>", "é", "日", "🙂", "  "]
+ALPHABET += ["e\u0301", "\u00a0", "\u3000", "\u0663", "\u00bd", "\r\n", "\n\n", "'ll", "'S", "\u0939\u093f", "<|im_end|>", "\ufb01"]
 
 
 def fuzz_strings(count: int, seed: int) -> list[str]:

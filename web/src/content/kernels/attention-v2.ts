@@ -30,7 +30,7 @@ export const attentionV2: KernelStory = {
     { path: "tests/support/paged_attention_harness.h", label: "shared harness" },
   ],
   testing:
-    "v1 and v2 run the same harness against a CPU reference: contexts that end inside a block, grouped-query heads, padding rows and scattered block tables, plus Hugging Face's attention on real TinyLlama layers. v2's 18 tests go to 8,192 tokens and include a running maximum that rises, falls and spikes, the case an online softmax gets wrong when it forgets to rescale. Scores are rounded to BF16 the same way in both, so the greedy serve tests, the CUDA Graph test and the paged HF comparison passed unchanged when the runner switched.",
+    "v1 and v2 run the same harness against a CPU reference: contexts that end inside a block, grouped-query heads, padding rows and scattered block tables, plus Hugging Face's attention on real TinyLlama layers. v2's 19 tests go to 8,192 tokens and include a running maximum that rises, falls and spikes, the case an online softmax gets wrong when it forgets to rescale. The greedy serve tests, the CUDA Graph test and the paged HF comparison passed unchanged when the runner switched. Both rounded the scores to BF16 then; since Qwen2.5 v2 keeps them in FP32, and a test with large scores close together holds it to that.",
   excerpts: [
     {
       file: "src/kernels/paged_attention.cu",

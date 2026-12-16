@@ -23,12 +23,13 @@ struct ReferencePrompt {
     bool trace = false;
 };
 
-inline std::filesystem::path reference_dir() {
-    return golden_dir() / "reference";
+inline std::filesystem::path reference_dir(const TestModel& model = tinyllama_model()) {
+    return model.golden / "reference";
 }
 
-inline std::vector<ReferencePrompt> load_reference_manifest() {
-    const auto dir = reference_dir();
+inline std::vector<ReferencePrompt> load_reference_manifest(
+    const TestModel& model = tinyllama_model()) {
+    const auto dir = reference_dir(model);
     const auto j = nlohmann::json::parse(std::ifstream(dir / "manifest.json"));
     std::vector<ReferencePrompt> out;
     for (const auto& p : j.at("prompts")) {
@@ -47,10 +48,10 @@ inline std::vector<ReferencePrompt> load_reference_manifest() {
     return out;
 }
 
-inline std::string reference_skip_reason() {
-    const auto model = model_dir() / "model.safetensors";
-    if (!std::filesystem::exists(model)) return model.string() + " not found";
-    const auto manifest = reference_dir() / "manifest.json";
+inline std::string reference_skip_reason(const TestModel& model = tinyllama_model()) {
+    const auto weights = model.dir / "model.safetensors";
+    if (!std::filesystem::exists(weights)) return weights.string() + " not found";
+    const auto manifest = reference_dir(model) / "manifest.json";
     if (!std::filesystem::exists(manifest))
         return manifest.string() + " not found, run scripts/dump_reference.py";
     return {};

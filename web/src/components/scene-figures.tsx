@@ -609,3 +609,60 @@ export function ShardsFigure() {
     </Frame>
   );
 }
+
+const bf16Step = 16;
+const closeScores = [3001, 3004, 3007];
+const scoreX = (v: number) => 60 + ((v - 2984) / (3 * bf16Step)) * 460;
+const toBf16 = (v: number) => Math.round(v / bf16Step) * bf16Step;
+const scoreWeights = (scores: number[]) => {
+  const max = Math.max(...scores);
+  const e = scores.map((v) => Math.exp(v - max));
+  const sum = e.reduce((a, b) => a + b, 0);
+  return e.map((v) => v / sum);
+};
+const scoreRows = [
+  { name: "kept in FP32", scores: closeScores, y: 92, tone: "fill-accent", t: 0.06 },
+  { name: "rounded to BF16", scores: closeScores.map(toBf16), y: 262, tone: "fill-series-2", t: 0.42 },
+];
+
+export function RoundedScoresFigure() {
+  const { on, grow } = useLoop(12);
+  return (
+    <Frame label={`Three attention scores, ${closeScores.join(", ")}, kept in FP32 and rounded to BF16, where one step is ${bf16Step} at this size. Kept, the largest takes almost all the softmax weight; rounded, all three become ${toBf16(closeScores[0])} and share it equally`}>
+      <Label x={20} y={22} className="fill-text">three attention scores, and the weights softmax gives them</Label>
+      {scoreRows.map((row) => {
+        const weights = scoreWeights(row.scores);
+        return (
+          <g key={row.name}>
+            <Label x={20} y={row.y - 36} className={row.tone}>{row.name}</Label>
+            <line x1={40} x2={540} y1={row.y} y2={row.y} className="stroke-border" />
+            {[0, 1, 2].map((i) => {
+              const v = 2992 + i * bf16Step;
+              return (
+                <g key={v}>
+                  <line x1={scoreX(v)} x2={scoreX(v)} y1={row.y - 6} y2={row.y + 6} className="stroke-muted" />
+                  <Label x={scoreX(v)} y={row.y + 22} anchor="middle">{v.toLocaleString("en-US")}</Label>
+                </g>
+              );
+            })}
+            <motion.g {...on(row.t)}>
+              {row.scores.map((v, i) => (
+                <circle key={i} cx={scoreX(v)} cy={row.y - (row.scores[0] === row.scores[1] ? i * 11 : 0)} r={5} className={row.tone} />
+              ))}
+            </motion.g>
+            {weights.map((w, i) => (
+              <g key={i}>
+                <Label x={130} y={row.y + 52 + i * 18} anchor="end">{`score ${closeScores[i].toLocaleString("en-US")}`}</Label>
+                <motion.rect x={142} y={row.y + 43 + i * 18} width={Math.max(1, w * 300)} height={10} rx={2} className={row.tone} {...grow(row.t + 0.1, row.t + 0.22)} />
+                <motion.g {...on(row.t + 0.2)}>
+                  <Label x={150 + w * 300} y={row.y + 52 + i * 18} className="fill-text">{`${(w * 100).toFixed(1)}%`}</Label>
+                </motion.g>
+              </g>
+            ))}
+          </g>
+        );
+      })}
+      <Label x={20} y={388}>{`illustrative scores; the ticks are the BF16 values in this range, ${bf16Step} apart`}</Label>
+    </Frame>
+  );
+}

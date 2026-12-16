@@ -7,12 +7,12 @@
 <img alt="C++20" src="https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white">
 <img alt="CUDA 12.8+" src="https://img.shields.io/badge/CUDA-12.8%2B-76B900?logo=nvidia&logoColor=white">
 <img alt="GPU: RTX 5060 Laptop (sm_120)" src="https://img.shields.io/badge/GPU-RTX%205060%20Laptop%20(sm__120)-76B900">
-<img alt="Model: TinyLlama 1.1B BF16" src="https://img.shields.io/badge/model-TinyLlama%201.1B%20BF16-informational">
+<img alt="Models: TinyLlama 1.1B and Qwen2.5 1.5B, BF16" src="https://img.shields.io/badge/models-TinyLlama%201.1B%20%7C%20Qwen2.5%201.5B%20(BF16)-informational">
 </p>
 
 <p align="center"><a href="#what-it-does">What it does</a> • <a href="#kernels">Kernels</a> • <a href="#results">Results</a> • <a href="#quick-start">Quick start</a> • <a href="#the-site">Site</a> • <a href="#documentation">Docs</a></p>
 
-A single-GPU LLM inference engine written from scratch in C++20 and CUDA. It serves [TinyLlama-1.1B-Chat](https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0) in BF16, matches HuggingFace token for token, and runs 16 requests at once about 12 times faster than one.
+A single-GPU LLM inference engine written from scratch in C++20 and CUDA. It serves [TinyLlama-1.1B-Chat](https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0) and [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) in BF16, matches HuggingFace token for token, and runs 16 requests at once about 12 times faster than one.
 
 The goal is not to beat vLLM. It is a small engine in which every design decision is measured and explained, and every number comes from a script in this repo that anyone can rerun. [The site](https://llm-inference-engine-jz.vercel.app) turns those measurements into stories, a book and a live dashboard.
 
@@ -20,7 +20,7 @@ The goal is not to beat vLLM. It is a small engine in which every design decisio
 
 A request goes in as text and comes back as a stream of tokens. On the way, the engine:
 
-- **loads the weights** with its own safetensors parser and **tokenizes** with SentencePiece and the chat template;
+- **loads the weights** with its own safetensors parser and **tokenizes** with SentencePiece or byte-level BPE and the model's chat template;
 - **stores keys and values in a paged KV cache**, fixed-size blocks handed out as sequences grow, so memory goes to tokens that exist rather than to 2,048-token slots;
 - **batches continuously**: a scheduler adds and retires requests every step instead of waiting for a batch to finish;
 - **runs hand-written CUDA kernels**: fused add + RMSNorm, RoPE and SwiGLU, paged and split decode attention, and FlashAttention-style prefill on the tensor cores, with cuBLAS for the matrix multiplies;
@@ -70,7 +70,8 @@ Output tokens per second on an RTX 5060 Laptop GPU, 32 requests of 64 prompt and
 
 ![Throughput against concurrency](results/plots/throughput_vs_batch.png)
 
-- **Correct:** 99.57% of argmax tokens match HuggingFace over 1,842 teacher-forced positions.
+- **Correct:** 99.57% of argmax tokens match HuggingFace over 1,842 teacher-forced positions (98.95% on Qwen2.5).
+- **A second model:** Qwen2.5-1.5B runs on the same kernels at 85.4 tokens/s alone and 1,008 at batch 16 (commit 73e070b, Dec 16, a slower session than the table).
 - **Near the hardware:** batch-1 decode reads weights at 302 GB/s, 93% of the GPU's measured bandwidth.
 - **Each step measured:** from the first working version to the last, batch-16 throughput grew 1.47x; the faster attention kernel alone gave 30%.
 
@@ -82,6 +83,12 @@ Needs an NVIDIA GPU, CUDA 12.8 or newer, CMake 3.28+, Ninja and a C++20 compiler
 
 ```bash
 hf download TinyLlama/TinyLlama-1.1B-Chat-v1.0 --local-dir ~/models/tinyllama
+```
+
+or Qwen2.5 (then pass `--model models/qwen2.5-1.5b-instruct` below):
+
+```bash
+hf download Qwen/Qwen2.5-1.5B-Instruct --local-dir ~/models/qwen2.5-1.5b-instruct
 ```
 
 ```bash

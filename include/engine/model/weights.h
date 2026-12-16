@@ -8,7 +8,7 @@
 namespace engine {
 
 struct LayerWeights {
-    Tensor ln1, wqkv, wo, ln2, wgu, wdown;
+    Tensor ln1, wqkv, wo, ln2, wgu, wdown, bqkv;
 };
 
 struct ModelWeights {

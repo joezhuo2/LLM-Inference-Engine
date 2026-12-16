@@ -19,6 +19,7 @@ Each feature with one measured number and the run it comes from.
 | Speculative decoding (prompt lookup or a draft model) | 1.92x tokens/s on prompts the answer repeats, batch 1 | commit 2209da5, Nov 12 |
 | Prefix caching | 127 → 24 ms to the first token with a shared 1,024-token prefix | commit 23cce91, Nov 22 |
 | Tensor parallelism, every rank on this one GPU | 2 ranks give the same greedy tokens, logits within 0.75 (a check, not a speedup: 11.21 against 8.27 ms) | commit 284c886, Nov 14 |
+| Second model, Qwen2.5-1.5B (3.09 GB of weights) | 85.4 tokens/s at batch 1, 264 GB/s = 82% of peak; 1,008 at batch 16; 98.95% argmax match with HF | commit 73e070b, Dec 16 |
 | HTTP server with streaming (`engine serve`) | goodput 4.32 req/s at 6 requests/s, against vLLM 0.32.0's 6.30 | commit 1feaba9, Nov 11 |
 
 The rows on commit eaddcb7 come from one run of `scripts/reproduce.sh`, release build: 32 requests of 64 prompt and 64 output tokens, greedy, EOS ignored, all submitted at once, median of 3 runs. The other rows each name the commit of their own section in `results.md`, which also gives their workloads.

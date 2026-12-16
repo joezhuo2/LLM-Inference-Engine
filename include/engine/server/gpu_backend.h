@@ -9,6 +9,8 @@
 
 namespace engine::server {
 
+inline constexpr int kMaxServedContext = 2048;
+
 struct GpuBackendOptions {
     int max_batch = 16;
     bool graphs = false;

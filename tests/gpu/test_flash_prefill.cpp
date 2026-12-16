@@ -300,6 +300,12 @@ TEST(FlashAttentionPrefill, EmptyChunksWriteNothing) {
     check(make_step(kTinyLlama, 4, {{0, 0}}, 0, 18), 19);
 }
 
+TEST(FlashAttentionPrefill, LargeCloseScoresKeepTheirDifferences) {
+    Step s = make_step(kQwen, 0, {{0, 17}, {150, 150}}, 0, 61);
+    make_scores_large_and_close(s.l, s.qkv, s.k, 62);
+    check(s, 63);
+}
+
 TEST(FlashAttentionPrefill, LargeScoresDoNotOverflow) {
     Step s = make_step(kTinyLlama, 0, {{0, 1}, {0, 17}, {150, 150}}, 0, 20);
     std::mt19937 rng(21);

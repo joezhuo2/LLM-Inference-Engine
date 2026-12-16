@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -12,6 +13,7 @@
 #include "engine/runtime/model_runner.h"
 #include "engine/runtime/paged_runner.h"
 #include "engine/sched/paged_batch.h"
+#include "support/bf16.h"
 #include "support/device.h"
 #include "support/logits.h"
 #include "support/model.h"
@@ -31,9 +33,6 @@ using engine::test::relative_l2;
 
 namespace {
 
-constexpr double kLogitRelativeL2 = 0.05;
-constexpr double kMeanAbsLogitError = 0.05;
-constexpr double kArgmaxMatch = 0.99;
 constexpr int kBlockSize = 16;
 constexpr int kMaxContext = 128;
 
@@ -50,9 +49,14 @@ std::vector<int32_t> prompt_of(int64_t id, int length, int vocab) {
     return p;
 }
 
-class PagedRunnerTest : public ::testing::Test {
+class PagedRunnerTest : public ::testing::TestWithParam<engine::test::TestModel> {
 protected:
-    const engine::DeviceWeights& w() const { return engine::test::tinyllama(); }
+    void SetUp() override {
+        const auto file = GetParam().dir / "model.safetensors";
+        if (!std::filesystem::exists(file)) GTEST_SKIP() << file << " not found";
+    }
+
+    const engine::DeviceWeights& w() const { return engine::test::weights_of(GetParam()); }
     int64_t vocab() const { return w().config.vocab; }
 
     CudaStream stream;
@@ -60,7 +64,7 @@ protected:
 
 }  // namespace
 
-TEST_F(PagedRunnerTest, MatchesTheContiguousRunnerOnAMixedBatchOverSeveralSteps) {
+TEST_P(PagedRunnerTest, MatchesTheContiguousRunnerOnAMixedBatchOverSeveralSteps) {
     const std::vector<int> lengths = {6, 20, 1, 33};
     constexpr int kSteps = 8;
     KvCache cache(w().config, 64, kBlockSize);
@@ -98,7 +102,7 @@ TEST_F(PagedRunnerTest, MatchesTheContiguousRunnerOnAMixedBatchOverSeveralSteps)
                                             paged.begin() + int64_t(i + 1) * vocab());
             const double rel = relative_l2(row, expected);
             worst = std::max(worst, rel);
-            EXPECT_LE(rel, kLogitRelativeL2);
+            EXPECT_LE(rel, GetParam().relative_l2);
             tokens.push_back(argmax_rows(expected, vocab())[0]);
         }
         scheduler.update(tokens);
@@ -106,7 +110,7 @@ TEST_F(PagedRunnerTest, MatchesTheContiguousRunnerOnAMixedBatchOverSeveralSteps)
     std::printf("worst relative L2 of paged logits against the contiguous runner: %g\n", worst);
 }
 
-TEST_F(PagedRunnerTest, ChunkedStepsMatchTheContiguousRunner) {
+TEST_P(PagedRunnerTest, ChunkedStepsMatchTheContiguousRunner) {
     const std::vector<int> lengths = {33, 6, 20, 1};
     constexpr int kNewTokens = 6;
     constexpr int kBudget = 8;
@@ -149,7 +153,7 @@ TEST_F(PagedRunnerTest, ChunkedStepsMatchTheContiguousRunner) {
                                             paged.begin() + int64_t(i + 1) * vocab());
             const double rel = relative_l2(row, expected);
             worst = std::max(worst, rel);
-            EXPECT_LE(rel, kLogitRelativeL2);
+            EXPECT_LE(rel, GetParam().relative_l2);
             tokens.push_back(argmax_rows(expected, vocab())[0]);
         }
         scheduler.update(tokens);
@@ -160,7 +164,7 @@ TEST_F(PagedRunnerTest, ChunkedStepsMatchTheContiguousRunner) {
     std::printf("worst relative L2 of chunked logits against the contiguous runner: %g\n", worst);
 }
 
-TEST_F(PagedRunnerTest, LongContextsMatchTheContiguousRunnerThroughTheSplitKernel) {
+TEST_P(PagedRunnerTest, LongContextsMatchTheContiguousRunnerThroughTheSplitKernel) {
     constexpr int kLongContext = 2048;
     const std::vector<int> lengths = {1100, 520};
     constexpr int kSteps = 4;
@@ -204,7 +208,7 @@ TEST_F(PagedRunnerTest, LongContextsMatchTheContiguousRunnerThroughTheSplitKerne
                                             paged.begin() + int64_t(i + 1) * vocab());
             const double rel = relative_l2(row, expected);
             worst = std::max(worst, rel);
-            EXPECT_LE(rel, kLogitRelativeL2);
+            EXPECT_LE(rel, GetParam().relative_l2);
             tokens.push_back(argmax_rows(expected, vocab())[0]);
         }
         scheduler.update(tokens);
@@ -213,7 +217,7 @@ TEST_F(PagedRunnerTest, LongContextsMatchTheContiguousRunnerThroughTheSplitKerne
                 worst);
 }
 
-TEST_F(PagedRunnerTest, ASingleTokenPromptIsBitIdenticalToTheContiguousRunner) {
+TEST_P(PagedRunnerTest, ASingleTokenPromptIsBitIdenticalToTheContiguousRunner) {
     KvCache cache(w().config, 16, kBlockSize);
     PagedRunner runner(w().config, w().weights, cache, 16, 1, kMaxContext, stream);
     Scheduler scheduler(SchedulerConfig{.num_blocks = 16,
@@ -230,7 +234,7 @@ TEST_F(PagedRunnerTest, ASingleTokenPromptIsBitIdenticalToTheContiguousRunner) {
     EXPECT_EQ(paged, to_host(solo.forward(r.prompt)));
 }
 
-TEST_F(PagedRunnerTest, AStepDoesNotDisturbTheOtherSequencesBlocks) {
+TEST_P(PagedRunnerTest, AStepDoesNotDisturbTheOtherSequencesBlocks) {
     KvCache cache(w().config, 32, kBlockSize);
     PagedRunner runner(w().config, w().weights, cache, 64, 2, kMaxContext, stream);
     Scheduler scheduler(SchedulerConfig{.num_blocks = 32,
@@ -265,10 +269,10 @@ TEST_F(PagedRunnerTest, AStepDoesNotDisturbTheOtherSequencesBlocks) {
     const auto paged = to_host(
         runner.forward(engine::build_paged_batch(decode, scheduler, int(runner.max_blocks()))));
     const std::vector<uint16_t> row(paged.begin(), paged.begin() + vocab());
-    EXPECT_LE(relative_l2(row, expected), kLogitRelativeL2);
+    EXPECT_LE(relative_l2(row, expected), GetParam().relative_l2);
 }
 
-TEST_F(PagedRunnerTest, RejectsBadArguments) {
+TEST_P(PagedRunnerTest, RejectsBadArguments) {
     KvCache cache(w().config, 32, kBlockSize);
     EXPECT_THROW(PagedRunner(w().config, w().weights, cache, 16, 17, kMaxContext, stream),
                  std::invalid_argument);
@@ -299,7 +303,7 @@ TEST_F(PagedRunnerTest, RejectsBadArguments) {
     EXPECT_THROW(runner.forward(batch), std::invalid_argument);
 }
 
-TEST_F(PagedRunnerTest, FlashPrefillMatchesPagedPrefillOnWholeAndChunkedPrompts) {
+TEST_P(PagedRunnerTest, FlashPrefillMatchesPagedPrefillOnWholeAndChunkedPrompts) {
     const std::vector<int> lengths = {33, 6, 20, 1};
     constexpr int kNewTokens = 4;
     for (const int budget : {0, 8}) {
@@ -354,9 +358,15 @@ TEST_F(PagedRunnerTest, FlashPrefillMatchesPagedPrefillOnWholeAndChunkedPrompts)
             identical += logits[0][i] == logits[1][i];
             const double rel = relative_l2(logits[1][i], logits[0][i]);
             worst = std::max(worst, rel);
-            EXPECT_LE(rel, kLogitRelativeL2) << "step " << i;
-            EXPECT_EQ(argmax_rows(logits[1][i], vocab()), argmax_rows(logits[0][i], vocab()))
-                << "step " << i;
+            EXPECT_LE(rel, GetParam().relative_l2) << "step " << i;
+            const auto flash = argmax_rows(logits[1][i], vocab());
+            const auto paged = argmax_rows(logits[0][i], vocab());
+            for (size_t r = 0; r < paged.size(); ++r) {
+                const uint16_t* row = logits[0][i].data() + int64_t(r) * vocab();
+                EXPECT_LE(engine::test::bf16_ulps(row[flash[r]], row[paged[r]]),
+                          GetParam().near_tie_ulps)
+                    << "step " << i << " row " << r;
+            }
         }
         std::printf(
             "budget %d: worst relative L2 of flash against paged prefill %g, %zu of %zu "
@@ -365,7 +375,7 @@ TEST_F(PagedRunnerTest, FlashPrefillMatchesPagedPrefillOnWholeAndChunkedPrompts)
     }
 }
 
-TEST_F(PagedRunnerTest, RejectsBadPrefillChunks) {
+TEST_P(PagedRunnerTest, RejectsBadPrefillChunks) {
     KvCache cache(w().config, 32, kBlockSize);
     PagedRunner runner(w().config, w().weights, cache, 16, 2, kMaxContext, stream);
     engine::PagedBatch good;
@@ -406,15 +416,16 @@ TEST_F(PagedRunnerTest, RejectsBadPrefillChunks) {
     });
 }
 
-TEST_F(PagedRunnerTest, ConcurrentSequencesMatchHuggingFaceTeacherForced) {
-    if (const auto why = engine::test::reference_skip_reason(); !why.empty()) GTEST_SKIP() << why;
+TEST_P(PagedRunnerTest, ConcurrentSequencesMatchHuggingFaceTeacherForced) {
+    if (const auto why = engine::test::reference_skip_reason(GetParam()); !why.empty())
+        GTEST_SKIP() << why;
     struct Item {
         std::vector<int32_t> ids;
         std::vector<uint16_t> logits;
         int prompt_len;
     };
     std::vector<Item> items;
-    for (const auto& prompt : engine::test::load_reference_manifest()) {
+    for (const auto& prompt : engine::test::load_reference_manifest(GetParam())) {
         const engine::test::SafetensorsFile ref(prompt.file);
         items.push_back(
             {ref.read<int32_t>("input_ids"), ref.read<uint16_t>("logits"), prompt.prompt_len});
@@ -469,11 +480,11 @@ TEST_F(PagedRunnerTest, ConcurrentSequencesMatchHuggingFaceTeacherForced) {
     std::printf(
         "paged teacher-forced argmax %zu/%zu (%.2f%%), mean |dlogit| %.4f, up to %d running\n",
         matches, positions, 100.0 * match_rate, mean_abs, max_running);
-    EXPECT_GE(match_rate, kArgmaxMatch);
-    EXPECT_LT(mean_abs, kMeanAbsLogitError);
+    EXPECT_GE(match_rate, GetParam().argmax_match);
+    EXPECT_LT(mean_abs, GetParam().mean_abs_logit_error);
 }
 
-TEST_F(PagedRunnerTest, StagingAndRunningADecodeBatchIsBitIdenticalToForward) {
+TEST_P(PagedRunnerTest, StagingAndRunningADecodeBatchIsBitIdenticalToForward) {
     constexpr int kSeqs = 3;
     KvCache cache(w().config, 64, kBlockSize);
     PagedRunner runner(w().config, w().weights, cache, 64, 8, kMaxContext, stream);
@@ -501,7 +512,7 @@ TEST_F(PagedRunnerTest, StagingAndRunningADecodeBatchIsBitIdenticalToForward) {
     EXPECT_EQ(staged, eager);
 }
 
-TEST_F(PagedRunnerTest, RunStagedRejectsInconsistentCounts) {
+TEST_P(PagedRunnerTest, RunStagedRejectsInconsistentCounts) {
     KvCache cache(w().config, 16, kBlockSize);
     PagedRunner runner(w().config, w().weights, cache, 16, 4, kMaxContext, stream);
     EXPECT_THROW(runner.run_staged(0, 0), std::invalid_argument);
@@ -513,3 +524,8 @@ TEST_F(PagedRunnerTest, RunStagedRejectsInconsistentCounts) {
     const std::vector<int32_t> outside = {0, 4};
     EXPECT_THROW(runner.run_staged(4, 2, outside), std::invalid_argument);
 }
+
+INSTANTIATE_TEST_SUITE_P(Models, PagedRunnerTest,
+                         ::testing::Values(engine::test::tinyllama_model(),
+                                           engine::test::qwen_model()),
+                         [](const auto& info) { return std::string(info.param.name); });

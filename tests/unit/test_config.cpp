@@ -34,6 +34,29 @@ const std::string kTinyLlama = R"({
   "vocab_size": 32000
 })";
 
+const std::string kQwen = R"({
+  "architectures": ["Qwen2ForCausalLM"],
+  "attention_dropout": 0.0,
+  "bos_token_id": 151643,
+  "eos_token_id": 151645,
+  "hidden_act": "silu",
+  "hidden_size": 1536,
+  "intermediate_size": 8960,
+  "max_position_embeddings": 32768,
+  "max_window_layers": 21,
+  "model_type": "qwen2",
+  "num_attention_heads": 12,
+  "num_hidden_layers": 28,
+  "num_key_value_heads": 2,
+  "rms_norm_eps": 1e-06,
+  "rope_theta": 1000000.0,
+  "sliding_window": 32768,
+  "tie_word_embeddings": true,
+  "torch_dtype": "bfloat16",
+  "use_sliding_window": false,
+  "vocab_size": 151936
+})";
+
 std::string with(const std::string& key, const std::string& value) {
     const std::string needle = "\"" + key + "\": ";
     std::string s = kTinyLlama;
@@ -79,6 +102,22 @@ TEST(Config, ParsesTinyLlama) {
     EXPECT_FALSE(c.tie_embeddings);
 }
 
+TEST(Config, ParsesQwen) {
+    const ModelConfig c = parse_config(kQwen);
+    EXPECT_EQ(c.hidden, 1536);
+    EXPECT_EQ(c.layers, 28);
+    EXPECT_EQ(c.head_dim, 128);
+    EXPECT_EQ(c.kv_dim(), 256);
+    EXPECT_EQ(c.qkv_dim(), 2048);
+    EXPECT_EQ(c.vocab, 151936);
+    EXPECT_DOUBLE_EQ(c.rope_theta, 1000000.0);
+    EXPECT_DOUBLE_EQ(c.rms_eps, 1e-6);
+    EXPECT_EQ(c.eos_id, 151645);
+    EXPECT_TRUE(c.tie_embeddings);
+    EXPECT_TRUE(c.qkv_bias);
+    EXPECT_FALSE(parse_config(kTinyLlama).qkv_bias);
+}
+
 TEST(Config, DerivedWidths) {
     const ModelConfig c = parse_config(kTinyLlama);
     EXPECT_EQ(c.kv_dim(), 256);
@@ -112,6 +151,7 @@ TEST(Config, RejectsUnsupportedArchitecture) {
     expect_rejected(with("hidden_act", "\"gelu\""), "hidden_act");
     expect_rejected(with("attention_bias", "true"), "attention_bias");
     expect_rejected(with("pretraining_tp", "2"), "pretraining_tp");
+    expect_rejected(with("use_sliding_window", "true"), "use_sliding_window");
 }
 
 TEST(Config, RejectsInconsistentShapes) {

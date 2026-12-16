@@ -46,7 +46,7 @@ def load_summaries(paths):
                     except (KeyError, TypeError, ValueError):
                         row[key] = math.nan
                 if math.isnan(row["bandwidth_gb_s"]) and row["max_batch"] == 1 and row["tpot_s_p50"] > 0:
-                    row["bandwidth_gb_s"] = DECODE_WEIGHT_BYTES / row["tpot_s_p50"] / 1e9
+                    row["bandwidth_gb_s"] = float(raw.get("decode_weight_bytes") or DECODE_WEIGHT_BYTES) / row["tpot_s_p50"] / 1e9
                 row["system"] = system_of(raw.get("driver", ""))
                 row["source"] = str(path)
                 rows.append(row)

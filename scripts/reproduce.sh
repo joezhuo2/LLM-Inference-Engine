@@ -112,7 +112,7 @@ if [ "$skip_tests" = 0 ]; then
 fi
 
 echo "== correctness against HuggingFace"
-build/release/bin/gpu_tests --gtest_filter='ForwardGolden.*:GenerateTest.FreeRunning*' | tee "$out/correctness.txt"
+build/release/bin/gpu_tests --gtest_filter='*ForwardGolden.*:*GenerateGolden.*' | tee "$out/correctness.txt"
 
 quiet() {
     local log

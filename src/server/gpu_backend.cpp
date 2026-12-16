@@ -24,8 +24,6 @@ namespace engine::server {
 
 namespace {
 
-constexpr int kMaxPrefillTokens = 2048;
-
 struct OwnedStream {
     cudaStream_t stream = nullptr;
 
@@ -45,8 +43,8 @@ SchedulerConfig scheduler_config(const ModelConfig& config, int num_blocks, int 
     return {.num_blocks = num_blocks,
             .block_size = kKvBlockSize,
             .max_batch = max_batch,
-            .max_prefill_tokens = std::max(kMaxPrefillTokens, int(config.max_positions)),
-            .max_context = int(config.max_positions),
+            .max_prefill_tokens = kMaxServedContext,
+            .max_context = std::min(config.max_positions, kMaxServedContext),
             .eos_id = config.eos_id,
             .max_draft = max_draft,
             .adaptive_draft = adaptive_draft,

@@ -49,18 +49,21 @@ std::map<std::string, Expected> expected_tensors(const engine::ModelConfig& c,
     return e;
 }
 
+class ReferenceGolden : public ::testing::TestWithParam<engine::test::TestModel> {};
+
 }  // namespace
 
-TEST(ReferenceGolden, FilesMatchTheManifestAndTokenizer) {
-    const auto model = engine::test::model_dir();
-    const auto manifest = engine::test::reference_dir() / "manifest.json";
-    if (!std::filesystem::exists(model / "tokenizer.model")) GTEST_SKIP() << model << " not found";
+TEST_P(ReferenceGolden, FilesMatchTheManifestAndTokenizer) {
+    const auto model = GetParam().dir;
+    const auto manifest = engine::test::reference_dir(GetParam()) / "manifest.json";
+    if (!std::filesystem::exists(engine::tokenizer_file(model)))
+        GTEST_SKIP() << model << " not found";
     if (!std::filesystem::exists(manifest))
         GTEST_SKIP() << manifest << " not found, run scripts/dump_reference.py";
 
     const auto config = engine::load_config(model / "config.json");
-    const engine::Tokenizer tok(model / "tokenizer.model");
-    const auto prompts = engine::test::load_reference_manifest();
+    const engine::Tokenizer tok(engine::tokenizer_file(model));
+    const auto prompts = engine::test::load_reference_manifest(GetParam());
     ASSERT_FALSE(prompts.empty());
     int traced = 0;
     for (const ReferencePrompt& p : prompts) {
@@ -81,10 +84,16 @@ TEST(ReferenceGolden, FilesMatchTheManifestAndTokenizer) {
         const auto& entry = header.tensors.at("input_ids");
         std::vector<int32_t> ids(entry.bytes / sizeof(int32_t));
         std::memcpy(ids.data(), file.bytes().data() + entry.offset, entry.bytes);
-        const auto prompt = tok.encode(engine::chat_prompt(p.messages, true), false);
+        const auto prompt =
+            tok.encode(engine::chat_prompt(p.messages, true, tok.chat_template()), false);
         ASSERT_EQ(int(prompt.size()), p.prompt_len);
         EXPECT_EQ(std::vector<int32_t>(ids.begin(), ids.begin() + p.prompt_len), prompt);
         EXPECT_EQ(std::vector<int32_t>(ids.begin() + p.prompt_len, ids.end()), p.generated_ids);
     }
     EXPECT_EQ(traced, 1);
 }
+
+INSTANTIATE_TEST_SUITE_P(Models, ReferenceGolden,
+                         ::testing::Values(engine::test::tinyllama_model(),
+                                           engine::test::qwen_model()),
+                         [](const auto& info) { return std::string(info.param.name); });

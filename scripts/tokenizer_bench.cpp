@@ -41,9 +41,9 @@ int main(int argc, char** argv) {
     const std::string model = argc > 1 ? argv[1] : "models/tinyllama";
     const std::string user = argc > 2 ? argv[2] : "What is the capital of Canada?";
     const std::string answer = argc > 3 ? argv[3] : "The capital of Canada is Ottawa.";
-    const Tokenizer tokenizer(model + "/tokenizer.model");
+    const Tokenizer tokenizer(tokenizer_file(model));
     const std::vector<ChatMessage> messages{{"user", user}};
-    const std::string text = chat_prompt(messages, true);
+    const std::string text = chat_prompt(messages, true, tokenizer.chat_template());
     const std::vector<int32_t> prompt = tokenizer.encode(text, false);
     const std::vector<int32_t> reply = tokenizer.encode(answer, false);
 
@@ -55,7 +55,8 @@ int main(int argc, char** argv) {
         "\n\n| stage | tokens | median us | 5th to 95th percentile |\n| --- | --- | --- | --- |\n");
 
     size_t sink = 0;
-    row("chat template", prompt.size(), [&] { sink += chat_prompt(messages, true).size(); });
+    row("chat template", prompt.size(),
+        [&] { sink += chat_prompt(messages, true, tokenizer.chat_template()).size(); });
     row("encode", prompt.size(), [&] { sink += tokenizer.encode(text, false).size(); });
     row("decode, whole answer", reply.size(), [&] {
         TextStream stream(tokenizer);

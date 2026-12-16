@@ -43,14 +43,16 @@ ModelConfig parse_config(std::string_view text) {
     }
     if (!j.is_object()) fail("top level must be an object");
 
-    if (field<std::string>(j, "model_type") != "llama")
-        fail("only model_type 'llama' is supported");
+    const auto type = field<std::string>(j, "model_type");
+    if (type != "llama" && type != "qwen2")
+        fail("only model_type 'llama' and 'qwen2' are supported");
     if (j.contains("rope_scaling") && !j.at("rope_scaling").is_null())
         fail("rope_scaling is not supported");
     require_if_present<std::string>(j, "hidden_act", "silu");
     require_if_present(j, "attention_bias", false);
     require_if_present(j, "mlp_bias", false);
     require_if_present(j, "pretraining_tp", 1);
+    require_if_present(j, "use_sliding_window", false);
 
     ModelConfig c;
     c.hidden = field<int>(j, "hidden_size");
@@ -65,6 +67,7 @@ ModelConfig parse_config(std::string_view text) {
     c.bos_id = field<int>(j, "bos_token_id");
     c.eos_id = field<int>(j, "eos_token_id");
     c.tie_embeddings = j.value("tie_word_embeddings", false);
+    c.qkv_bias = type == "qwen2";
 
     for (int v :
          {c.hidden, c.layers, c.heads, c.kv_heads, c.intermediate, c.vocab, c.max_positions})

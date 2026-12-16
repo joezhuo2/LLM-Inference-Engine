@@ -492,3 +492,18 @@ Open:
 - No PR for the implementation yet: the timeline entry and the stub exercise have none, and the exercise diffs c932364 against the stub. Add the PR when it exists.
 - Left as found: book titles that `fitFont` shrinks (this chapter's now 81% or more; Beyond's "speculative decoding with a draft model" 73%), paged KV 3D cards that `createCard` shrinks (down to 75%), two overlapping labels in the serving visualizer, the dashboard tiles that wrap and clip at 390 px, the timeline's "rank of 2, one call per copy" label truncated at 390 px, and the engines map's chunked-prefill row naming `update_slots` for a line inside `pre_decode` at llama.cpp v1.0.0.
 - Not checked in a real browser with a GPU; motion and the 3D sandbox drags were checked in headless Chrome with software WebGL only.
+
+## Snapshot, 2026-12-16: a second model, Qwen2.5-1.5B (#127, worktree `llm-inference-engine-qwen`)
+
+Landed through #236, opened and merged by Claude at Joe's request.
+
+- The engine runs Qwen2.5-1.5B-Instruct: `qwen2` config, fused QKV bias, tied embeddings, byte-level BPE from `tokenizer.json`, ChatML. Llama-3.2-1B would still need `rope_scaling`.
+- The attention scores stay in FP32 in naive, v2, split and flash (Part C edit by Claude at Joe's request, only those lines). The reference is HF `sdpa`. Goldens made before this must be regenerated with `scripts/dump_reference.py`; `scripts/tokenizer_golden.py` has more cases too.
+- v1 (`paged_attention.cu`, not called by the engine) still rounds its scores; its HF test allows 1 element in 10,000 outside the value-scale bound. The specs of the grouped and FP8 stubs now ask for FP32 scores.
+- Numbers: `results.md`, "A second model: Qwen2.5-1.5B", raw files in `results/qwen/`. Engine only, no vLLM, SGLang, llama.cpp or HF run on Qwen. The TinyLlama tables elsewhere were not measured again; a before and after run in the same session shows no change.
+- Site: timeline M8 with a score rounding figure, a results step, a dead end (also in the book's errata), and small text fixes in the one-token, flash prefill, attention v2 and Beyond texts. The book still follows TinyLlama.
+- Gate: one run of commit 5620b4a failed once with `cudaErrorInvalidValue` from `cudaStreamCreate` in a SwiGLU test, the WSL failure seen before; it passed on the rerun and 60 repeats.
+
+Open:
+- Joe has not read the Part B code (`broadcast_row`, the `gemm` bias, the runner calls) line by line.
+- One end token per model, the 2,048-token served context, and tensor parallelism refusing tied embeddings.

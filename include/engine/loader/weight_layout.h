@@ -18,7 +18,7 @@ struct Region {
 };
 
 struct LayerLayout {
-    Region ln1, wqkv, wo, ln2, wgu, wdown;
+    Region ln1, wqkv, wo, ln2, wgu, wdown, bqkv;
 };
 
 struct CopyOp {

@@ -714,6 +714,66 @@ Time. One rank costs what the whole model costs, 8.34 against 8.27 ms. Two ranks
 
 To reproduce: `nvcc -std=c++20 -O3 -arch=sm_120 -Iinclude -Isrc scripts/sharded_forward_bench.cu build/release/src/libengine_runtime.a build/release/src/libengine_kernels.a build/release/src/libengine_core.a build/release/_deps/sentencepiece-build/src/libsentencepiece.a -lcublas -o /tmp/sharded_forward_bench && for ranks in 0 1 2 4; do /tmp/sharded_forward_bench models/tinyllama $ranks; done` (arguments: model directory, number of ranks with 0 for `ModelRunner` on the whole model).
 
+## A second model: Qwen2.5-1.5B
+
+The same engine, kernels and scheduler running Qwen2.5-1.5B-Instruct (#127): 28 layers, hidden size 1536, 12 query heads and 2 KV heads of width 128, an MLP of width 8960, a 151,936-token vocabulary, a bias on the query, key and value projections, and the embedding matrix as output head. A decode step reads 3.09 GB of weights against TinyLlama's 2.07 GB, 1.49x. Measured on 2026-12-16 at commit 73e070b, release build, RTX 5060 Laptop GPU, driver 591.84, engine only (no other system was run on this model). The CSVs are in `results/qwen/`.
+
+32 requests of 64 prompt and 64 output tokens, greedy, seed 0, submitted at once, median of 3 runs, and of 7 at max batch 16, where single runs spread from 864 to 1,033 tokens/s with graphs:
+
+| max batch | eager tokens/s | graphs tokens/s | eager TPOT p50 (ms) | graphs TPOT p50 (ms) | graphs weights GB/s |
+|---|---|---|---|---|---|
+| 1 | 74.4 | 85.4 | 12.73 | 11.70 | 263.8 |
+| 2 | 154.1 | 165.3 | 13.00 | 12.00 |  |
+| 4 | 299.2 | 316.9 | 12.96 | 12.04 |  |
+| 8 | 564.1 | 587.7 | 13.22 | 12.51 |  |
+| 16 | 922.3 | 1008.4 | 15.63 | 14.52 |  |
+
+Batch 1 reads its weights at 264 GB/s, 82% of the 323.6 GB/s peak. A profiled run with graphs (`results/qwen/decode_step_graphs.md`) keeps the GPU busy for 98.6% of the decode span, and 92% of the eager step's kernel time is matrix products (`results/qwen/decode_step.md`).
+
+TinyLlama in the same session, the engine before this branch against the same commit as above, alternating runs, with `--graphs`, median of 3. The change costs it nothing (every median within 3%); the whole session was slower than the 2026-11-16 one at the top of this page (1,441 against 1,739 tokens/s at batch 16), with desktop programs open, so compare the two models here and not across sections:
+
+| max batch | before (e259e59) tokens/s | after tokens/s | before TPOT p50 (ms) | after TPOT p50 (ms) |
+|---|---|---|---|---|
+| 1 | 127.3 | 130.2 | 7.66 | 7.65 |
+| 4 | 488.5 | 492.3 | 7.67 | 7.65 |
+| 16 | 1430.9 | 1441.3 | 10.49 | 10.42 |
+
+Past batch 16, from `MODEL=models/qwen2.5-1.5b-instruct BATCHES="16 32 64 128" OUT=results/qwen/batch scripts/batch_sweep.sh` (twice as many requests as the max batch, median of 3 runs):
+
+| max batch | eager TPOT p50 (ms) | graphs TPOT p50 (ms) | eager tokens/s | graphs tokens/s | peak KV blocks |
+|---:|---:|---:|---:|---:|---:|
+| 16 | 15.25 | 14.30 | 953 | 1027 | 129 |
+| 32 | 19.30 | 17.74 | 1517 | 1661 | 257 |
+| 64 | 26.27 | 24.85 | 2182 | 2354 | 513 |
+| 128 | 46.22 | 44.16 | 2456 | 2591 | 1004 |
+
+Throughput bends at the same place as TinyLlama's: 64 rows give 2.3x the tokens of 16, and 128 only 10% more.
+
+Under load, from `MODEL=models/qwen2.5-1.5b-instruct TOKEN_BUDGET=512 OUT=results/qwen/load scripts/load_sweep.sh` (120 Poisson arrivals, prompts of 16 to 512 tokens, outputs of 16 to 256, max batch 16, graphs, chunks of at most 512 tokens, SLO of 500 ms to the first token and 50 ms per token, median of 3 runs):
+
+| QPS | output tok/s | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms | TPOT p99 ms | SLO met | goodput req/s | preemptions | runs |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 165 | 52 | 107 | 16.6 | 19.4 | 100% | 1.12 | 0 | 3 |
+| 2 | 320 | 56 | 125 | 17.7 | 21.6 | 100% | 2.18 | 0 | 3 |
+| 3 | 465 | 61 | 727 | 19.6 | 23.5 | 93% | 2.95 | 0 | 3 |
+| 4 | 588 | 82 | 1661 | 20.1 | 23.1 | 73% | 2.93 | 0 | 3 |
+| 5 | 632 | 749 | 3780 | 20.7 | 24.1 | 41% | 1.80 | 0 | 3 |
+| 6 | 637 | 1933 | 7003 | 20.8 | 24.4 | 24% | 1.05 | 0 | 3 |
+| 8 | 687 | 3256 | 9371 | 20.3 | 22.5 | 23% | 1.09 | 0 | 3 |
+
+It keeps up to 2 requests per second with every request inside the SLO and peaks near 3; past that the queue grows and the first token waits.
+
+Agreement with HuggingFace on the 20 reference prompts, in percent of teacher-forced positions where the argmax token is the same. The first columns compare the engine with HF's `sdpa` attention, both in BF16 (the tests in `test_forward_golden.cpp` and `test_generate.cpp`). The last two compare HF with itself, BF16 against FP32, once per attention implementation (measured once with a throwaway script, at transformers 5.17.0 and torch 2.11.0):
+
+| model | argmax match % | mean logit error | free-running exact | HF eager, BF16 against FP32 % | HF sdpa, BF16 against FP32 % |
+|---|---|---|---|---|---|
+| TinyLlama 1.1B | 99.46 | 0.0284 | 15 of 20 | 99.35 | 99.40 |
+| Qwen2.5-1.5B | 98.95 | 0.0626 | 14 of 20 | 93.16 | 97.75 |
+
+Eager attention rounds each score to BF16 before and after the scale. That is harmless for TinyLlama, whose largest score on a test prompt is 34, and not for Qwen2.5, whose first layer reaches 22,519, where one BF16 step is 128. The engine used to copy that rounding, and both it and HF eager answered "What is 12*12?" with 4. The scores now stay in FP32, as in `sdpa`, and the answer is 144. Qwen2.5 still loses more to BF16 than TinyLlama does, so its tests ask for 97.5% where TinyLlama's ask for 99%. The scoreboard at the top was measured against eager attention at its own commit.
+
+Limits. One end token per model (Qwen's `generation_config.json` lists a second), the server caps a context at 2,048 tokens of the 32,768 the model allows, and tensor parallelism refuses tied embeddings.
+
 ## Kernels
 
 Every kernel exists twice, a naive one that is obviously correct (the test oracle and the "before" number) and an optimized one tested against it. "In the forward pass" says whether `PagedRunner` calls the fast one; the end-to-end numbers above include only the kernels marked yes.

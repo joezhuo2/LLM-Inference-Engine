@@ -19,28 +19,27 @@ using engine::test::from_bf16;
 
 namespace {
 
-constexpr double kLayerRelativeL2 = 0.05;
-constexpr double kMeanAbsLogitError = 0.05;
-constexpr double kArgmaxMatch = 0.99;
-
 std::vector<uint16_t> to_host(const Tensor& t) {
     std::vector<uint16_t> out(size_t(t.numel()));
     CUDA_CHECK(cudaMemcpy(out.data(), t.data, t.bytes(), cudaMemcpyDeviceToHost));
     return out;
 }
 
+class ForwardGolden : public ::testing::TestWithParam<engine::test::TestModel> {};
+
 }  // namespace
 
-TEST(ForwardGolden, TeacherForcedMatchesHuggingFaceOnEveryPrompt) {
-    if (const auto why = engine::test::reference_skip_reason(); !why.empty()) GTEST_SKIP() << why;
-    const auto& w = engine::test::tinyllama();
+TEST_P(ForwardGolden, TeacherForcedMatchesHuggingFaceOnEveryPrompt) {
+    if (const auto why = engine::test::reference_skip_reason(GetParam()); !why.empty())
+        GTEST_SKIP() << why;
+    const auto& w = engine::test::weights_of(GetParam());
     const int64_t vocab = w.config.vocab;
     engine::test::CudaStream stream;
     ModelRunner runner(w.config, w.weights, 512, 2048, stream);
 
     size_t positions = 0, matches = 0;
     double abs_error = 0.0;
-    for (const auto& prompt : engine::test::load_reference_manifest()) {
+    for (const auto& prompt : engine::test::load_reference_manifest(GetParam())) {
         SCOPED_TRACE(prompt.name);
         const engine::test::SafetensorsFile ref(prompt.file);
         const auto ids = ref.read<int32_t>("input_ids");
@@ -50,7 +49,7 @@ TEST(ForwardGolden, TeacherForcedMatchesHuggingFaceOnEveryPrompt) {
         const auto logits = to_host(runner.forward(ids, true, [&](int layer, const Tensor& hidden) {
             const double rel = engine::test::relative_l2(
                 to_host(hidden), ref.read<uint16_t>("layers." + std::to_string(layer) + ".out"));
-            EXPECT_LE(rel, kLayerRelativeL2) << "layer " << layer;
+            EXPECT_LE(rel, GetParam().relative_l2) << "layer " << layer;
             if (rel > worst) {
                 worst = rel;
                 worst_layer = layer;
@@ -71,6 +70,11 @@ TEST(ForwardGolden, TeacherForcedMatchesHuggingFaceOnEveryPrompt) {
     const double mean_abs = abs_error / (double(positions) * double(vocab));
     std::printf("teacher-forced argmax %zu/%zu (%.2f%%), mean |dlogit| %.4f\n", matches, positions,
                 100.0 * match_rate, mean_abs);
-    EXPECT_GE(match_rate, kArgmaxMatch);
-    EXPECT_LT(mean_abs, kMeanAbsLogitError);
+    EXPECT_GE(match_rate, GetParam().argmax_match);
+    EXPECT_LT(mean_abs, GetParam().mean_abs_logit_error);
 }
+
+INSTANTIATE_TEST_SUITE_P(Models, ForwardGolden,
+                         ::testing::Values(engine::test::tinyllama_model(),
+                                           engine::test::qwen_model()),
+                         [](const auto& info) { return std::string(info.param.name); });

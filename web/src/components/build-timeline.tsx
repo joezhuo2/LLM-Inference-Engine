@@ -4,7 +4,7 @@ import { AnimatePresence, motion, type MotionValue, useMotionValueEvent, useScro
 import { createElement, useRef, useState } from "react";
 import { ChunkedFigure } from "@/components/chunked-scene";
 import { GemmTilesFigure, GpuFloorplan, ReductionRaceFigure } from "@/components/gpu-floorplan";
-import { BucketsFigure, GenerateFigure, RankFigure, RooflineFigure, SampleFigure, ShardsFigure, SpeculateFigure, SweepFigure, TokenizeFigure } from "@/components/scene-figures";
+import { BucketsFigure, GenerateFigure, RankFigure, RooflineFigure, RoundedScoresFigure, SampleFigure, ShardsFigure, SpeculateFigure, SweepFigure, TokenizeFigure } from "@/components/scene-figures";
 import { LookupScene } from "@/components/kernels/embedding-lookup";
 import { TileSweepFigure } from "@/components/kernels/flash-prefill/figures";
 import { TablesFigure } from "@/components/kernels/prefix-caching/figures";
@@ -45,6 +45,7 @@ const captions: Record<Scene | "idle", string> = {
   speculate: `A decode step of one request has rows to spare. The last tokens appeared earlier, so the ${spec.missStep.draft.length} after them fill the rows as guesses; the model agrees with ${spec.missStep.kept}, the first wrong guess and the rows after it are dropped, and the step writes ${spec.missStep.kept + 1} tokens.`,
   rank: `The fused QKV weight is cut by rows and the output projection by columns, so each rank gets half the heads; the embedding and the LM head stay whole in every rank, so a rank of ${rankScene.n} holds ${rankScene.pct}% of the model.`,
   prefix: "Two block tables point at the same four blocks of the pool: the second request starts with the first one's prompt, so it prefills only its own last block, and each shared block counts the sequences that hold it.",
+  rounded: "Scores this large are 16 apart in BF16. Rounded, three different scores become one and share the weight; kept in FP32, the largest takes almost all of it.",
   shards: "Each rank computes a partial result with its own weights, one rank after the other on the one GPU, and the partials are summed into the residual stream after attention and after the MLP.",
   warps: "Warps read the KV blocks a chunk at a time with a running max and sum in registers, so shared memory never holds the whole context.",
 };
@@ -53,7 +54,7 @@ function TilesScene() {
   return <TileSweepFigure mode="kernel" tile={flashShape.tile} warps={flashShape.warps} />;
 }
 
-const figures = { reduce: ReductionRaceFigure, gemm: GemmTilesFigure, tokenize: TokenizeFigure, generate: GenerateFigure, sample: SampleFigure, roofline: RooflineFigure, chunked: ChunkedFigure, buckets: BucketsFigure, sweep: SweepFigure, lookup: LookupScene, tiles: TilesScene, speculate: SpeculateFigure, rank: RankFigure, shards: ShardsFigure, prefix: TablesFigure };
+const figures = { reduce: ReductionRaceFigure, gemm: GemmTilesFigure, tokenize: TokenizeFigure, generate: GenerateFigure, sample: SampleFigure, roofline: RooflineFigure, chunked: ChunkedFigure, buckets: BucketsFigure, sweep: SweepFigure, lookup: LookupScene, tiles: TilesScene, speculate: SpeculateFigure, rank: RankFigure, shards: ShardsFigure, prefix: TablesFigure, rounded: RoundedScoresFigure };
 
 const isStandalone = (s: Scene | "idle"): s is keyof typeof figures => s in figures;
 

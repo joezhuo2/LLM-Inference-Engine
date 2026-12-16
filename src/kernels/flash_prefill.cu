@@ -175,10 +175,9 @@ __global__ void flash_attention_prefill_kernel(
                 float s[4];
                 float tile_max = masked;
                 for (int i = 0; i < 4; ++i) {
-                    const float rounded =
-                        round_bf16(round_bf16(score[i / 2][2 * r + i % 2]) * scale);
+                    const float scaled = score[i / 2][2 * r + i % 2] * scale;
                     const bool visible = active[r] && tile_key + key_offset[i] <= position[r];
-                    s[i] = visible ? rounded : masked;
+                    s[i] = visible ? scaled : masked;
                     tile_max = fmaxf(tile_max, s[i]);
                 }
                 const float new_max = fmaxf(running_max[r], group_max(tile_max));

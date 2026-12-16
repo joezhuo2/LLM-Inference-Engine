@@ -133,7 +133,7 @@ void run(const Options& o) {
                       .params = {o.temperature, o.seed, o.top_k, o.top_p},
                       .shared_prefix = o.shared_prefix};
     std::optional<Tokenizer> tokenizer;
-    if (!o.prompts.empty() || !o.trace.empty()) tokenizer.emplace(o.model / "tokenizer.model");
+    if (!o.prompts.empty() || !o.trace.empty()) tokenizer.emplace(tokenizer_file(o.model));
     if (!o.prompts.empty()) {
         wc.prompts = load_chat_prompts(o.prompts, *tokenizer);
         const auto [shortest, longest] =
@@ -306,6 +306,7 @@ void run(const Options& o) {
         fields.emplace_back("prefill_tokens", std::to_string(stats.prefix.prefill));
         fields.emplace_back("cached_tokens", std::to_string(stats.prefix.cached));
         fields.emplace_back("prefix_hit_rate", csv_number(hit_rate));
+        fields.emplace_back("decode_weight_bytes", std::to_string(weight_bytes));
     } else {
         fields.emplace_back("decode_weight_bytes", std::to_string(weight_bytes));
         fields.emplace_back("bandwidth_gb_s", csv_number(bandwidth));
@@ -392,7 +393,8 @@ void add_bench_command(CLI::App& app) {
     CLI::App* cmd = app.add_subcommand(
         "bench", "Serve a synthetic workload and write per-request and summary CSVs");
     cmd->add_option("--model", opts->model,
-                    "Model directory with config.json, model.safetensors and tokenizer.model")
+                    "Model directory with config.json, model.safetensors and tokenizer.model "
+                    "or tokenizer.json")
         ->required()
         ->check(CLI::ExistingDirectory);
     cmd->add_option("--max-batch", opts->max_batch,

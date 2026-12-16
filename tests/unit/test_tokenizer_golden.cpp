@@ -10,9 +10,11 @@
 #include "engine/tokenizer/tokenizer.h"
 #include "support/paths.h"
 
-TEST(TokenizerGolden, MatchesHuggingFace) {
-    const auto model = engine::test::model_dir() / "tokenizer.model";
-    const auto golden = engine::test::golden_dir() / "tokenizer.json";
+class TokenizerGolden : public ::testing::TestWithParam<engine::test::TestModel> {};
+
+TEST_P(TokenizerGolden, MatchesHuggingFace) {
+    const auto model = engine::tokenizer_file(GetParam().dir);
+    const auto golden = GetParam().golden / "tokenizer.json";
     if (!std::filesystem::exists(model)) GTEST_SKIP() << model << " not found";
     if (!std::filesystem::exists(golden))
         GTEST_SKIP() << golden << " not found, run scripts/tokenizer_golden.py";
@@ -36,3 +38,8 @@ TEST(TokenizerGolden, MatchesHuggingFace) {
     }
     EXPECT_EQ(failures, 0) << "of " << cases.size() << " cases";
 }
+
+INSTANTIATE_TEST_SUITE_P(Models, TokenizerGolden,
+                         ::testing::Values(engine::test::tinyllama_model(),
+                                           engine::test::qwen_model()),
+                         [](const auto& info) { return std::string(info.param.name); });

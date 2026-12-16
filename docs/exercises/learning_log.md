@@ -2571,3 +2571,62 @@
 - **a title fitted to its line by shrinking the type** => 
 - **a toolbar that drops its least needed parts on a narrow screen** => 
 - **a status snapshot that says what was measured and what was left** => 
+
+## A second model, Qwen2.5 (Branch 165)
+
+### Scores that must not be rounded
+
+- **why rounding a large score to BF16 changes the softmax** => 
+- **a noise floor: the same model in BF16 against FP32** => 
+- **eager attention against scaled_dot_product_attention** => 
+- **a test whose scores are large and close together** => 
+- **why an oracle can be wrong** => 
+
+### The sdpa reference
+
+- **a bit-exact test against a value-scale bound** => 
+
+### A bias on a fused projection
+
+- **beta in a GEMM** => 
+- **adding a bias inside the GEMM instead of after it** => 
+- **addmm** => 
+
+### What Qwen2.5 changes in the checkpoint
+
+- **a fused bias in q, k, v order** => 
+- **an output head that shares the embedding's memory** => 
+- **sliding window attention** => 
+
+### Byte-level BPE and ChatML
+
+- **a merge rank** => 
+- **merging with a heap of candidate pairs and stale entries** => 
+- **the byte to printable character table of GPT-2** => 
+- **NFC normalization** => 
+- **splitting text before BPE by Unicode category** => 
+- **an added token matched before the split** => 
+- **ChatML** => 
+
+### Serving a long-context model
+
+- **a context cap below what the model allows** => 
+- **a second end-of-sequence token** => 
+
+### Golden tests over two models
+
+- **a tolerance per model, from its own noise floor** => 
+- **a static object that must be destroyed before the CUDA runtime** => 
+
+### Weight bytes in the bench summary
+
+- **a constant that was true for one model** => 
+
+### Benchmarking a second model
+
+- **an A/B run in one session, alternating the two builds** => 
+- **comparing two models by the bytes a step reads** => 
+
+### The second model on the site
+
+- **a figure whose numbers are computed from its own inputs** => 

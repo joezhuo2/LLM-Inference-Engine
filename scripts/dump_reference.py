@@ -78,7 +78,8 @@ def dump_prompt(model, tok, prompt: dict, max_new_tokens: int, trace: bool, out_
     prompt_ids = chat_ids(tok, prompt["messages"])
     ids = torch.tensor([prompt_ids], device=device)
     generated = model.generate(
-        ids, attention_mask=torch.ones_like(ids), max_new_tokens=max_new_tokens, do_sample=False
+        ids, attention_mask=torch.ones_like(ids), max_new_tokens=max_new_tokens, do_sample=False,
+        repetition_penalty=1.0,
     )[0, len(prompt_ids) :].tolist()
     full = torch.tensor([prompt_ids + generated], device=device)
 
@@ -107,7 +108,7 @@ def dump_prompt(model, tok, prompt: dict, max_new_tokens: int, trace: bool, out_
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Run HuggingFace TinyLlama on the fixed prompts and write the reference the engine is "
+        description="Run a HuggingFace model on the fixed prompts and write the reference the engine is "
         "tested against: per-prompt safetensors files with the token ids, every layer's output and the "
         "logits, plus manifest.json."
     )
@@ -122,7 +123,7 @@ def main() -> None:
     args = parser.parse_args()
 
     tok = AutoTokenizer.from_pretrained(args.model)
-    model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16, attn_implementation="eager")
+    model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16, attn_implementation="sdpa")
     model = model.to(args.device).eval()
     prompts = json.loads(args.prompts.read_text())["prompts"]
     trace = args.trace or prompts[0]["name"]
@@ -141,7 +142,7 @@ def main() -> None:
         "torch": torch.__version__,
         "device": torch.cuda.get_device_name() if args.device.startswith("cuda") else args.device,
         "dtype": "bfloat16",
-        "attn_implementation": "eager",
+        "attn_implementation": "sdpa",
         "max_new_tokens": args.max_new_tokens,
         "tensors": TENSORS,
         "trace_tensors": {f"layers.{{i}}.{k}": v for k, v in TRACE.items()},

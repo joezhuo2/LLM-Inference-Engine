@@ -189,7 +189,7 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
         const NvtxRange layer_range(name);
         const LayerWeights& w = weights_.layers[size_t(i)];
         if (i == 0) ranged("norm1", [&] { naive::rmsnorm(norm, x, w.ln1, eps, stream_); });
-        ranged("qkv", [&] { gemm(blas_, qkv, norm, w.wqkv); });
+        ranged("qkv", [&] { gemm(blas_, qkv, norm, w.wqkv, w.bqkv); });
         ranged("rope", [&] {
             fast::rope(qkv, positions, c.heads, c.kv_heads, float(c.rope_theta), stream_);
         });
