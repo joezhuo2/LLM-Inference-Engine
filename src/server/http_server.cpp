@@ -199,9 +199,10 @@ struct HttpServer::Impl {
     void chat(const httplib::Request& req, httplib::Response& res) {
         try {
             const ChatRequest request = parse_chat_request(req.body, options.defaults);
-            Submission submission{.prompt = encode(chat_prompt(request.messages, true)),
-                                  .params = request.params,
-                                  .stop = request.stop};
+            Submission submission{
+                .prompt = encode(chat_prompt(request.messages, true, options.chat_template)),
+                .params = request.params,
+                .stop = request.stop};
             const int prompt_tokens = int(submission.prompt.size());
             submission.max_tokens =
                 resolve_max_tokens(request.max_tokens, options.defaults.max_tokens, prompt_tokens,

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -70,7 +71,8 @@ std::vector<std::string> allowed_hosts(const Options& o) {
     return hosts;
 }
 
-server::HttpOptions http_options(const Options& o, const ModelConfig& config) {
+server::HttpOptions http_options(const Options& o, const ModelConfig& config,
+                                 ChatTemplate chat_template) {
     nlohmann::ordered_json meta = {
         {"engine_version", std::string(version())},
         {"gpu", server::gpu_name()},
@@ -87,7 +89,8 @@ server::HttpOptions http_options(const Options& o, const ModelConfig& config) {
             .defaults = o.defaults,
             .model = model_name(o.model),
             .meta = std::move(meta),
-            .max_context = config.max_positions,
+            .chat_template = chat_template,
+            .max_context = std::min(config.max_positions, server::kMaxServedContext),
             .vocab = config.vocab};
 }
 
@@ -103,7 +106,7 @@ void run(const Options& o) {
     using Seconds = std::chrono::duration<double>;
     const auto started = std::chrono::steady_clock::now();
     const size_t free_at_start = device_free_bytes();
-    const Tokenizer tokenizer(o.model / "tokenizer.model");
+    const Tokenizer tokenizer(tokenizer_file(o.model));
     const DeviceWeights w = load_weights(o.model, nullptr);
     const auto loaded = std::chrono::steady_clock::now();
     std::fprintf(stderr, "loaded weights in %.2f s\n", Seconds(loaded - started).count());
@@ -124,7 +127,7 @@ void run(const Options& o) {
         w.config.eos_id);
     server::HttpServer http(
         loop, [&](const std::string& text) { return tokenizer.encode(text, false); },
-        http_options(o, w.config));
+        http_options(o, w.config, tokenizer.chat_template()));
     const int port = http.bind(o.host, o.port);
 
     std::exception_ptr failure;
@@ -157,7 +160,8 @@ void add_serve_command(CLI::App& app) {
     CLI::App* cmd = app.add_subcommand(
         "serve", "Serve the OpenAI-compatible chat API, metrics and the step stream over HTTP");
     cmd->add_option("--model", opts->model,
-                    "Model directory with config.json, model.safetensors and tokenizer.model")
+                    "Model directory with config.json, model.safetensors and tokenizer.model "
+                    "or tokenizer.json")
         ->required()
         ->check(CLI::ExistingDirectory);
     cmd->add_option("--host", opts->host,

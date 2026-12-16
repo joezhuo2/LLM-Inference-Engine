@@ -2607,3 +2607,8 @@
 - **splitting text before BPE by Unicode category** => 
 - **an added token matched before the split** => 
 - **ChatML** => 
+
+### Serving a long-context model
+
+- **a context cap below what the model allows** => 
+- **a second end-of-sequence token** => 

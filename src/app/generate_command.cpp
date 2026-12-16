@@ -58,11 +58,12 @@ void run(const Options& o) {
         o.temperature, o.seed.value_or(uint64_t(entropy()) << 32 | entropy()), o.top_k, o.top_p};
     validate(sampling);
 
-    const Tokenizer tokenizer(o.model / "tokenizer.model");
+    const Tokenizer tokenizer(tokenizer_file(o.model));
     std::vector<ChatMessage> messages;
     if (!o.system.empty()) messages.push_back({"system", o.system});
     messages.push_back({"user", o.prompt});
-    const auto prompt = tokenizer.encode(chat_prompt(messages, true), false);
+    const auto prompt =
+        tokenizer.encode(chat_prompt(messages, true, tokenizer.chat_template()), false);
 
     const DeviceWeights w = o.tensor_parallel > 0
                                 ? load_shard_weights(o.model, 0, o.tensor_parallel, nullptr)
@@ -172,7 +173,8 @@ void add_generate_command(CLI::App& app) {
     auto opts = std::make_shared<Options>();
     CLI::App* cmd = app.add_subcommand("generate", "Answer one chat message");
     cmd->add_option("--model", opts->model,
-                    "Model directory with config.json, model.safetensors and tokenizer.model")
+                    "Model directory with config.json, model.safetensors and tokenizer.model "
+                    "or tokenizer.json")
         ->required()
         ->check(CLI::ExistingDirectory);
     cmd->add_option("--prompt", opts->prompt, "The user message")->required();
