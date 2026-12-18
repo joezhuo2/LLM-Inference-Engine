@@ -3,15 +3,15 @@
  "config": "default",
  "run": 2,
  "startup": {
-  "health_s": 64.21135688999948,
-  "ready_s": 64.45393176899961,
+  "health_s": 61.7482362110004,
+  "ready_s": 61.97491310100031,
   "footprint_mib": 5982.0,
   "kv_tokens": 127678.0,
-  "load_s": 0.81,
-  "graphs_prefill_s": 9.19,
-  "graphs_decode_s": 2.1,
+  "load_s": 0.72,
+  "graphs_prefill_s": 8.99,
+  "graphs_decode_s": 1.98,
   "attention": "flashinfer",
-  "graphs_s": 11.29
+  "graphs_s": 10.97
  },
  "command": [
   "/home/crystalflux/.venvs/llmie-sglang/bin/python",
