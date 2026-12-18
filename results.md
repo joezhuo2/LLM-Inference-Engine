@@ -805,3 +805,21 @@ Every kernel exists twice, a naive one that is obviously correct (the test oracl
 2. Run `scripts/reproduce.sh` and read the scoreboard and the profile block.
 3. Update its row in the Kernels table above and add its Nsight Compute before/after to `profiling.md`.
 4. Commit `results/` and `results.md` together with the change, with the date, commit and GPU the script recorded.
+
+## Hours of chat traffic
+
+From `scripts/soak.py --hours 4 --rate 3`, measured on 2026-12-18 at commit a9a040c (the `server/hardening` branch before a rebase, with the same engine code) on the RTX 5060 Laptop GPU: `engine serve --max-batch 64 --graphs` with the default `--max-queue 256` and 0.7 of the memory, real chat traffic (ShareGPT, as in test 8 of `docs/comparison.md`), one client in nine leaving before its answer ended, and a burst of 400 short requests at once every 15 minutes. Raw files: `results/soak/`.
+
+| requests sent | finished | left by the client | refused with 429 | failed | preemptions | output tokens |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 49,600 | 43,350 | 4,818 | 1,432 | 0 | 0 | 13,195,745 |
+
+| | after 10 minutes | at the end | highest |
+| --- | ---: | ---: | ---: |
+| server memory (MiB) | 645.8 | 648.6 | 704.4 |
+| GPU memory (MiB) | 6,030 | 6,030 | 6,036 |
+| KV blocks in use with no request running | | 0 | |
+
+Reading it. Nothing failed, nothing leaked and nothing slowed down. Two seconds after the last answer no request and no KV block was left behind, although 4,818 clients had walked away. After the first ten minutes server memory stayed between 644 and 655 MiB, except for about a minute after each burst, when it rose to about 700 MiB and came back down. Every refused request came from a burst and carried `Retry-After`. The median time per token in eight windows of half an hour went 20.6, 21.6, 22.0, 21.0, 21.8, 22.8, 20.5 and 21.5 ms, with no trend.
+
+Limits. The clock of the client ran 8.3% fast in this run (WSL had set the monotonic clock's tick to 10,833 instead of 10,000), so the run really took 3 hours and 42 minutes at 3.25 requests per second, and the times above and in `summary.json` are 8.3% too long. The script has used the raw hardware clock since. One run, one machine, one client process.

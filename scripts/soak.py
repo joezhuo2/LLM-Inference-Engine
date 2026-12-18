@@ -46,7 +46,7 @@ async def stream(session, base, request, start, quit_after=None):
                 continue
             tokens = json.loads(line[5:])["usage"]["completion_tokens"]
             if tokens > len(times):
-                times.extend([time.perf_counter() - start] * (tokens - len(times)))
+                times.extend([compare.now() - start] * (tokens - len(times)))
             if quit_after is not None and len(times) >= quit_after:
                 response.close()
                 return {"outcome": "quit"}
@@ -70,7 +70,8 @@ async def leave_silently(session, base, request):
 
 
 async def one(session, base, request, start):
-    await asyncio.sleep(max(0.0, start + request["arrival"] - time.perf_counter()))
+    while (delay := start + request["arrival"] - compare.now()) > 0:
+        await asyncio.sleep(delay)
     try:
         if request.get("kind") == "silent":
             result = await leave_silently(session, base, request)
@@ -90,7 +91,7 @@ def process_memory(pid):
 def sample(server, start):
     m = json.loads(compare.fetch(f"{server.base}/metrics"))
     rss_mib, threads = process_memory(server.process.pid)
-    return {"time_s": round(time.perf_counter() - start, 1), "rss_mib": round(rss_mib, 1), "threads": threads,
+    return {"time_s": round(compare.now() - start, 1), "rss_mib": round(rss_mib, 1), "threads": threads,
             "gpu_mib": compare.gpu_memory_used_mib(), **m["requests"], "blocks_free": m["kv"]["blocks_free"],
             "blocks_total": m["kv"]["blocks_total"], "output_total": m["tokens"]["output_total"]}
 
@@ -102,7 +103,7 @@ async def soak(server, requests):
     samples, done = [], False
     connector = aiohttp.TCPConnector(limit=0, force_close=True)
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None), connector=connector) as session:
-        start = time.perf_counter()
+        start = compare.now()
 
         async def poll():
             while not done:
