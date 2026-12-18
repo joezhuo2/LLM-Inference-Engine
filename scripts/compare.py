@@ -120,6 +120,10 @@ def parse_log(system, text):
     return out
 
 
+def now():
+    return time.clock_gettime(time.CLOCK_MONOTONIC_RAW)
+
+
 def fetch(url, timeout=5):
     with urllib.request.urlopen(url, timeout=timeout) as response:
         return response.read().decode()
@@ -155,7 +159,7 @@ class Server:
         wait_gpu_idle()
         before = gpu_memory_used_mib()
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
-        start = time.perf_counter()
+        start = now()
         with open(self.log_path, "w") as log:
             self.process = subprocess.Popen(server_command(self.system, self.cfg, self.args), stdout=log,
                                             stderr=subprocess.STDOUT, start_new_session=True,
@@ -176,12 +180,12 @@ class Server:
                 fetch(f"{self.base}/health")
                 break
             except (urllib.error.URLError, ConnectionError, TimeoutError, OSError):
-                if time.perf_counter() > deadline:
+                if now() > deadline:
                     raise RuntimeError(f"{self.system} did not answer within 30 minutes")
                 time.sleep(0.25)
-        health_s = time.perf_counter() - start
+        health_s = now() - start
         asyncio.run(drive(self.base, [request_of([1, 450, 4996], 1, 0.0, 0)]))
-        ready_s = time.perf_counter() - start
+        ready_s = now() - start
         time.sleep(1.0)
         self.startup = {"health_s": health_s, "ready_s": ready_s,
                         "footprint_mib": gpu_memory_used_mib() - before}
@@ -200,8 +204,8 @@ class Server:
 
 
 def wait_gpu_idle(limit_mib=1500, timeout_s=120):
-    deadline = time.perf_counter() + timeout_s
-    while gpu_memory_used_mib() > limit_mib and time.perf_counter() < deadline:
+    deadline = now() + timeout_s
+    while gpu_memory_used_mib() > limit_mib and now() < deadline:
         time.sleep(1.0)
 
 
@@ -217,12 +221,11 @@ def payload(request):
 
 async def send(session, base, request, start, gate=None):
     if gate is None:
-        delay = start + request["arrival"] - time.perf_counter()
-        if delay > 0:
+        while (delay := start + request["arrival"] - now()) > 0:
             await asyncio.sleep(delay)
     else:
         await gate.acquire()
-    sent = time.perf_counter() - start
+    sent = now() - start
     times, count, multi = [], 0, 0
     try:
         async with session.post(f"{base}/v1/completions", json=payload(request)) as response:
@@ -240,9 +243,9 @@ async def send(session, base, request, start, gate=None):
                 tokens = usage.get("completion_tokens")
                 if tokens is None or tokens <= count:
                     continue
-                now = time.perf_counter() - start
+                received = now() - start
                 multi += tokens - count > 1
-                times.extend([now] * (tokens - count))
+                times.extend([received] * (tokens - count))
                 count = tokens
     finally:
         if gate is not None:
@@ -261,7 +264,7 @@ async def drive(base, requests, concurrency=None):
     connector = aiohttp.TCPConnector(limit=0, force_close=True)
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None), connector=connector) as s:
         gate = asyncio.Semaphore(concurrency) if concurrency else None
-        start = time.perf_counter()
+        start = now()
         return await asyncio.gather(*[send(s, base, r, start, gate) for r in requests])
 
 
@@ -484,11 +487,11 @@ def run_config(args, system, cfg, run):
                 save(s_path, {**meta, "test": 7})
             for t, fn in todo:
                 seed = 1000 * run + 10 * t
-                begin = time.perf_counter()
+                begin = now()
                 try:
                     result = fn(server, seed)
                     save(paths[t], {**meta, "test": t, "seed": seed, "result": result})
-                    print(f"  test {t} done in {time.perf_counter() - begin:.0f} s", flush=True)
+                    print(f"  test {t} done in {now() - begin:.0f} s", flush=True)
                 except Exception as e:  # noqa: BLE001
                     save(paths[t].with_suffix(".error.json"), {**meta, "test": t, "error": repr(e)})
                     print(f"  test {t} FAILED: {e!r}", flush=True)
