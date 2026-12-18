@@ -2,6 +2,11 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## bench/business-metrics
+
+- Part A: `scripts/compare.py` gets test 8, real chat traffic: first messages and answer lengths of ShareGPT conversations (`scripts/chat_workload.py`, pinned by revision and SHA-256, downloaded on first use), Poisson arrivals at 1 to 10 per second, GPU power read once a second. `report` turns it into tokens per second per GPU at the latency target, and dollars per million output tokens from a GPU-hour price (`--gpu-hour`) and an electricity price (`--kwh`).
+- Part A: the SLO of `scripts/compare.py` is now TPOT at most 15 ms instead of 50, which every system met at every rate; the results page reads the limit from `results/compare/summary.json`.
+
 ## web/merge-m8
 
 - Part A: the homepage timeline's M8 (the second model) is folded into M7, now "toward production", so the work after the MVP reads as one milestone.

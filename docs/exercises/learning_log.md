@@ -2630,3 +2630,17 @@
 ### The second model on the site
 
 - **a figure whose numbers are computed from its own inputs** => 
+
+## Business metrics (Branch 166)
+
+### What a token costs
+
+- **cost per million tokens** => 
+- **throughput at a latency target** => 
+- **SLO attainment against goodput** => 
+- **energy per token** => 
+
+### Real traffic
+
+- **ShareGPT as a serving workload** => 
+- **a long-tailed output length distribution** => 

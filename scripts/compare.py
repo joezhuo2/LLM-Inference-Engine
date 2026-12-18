@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import asyncio
+import functools
 import json
 import math
 import os
@@ -9,6 +10,7 @@ import signal
 import statistics
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -18,21 +20,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bench_csv as bc  # noqa: E402
 import bench_workload as bw  # noqa: E402
+import chat_workload as cw  # noqa: E402
 
 HOME = Path.home()
 SYSTEMS = ("engine", "vllm", "sglang")
-TESTS = (1, 2, 3, 4, 5, 6, 7)
+TESTS = (1, 2, 3, 4, 5, 6, 7, 8)
 SHARE = 0.7
 MAX_SEQS = 64
 MEMORY_MAX_SEQS = 256
 BUDGET = 512
 CONTEXT = 2048
 SLO_TTFT_MS = 500.0
-SLO_TPOT_MS = 50.0
+SLO_TPOT_MS = 15.0
+LOOSE_TPOT_MS = 50.0
+TARGET_ATTAINMENT = 0.9
+GPU_HOUR_USD = 0.10
+KWH_USD = 0.1817
 PORTS = {"engine": 8125, "vllm": 8123, "sglang": 8124}
 
 CONCURRENCY = (1, 4, 16, 64)
 RATES = (1, 2, 4, 6, 8)
+CHAT_RATES = (1, 2, 3, 4, 6, 8, 10)
+CHAT_SECONDS = 60
 LONG_PROMPT = 2040
 PREFIX = 1024
 STALL_LONG = 1917
@@ -290,6 +299,15 @@ def test_throughput(server, seed):
     return out
 
 
+def slo_fields(metrics, wall_s):
+    def met(limit_ms):
+        return [m for m in metrics if m["ttft_s"] * 1e3 <= SLO_TTFT_MS
+                and (math.isnan(m["tpot_s"]) or m["tpot_s"] * 1e3 <= limit_ms)]
+    good = met(SLO_TPOT_MS)
+    return {"attainment": len(good) / len(metrics), "attainment_loose": len(met(LOOSE_TPOT_MS)) / len(metrics),
+            "goodput": len(good) / wall_s}
+
+
 def test_load(server, seed):
     out = {}
     for i, rate in enumerate(RATES):
@@ -298,10 +316,55 @@ def test_load(server, seed):
         metrics = asyncio.run(drive(server.base, workload(24 if QUICK else 120, (16, 512), (16, 256), seed * 100 + i, rate)))
         _, preempt_after = running_and_preempted(server.system, server.base)
         s = summary_of(metrics)
-        met = sum(m["ttft_s"] * 1e3 <= SLO_TTFT_MS and (math.isnan(m["tpot_s"]) or m["tpot_s"] * 1e3 <= SLO_TPOT_MS)
-                  for m in metrics)
-        s.update(attainment=met / len(metrics), goodput=met / s["wall_s"],
-                 preemptions=preempt_after - preempt_before)
+        s.update(slo_fields(metrics, s["wall_s"]), preemptions=preempt_after - preempt_before)
+        out[str(rate)] = s
+    return out
+
+
+class PowerSampler:
+    def __enter__(self):
+        self.watts, self.stop = [], threading.Event()
+        self.thread = threading.Thread(target=self._poll)
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.stop.set()
+        self.thread.join()
+        return False
+
+    def _poll(self):
+        while not self.stop.wait(1.0):
+            out = subprocess.run(["nvidia-smi", "--query-gpu=power.draw", "--format=csv,noheader,nounits"],
+                                 capture_output=True, text=True).stdout
+            try:
+                self.watts.append(float(out.splitlines()[0]))
+            except (IndexError, ValueError):
+                continue
+
+    def median(self):
+        return statistics.median(self.watts) if self.watts else None
+
+
+@functools.lru_cache(maxsize=1)
+def chat_source(path, model):
+    return cw.load(path), cw.encoders(model)
+
+
+def test_chat(server, seed):
+    pairs, (encode_prompt, encode_answer) = chat_source(server.args.chat_data, server.args.model)
+    out = {}
+    for i, rate in enumerate(CHAT_RATES):
+        requests = cw.make_workload(pairs, encode_prompt, encode_answer,
+                                    24 if QUICK else CHAT_SECONDS * rate, rate, seed * 100 + i)
+        warm(server.base, seed * 100 + 50 + i)
+        _, preempt_before = running_and_preempted(server.system, server.base)
+        with PowerSampler() as power:
+            metrics = asyncio.run(drive(server.base, requests))
+        _, preempt_after = running_and_preempted(server.system, server.base)
+        s = summary_of(metrics)
+        s.update(slo_fields(metrics, s["wall_s"]), preemptions=preempt_after - preempt_before,
+                 gpu_power_w=power.median())
         out[str(rate)] = s
     return out
 
@@ -378,7 +441,8 @@ def test_memory(server, seed):
     return s
 
 
-PLAN = {"default": ((1, test_throughput), (2, test_load), (3, test_long_prompt), (4, test_prefix)),
+PLAN = {"default": ((1, test_throughput), (2, test_load), (3, test_long_prompt), (4, test_prefix),
+                    (8, test_chat)),
         "nocache": ((4, test_prefix),),
         "budget": ((5, test_stall),),
         "memory": ((6, test_memory),),
@@ -501,10 +565,28 @@ def med(values):
     return {"median": statistics.median(values), "min": min(values), "max": max(values), "runs": len(values)}
 
 
-def aggregate(out):
+def usd_per_mtok(usd_per_hour, tokens_per_s):
+    return usd_per_hour / (tokens_per_s * 3600) * 1e6
+
+
+def business(rates, gpu_hour, kwh):
+    ok = [q for q, c in rates.items() if c["attainment"] and c["attainment"]["median"] >= TARGET_ATTAINMENT]
+    if not ok:
+        return None
+    best = max(ok, key=lambda q: rates[q]["output_throughput"]["median"])
+    tokens = rates[best]["output_throughput"]["median"]
+    watts = rates[best]["gpu_power_w"]
+    return {"rate": best, "output_throughput": rates[best]["output_throughput"], "gpu_power_w": watts,
+            "usd_per_mtok": usd_per_mtok(gpu_hour, tokens),
+            "electricity_usd_per_mtok": usd_per_mtok(watts["median"] / 1e3 * kwh, tokens) if watts else None}
+
+
+def aggregate(out, gpu_hour=GPU_HOUR_USD, kwh=KWH_USD):
     raw = load_raw(out)
     s = {"environment": json.loads((out / "environment.json").read_text()), "systems": list(SYSTEMS),
-         "slo": {"ttft_ms": SLO_TTFT_MS, "tpot_ms": SLO_TPOT_MS}}
+         "slo": {"ttft_ms": SLO_TTFT_MS, "tpot_ms": SLO_TPOT_MS, "loose_tpot_ms": LOOSE_TPOT_MS,
+                 "target_attainment": TARGET_ATTAINMENT},
+         "price": {"gpu_hour_usd": gpu_hour, "kwh_usd": kwh}}
 
     def runs(system, test, cfg=""):
         return raw.get((system, test, cfg), [])
@@ -532,6 +614,12 @@ def aggregate(out):
     s["t7"] = {sy: {k: med([r["startup"].get(k) for r in runs(sy, 7)])
                     for k in ("ready_s", "health_s", "load_s", "graphs_s", "footprint_mib", "kv_tokens")}
                for sy in SYSTEMS}
+    s["t8"] = {sy: {str(q): {k: med([r["result"][str(q)][k] for r in runs(sy, 8)])
+                             for k in ("output_throughput", "prompt_tokens", "output_tokens", "ttft_s_p50", "ttft_s_p99",
+                                       "tpot_s_p50", "tpot_s_p99", "attainment", "attainment_loose", "goodput",
+                                       "preemptions", "gpu_power_w")}
+                    for q in CHAT_RATES} for sy in SYSTEMS}
+    s["business"] = {sy: business(s["t8"][sy], gpu_hour, kwh) for sy in SYSTEMS}
     s["prefill"] = {}
     for name, cfg in (("whole", "whole"), ("chunked", "")):
         load = {str(q): {k: med([r["result"][str(q)][k] for r in runs("engine", 2, cfg)])
@@ -610,6 +698,28 @@ def tables(s):
         rows.append(f"| {LABEL[sy]} | {fmt(c['ready_s'])} | {fmt(c['load_s'], 1, 1, False)} | "
                     f"{fmt(c['graphs_s'], 1, 1, False)} | {fmt(c['footprint_mib'], 1 / 1024, 2, False)} |")
     t["t7"] = rows
+    rows = ["| system | req/s | output tok/s | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms | TPOT p99 ms | "
+            f"SLO met | met at {LOOSE_TPOT_MS:.0f} ms | goodput req/s | GPU W |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for q in CHAT_RATES:
+        for sy in SYSTEMS:
+            c = s["t8"][sy][str(q)]
+            rows.append(f"| {LABEL[sy]} | {q} | {fmt(c['output_throughput'], 1, 0, False)} | "
+                        f"{fmt(c['ttft_s_p50'], 1e3, 0, False)} | {fmt(c['ttft_s_p99'], 1e3, 0, False)} | "
+                        f"{fmt(c['tpot_s_p50'], 1e3, 1, False)} | {fmt(c['tpot_s_p99'], 1e3, 1, False)} | "
+                        f"{fmt(c['attainment'], 100, 0)}% | {fmt(c['attainment_loose'], 100, 0, False)}% | "
+                        f"{fmt(c['goodput'], 1, 2)} | {fmt(c['gpu_power_w'], 1, 0, False)} |")
+    t["t8"] = rows
+    rows = ["| system | highest rate inside the target | output tok/s per GPU | $ per 1M output tokens, rented GPU | "
+            "$ per 1M output tokens, electricity only |", "|---|---|---|---|---|"]
+    for sy in SYSTEMS:
+        b = s["business"][sy]
+        if b is None:
+            rows.append(f"| {LABEL[sy]} | none | n/a | n/a | n/a |")
+            continue
+        power = "n/a" if b["electricity_usd_per_mtok"] is None else f"{b['electricity_usd_per_mtok']:.4f}"
+        rows.append(f"| {LABEL[sy]} | {b['rate']} req/s | {fmt(b['output_throughput'], 1, 0)} | "
+                    f"{b['usd_per_mtok']:.4f} | {power} |")
+    t["business"] = rows
     whole, chunked = s["prefill"]["whole"], s["prefill"]["chunked"]
     rows = ["| engine | whole prompts (`--token-budget 0`) | chunked, the default (512) |", "|---|---|---|"]
     lines = [(f"output tok/s, {c} in flight", lambda p, c=c: fmt(p["t1"][str(c)]["output_throughput"])) for c in CONCURRENCY]
@@ -640,7 +750,7 @@ def fill(doc, tabs, env):
 
 
 def cmd_report(args):
-    s = aggregate(args.out_dir)
+    s = aggregate(args.out_dir, args.gpu_hour, args.kwh)
     save(args.out_dir / "summary.json", s)
     tabs = tables(s)
     fill(args.doc, tabs, s["environment"])
@@ -659,11 +769,17 @@ def self_check():
     p = parse_log("vllm", log)
     assert p["kv_tokens"] == 150208 and p["load_s"] == 9.018064 and p["graphs_s"] == 25.53, p
     assert fmt({"median": 0.0123, "min": 0.012, "max": 0.013, "runs": 3}, 1e3) == "12.3 (12.0 to 13.0)"
+    cell = {"median": 1000.0, "min": 990.0, "max": 1010.0, "runs": 3}
+    rates = {q: {"attainment": {"median": a}, "output_throughput": {**cell, "median": t}, "gpu_power_w": {"median": 50.0}}
+             for q, a, t in (("4", 1.0, 500.0), ("8", 0.9, 1000.0), ("16", 0.4, 2000.0))}
+    b = business(rates, 0.36, 0.2)
+    assert b["rate"] == "8" and abs(b["usd_per_mtok"] - 0.1) < 1e-9 and abs(b["electricity_usd_per_mtok"] - 1 / 360) < 1e-9, b
+    assert business({"16": rates["16"]}, 0.36, 0.2) is None
     print("self-check ok")
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Run the seven-test comparison of the engine, vLLM and SGLang "
+    ap = argparse.ArgumentParser(description="Run the eight-test comparison of the engine, vLLM and SGLang "
                                              "(docs/comparison.md) and report it.")
     ap.add_argument("command", choices=["run", "report", "self-check"])
     ap.add_argument("--systems", default=",".join(SYSTEMS))
@@ -678,13 +794,17 @@ def main(argv=None):
     ap.add_argument("--vllm", type=Path, default=HOME / ".venvs/llmie-vllm/bin/vllm")
     ap.add_argument("--sglang-python", type=Path, default=HOME / ".venvs/llmie-sglang/bin/python")
     ap.add_argument("--out-dir", type=Path, default=Path("results/compare"))
+    ap.add_argument("--chat-data", type=Path, default=HOME / ".cache/llmie-data/sharegpt.json",
+                    help="the ShareGPT file of test 8, downloaded here (673 MB) when missing")
+    ap.add_argument("--gpu-hour", type=float, default=GPU_HOUR_USD, help="report: USD per GPU hour")
+    ap.add_argument("--kwh", type=float, default=KWH_USD, help="report: USD per kWh of electricity")
     ap.add_argument("--doc", type=Path, default=Path("docs/comparison.md"))
     args = ap.parse_args(argv)
     args.systems = [s for s in args.systems.split(",") if s]
     args.tests = [int(t) for t in args.tests.split(",") if t]
     if args.quick:
-        global QUICK, CONCURRENCY, RATES
-        QUICK, CONCURRENCY, RATES = True, (1, 16), (4,)
+        global QUICK, CONCURRENCY, RATES, CHAT_RATES
+        QUICK, CONCURRENCY, RATES, CHAT_RATES = True, (1, 16), (4,), (2, 8)
         if args.out_dir == Path("results/compare"):
             args.out_dir = Path("build/compare-quick")
     if args.command == "self-check":

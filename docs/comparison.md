@@ -1,11 +1,11 @@
 # The engine against vLLM and SGLang
 
-Seven tests that put this engine next to vLLM and SGLang on the same laptop, the same model and the same memory share. `scripts/compare.py run` measures them and `scripts/compare.py report` fills the tables below from `results/compare/raw/`, writes `results/compare/summary.json` (read by the website's results page) and stamps each table with its date, commit and versions.
+Eight tests that put this engine next to vLLM and SGLang on the same laptop, the same model and the same memory share. `scripts/compare.py run` measures them and `scripts/compare.py report` fills the tables below from `results/compare/raw/`, writes `results/compare/summary.json` (read by the website's results page) and stamps each table with its date, commit and versions.
 
 ```bash
 scripts/setup_vllm.sh && scripts/setup_sglang.sh
 cmake --preset release && cmake --build --preset release
-~/.venvs/llmie-vllm/bin/python scripts/compare.py run        # about 2 hours
+~/.venvs/llmie-vllm/bin/python scripts/compare.py run        # about 3 hours
 ~/.venvs/llmie-vllm/bin/python scripts/compare.py report
 ```
 
@@ -25,7 +25,7 @@ cmake --preset release && cmake --build --preset release
 
 **One client for all three.** Every number comes from the same Python client (`aiohttp`, streaming `/v1/completions`), which sends token ids, asks for greedy sampling with `ignore_eos` so each request produces exactly its output length, and times tokens as they arrive by the `usage.completion_tokens` of each stream chunk. The engine serves these through `engine serve`'s token-id `/v1/completions` route, so it pays the same HTTP, JSON and client costs as vLLM and SGLang. That is the difference from `results.md`, where the engine's numbers come from `engine bench` inside the process.
 
-**The same work.** Prompts and output lengths come from `scripts/bench_workload.py` with fixed seeds (one seed per run and test, the same for every system), random tokens after BOS, so no two requests share a cached block unless a test asks for it. Each test, and each concurrency level or rate inside one, runs 3 warmup requests first, with prompts of their own: no prompt is sent twice to a server, so a prefix cache only helps where test 4 means it to.
+**The same work.** Prompts and output lengths come from `scripts/bench_workload.py` with fixed seeds (one seed per run and test, the same for every system), random tokens after BOS, so no two requests share a cached block unless a test asks for it. Test 8 uses real conversations instead. Each test, and each concurrency level or rate inside one, runs 3 warmup requests first, with prompts of their own: no prompt is sent twice to a server, so a prefix cache only helps where test 4 means it to.
 
 **The same limits.** TinyLlama 1.1B Chat in BF16, context 2,048, at most 64 sequences at once (256 in test 6), and a memory share of 0.7 of the GPU's 8 GB for each system:
 
@@ -61,7 +61,7 @@ Reading it. The three are level until the batch matters: at 1 and 4 requests dec
 
 ## 2. Serving under load
 
-120 requests per rate, Poisson arrivals at 1, 2, 4, 6 and 8 per second, prompts of 16 to 512 tokens and outputs of 16 to 256 (the workload of `results.md`, "Under load"). TTFT counts from the scheduled arrival. Goodput is the requests per second that meet the SLO of TTFT at most 500 ms and TPOT at most 50 ms. The current numbers in `README.md` (goodput 4.32 at 6 requests per second against vLLM's 6.30) were taken at 16 sequences; these use 64.
+120 requests per rate, Poisson arrivals at 1, 2, 4, 6 and 8 per second, prompts of 16 to 512 tokens and outputs of 16 to 256 (the workload of `results.md`, "Under load"). TTFT counts from the scheduled arrival. Goodput is the requests per second that meet the SLO of TTFT at most 500 ms and TPOT at most 15 ms. Until 2026-12-15 the limit was 50 ms, which every system met at every rate. The current numbers in `README.md` (goodput 4.32 at 6 requests per second against vLLM's 6.30) were taken at 16 sequences; these use 64.
 
 <!-- auto:compare-t2 -->
 Measured 2026-12-15T20:06:18Z at commit 551adee on NVIDIA GeForce RTX 5060 Laptop GPU, 591.84, 8151 MiB, Windows power plan Balanced; vLLM 0.32.0 2.13.0, SGLang 1.0.0 2.14.1; median of 3 runs (min to max in brackets).
@@ -166,6 +166,24 @@ Measured 2026-12-15T20:06:18Z at commit 551adee on NVIDIA GeForce RTX 5060 Lapto
 <!-- /auto:compare-t7 -->
 
 Reading it. The engine is a single native binary: it maps the safetensors file, uploads 2.2 GB, captures decode graphs for 12 batch sizes and listens, in 3.1 s. vLLM and SGLang spend most of their minute starting Python processes, importing torch and their kernels, profiling memory and (SGLang) capturing prefill graphs as well as decode graphs; their compile caches were warm, and a cold first start took several minutes.
+
+## 8. Real chat traffic, and what a token costs
+
+Random tokens with uniform lengths are easy to repeat but nobody sends them. This test replays ShareGPT, conversations people shared from ChatGPT and the set vLLM's own serving benchmark uses: the first message of a randomly picked conversation, in TinyLlama's chat template, is the prompt, and the length of the recorded answer is how many tokens each system must produce. Conversations with under 4 tokens on either side, over 1,024 prompt tokens or over 2,040 in all are skipped, and none is sent twice in a rate. Arrivals are Poisson at 1 to 10 per second for about 60 seconds per rate. `scripts/chat_workload.py` downloads the file (673 MB, pinned by revision and SHA-256) on the first run; it is not part of this repository.
+
+The target is the SLO of test 2: first token within 500 ms and at most 15 ms per token after it. "Met at 50 ms" counts the same requests against the old, loose limit.
+
+<!-- auto:compare-t8 -->
+
+<!-- /auto:compare-t8 -->
+
+**Business numbers.** A server is only worth what it produces while its users are happy, so this takes, per system, the highest throughput among the rates where at least 90% of requests met the target. Dollars per million output tokens is the price of a GPU hour divided by the output tokens made in that hour; prompt tokens are served in the same hour and not billed separately.
+
+<!-- auto:compare-business -->
+
+<!-- /auto:compare-business -->
+
+The prices are inputs, not measurements: `scripts/compare.py report --gpu-hour USD --kwh USD`. The defaults are $0.10 per GPU hour, the lowest [Vast.ai offer for a desktop RTX 5060](https://gpueconomy.com/providers/vast-ai) on 2026-12-09 (nobody rents out the laptop version, and the desktop card has a higher power limit), and $0.1817 per kWh, the [average US residential price](https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_a) in September 2026. The electricity column is the GPU alone, from the median of one `nvidia-smi` power reading per second during the run; the rest of the laptop is not in it. The rates step by 1 to 2 requests per second, so the true limit of a system lies between its rate and the next one.
 
 ## Whole prompts against chunks
 
