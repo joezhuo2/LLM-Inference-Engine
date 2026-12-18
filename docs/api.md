@@ -119,7 +119,7 @@ A snapshot; the dashboard polls it about once a second.
   "version": 1,
   "time_s": 512.3,
   "meta": {"engine_version": "0.1.0", "gpu": "...", "model": "tinyllama", "max_batch": 16, "graphs": true, "graph_steps": 1, "token_budget": 512, "speculate": 0, "speculate_adaptive": false, "prefix_cache": true},
-  "requests": {"waiting": 2, "running": 9, "finished_total": 341, "preemptions_total": 3},
+  "requests": {"waiting": 2, "running": 9, "finished_total": 341, "cancelled_total": 5, "preemptions_total": 3},
   "kv": {"blocks_total": 12915, "blocks_free": 11020, "block_size": 16},
   "tokens": {"output_total": 48211, "output_per_s": 812.4, "drafted_total": 0, "draft_accepted_total": 0, "prefill_total": 61203, "cached_total": 20480, "prefix_hit_rate": 0.3346},
   "latency": {
@@ -130,7 +130,7 @@ A snapshot; the dashboard polls it about once a second.
 }
 ```
 
-`output_per_s` covers the last 10 seconds (or the time since start when that is shorter); the latency percentiles cover the requests that finished in the last 60 seconds (`null` when there are none, and `tpot_s` also ignores one-token answers). TTFT counts from when the HTTP request was received. `finished_total` and the latency cover answers that reached their end (EOS, a stop string or `max_tokens`), not requests whose client went away. `output_total` counts every token written to an answer. `drafted_total` and `draft_accepted_total` count the guessed tokens of `--speculate` and the ones that became output. `prefill_total` counts the tokens of every sequence the scheduler admitted (a preempted one again when it comes back), `cached_total` the ones whose keys and values were already in the KV cache, so their prefill was skipped, and `prefix_hit_rate` is the second over the first (0 before the first request and with `--no-prefix-cache`). `preemptions_total` counts prefill steps of sequences that already had output. `blocks_total` includes the null block 0, so an idle server has `blocks_free` = `blocks_total` - 1.
+`output_per_s` covers the last 10 seconds (or the time since start when that is shorter); the latency percentiles cover the requests that finished in the last 60 seconds (`null` when there are none, and `tpot_s` also ignores one-token answers). TTFT counts from when the HTTP request was received. `finished_total` and the latency cover answers that reached their end (EOS, a stop string or `max_tokens`), not requests whose client went away (`cancelled_total`). `output_total` counts every token written to an answer. `drafted_total` and `draft_accepted_total` count the guessed tokens of `--speculate` and the ones that became output. `prefill_total` counts the tokens of every sequence the scheduler admitted (a preempted one again when it comes back), `cached_total` the ones whose keys and values were already in the KV cache, so their prefill was skipped, and `prefix_hit_rate` is the second over the first (0 before the first request and with `--no-prefix-cache`). `preemptions_total` counts prefill steps of sequences that already had output. `blocks_total` includes the null block 0, so an idle server has `blocks_free` = `blocks_total` - 1.
 
 ### `GET /v1/steps` (Server-Sent Events)
 

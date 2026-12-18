@@ -315,6 +315,21 @@ TEST_F(HttpServerTest, AClientThatDisconnectsMidStreamCancelsItsRequest) {
     EXPECT_LT(m["steps_total"].get<int>(), 100);
 }
 
+TEST_F(HttpServerTest, AClientThatLeavesWithoutStreamingCancelsItsRequest) {
+    start(always_11, milliseconds(10));
+    httplib::Client impatient = client();
+    impatient.set_read_timeout(0, 100000);
+    EXPECT_FALSE(impatient.Post("/v1/chat/completions", chat_body(200, false), "application/json"));
+    impatient.stop();
+    ASSERT_TRUE(wait_for([&] {
+        return Json::parse(client().Get("/metrics")->body)["requests"]["cancelled_total"] == 1;
+    }));
+    const Json m = Json::parse(client().Get("/metrics")->body);
+    EXPECT_EQ(m["requests"]["finished_total"], 0);
+    EXPECT_EQ(m["kv"]["blocks_free"], 63);
+    EXPECT_LT(m["steps_total"].get<int>(), 100);
+}
+
 TEST_F(HttpServerTest, StreamsATokenIdCompletionWithUsageOnEveryChunk) {
     start([](const Request& r) { return r.output.size() == 1 ? kEos : 30; });
     const Json body = {{"prompt", {1, 5, 9}},

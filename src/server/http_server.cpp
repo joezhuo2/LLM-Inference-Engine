@@ -93,6 +93,7 @@ Json metrics_json(const MetricsSnapshot& m, const Json& meta, int block_size) {
              {{"waiting", c.waiting},
               {"running", c.running},
               {"finished_total", c.finished_total},
+              {"cancelled_total", c.cancelled_total},
               {"preemptions_total", c.preemptions_total}}},
             {"kv",
              {{"blocks_total", m.blocks_total},
@@ -262,14 +263,18 @@ struct HttpServer::Impl {
     void wait_chat(const httplib::Request& req, httplib::Response& res, const Ticket& ticket,
                    const Completion& completion, int prompt_tokens) {
         std::string text;
+        auto check_at = Clock::now() + kWaitPoll;
         while (true) {
             const auto event = ticket.events->pop(kWaitPoll);
-            if (!event) {
-                if (ticket.events->closed()) break;
+            if (Clock::now() >= check_at) {
                 if (req.is_connection_closed()) {
                     loop.cancel(ticket.id);
                     return;
                 }
+                check_at = Clock::now() + kWaitPoll;
+            }
+            if (!event) {
+                if (ticket.events->closed()) break;
                 continue;
             }
             text += event->text;
