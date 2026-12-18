@@ -14,6 +14,22 @@ npm run dev
 
 `npm run build` writes the site to `out/`. Before a commit: `npm run lint -- --max-warnings=0`, `npm run typecheck` and `npm run build`, the same steps as the `web` CI job.
 
+## The pages
+
+**`/results`** walks through every measurement as a scroll story, with exact values on hover or by keyboard and, on each chart, the GPU, commit, date and command that produced it.
+
+![The results page: tokens per second against max batch, beside the text explaining it](../assets/results.png)
+
+**`/kernels`** has a story page for each kernel and engine technique, including the dead ends, each drawn from recorded data with before and after numbers and links to the source. **`/every-byte`** is the same material as a book you page through, with a review at the end of each chapter, and **`/exercises`** lists the stubs to write yourself against the tests in this repo.
+
+![The paged KV story: a request's block table pointing into the shared pool](../assets/kernel-story.png)
+
+**`/dashboard`** shows the engine serving requests one scheduler step at a time: metric tiles, a batch timeline, the KV block pool and each request's text. By default it replays a recorded run of 24 chat requests; its live mode connects to `engine serve` on your own machine and adds a chat playground.
+
+![The dashboard replaying the recorded run](../assets/dashboard-replay.png)
+
+The numbers cannot drift from the engine's results: the build fails if the CSV medians disagree with `results.md`.
+
 ## Deploy on Vercel
 
 1. On [vercel.com](https://vercel.com), choose Add New, then Project, and import this GitHub repository (allow the Vercel GitHub app access to it if asked).

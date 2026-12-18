@@ -21,8 +21,9 @@ Each feature with one measured number and the run it comes from.
 | Tensor parallelism, every rank on this one GPU | 2 ranks give the same greedy tokens, logits within 0.75 (a check, not a speedup: 11.21 against 8.27 ms) | commit 284c886, Nov 14 |
 | Second model, Qwen2.5-1.5B (3.09 GB of weights) | 85.4 tokens/s at batch 1, 264 GB/s = 82% of peak; 1,008 at batch 16; 98.95% argmax match with HF | commit 73e070b, Dec 16 |
 | HTTP server with streaming (`engine serve`) | goodput 4.32 req/s at 6 requests/s, against vLLM 0.32.0's 6.30 | commit 1feaba9, Nov 11 |
+| Cost on real chat traffic, with at most 15 ms per token for 90% of requests | $0.083 per million output tokens on a GPU rented at $0.10 an hour, against $0.010 on vLLM and SGLang ([docs/comparison.md](docs/comparison.md)) | commit 1a7968b, Dec 18 |
 
-The rows on commit eaddcb7 come from one run of `scripts/reproduce.sh`, release build: 32 requests of 64 prompt and 64 output tokens, greedy, EOS ignored, all submitted at once, median of 3 runs. The other rows each name the commit of their own section in `results.md`, which also gives their workloads.
+The rows on commit eaddcb7 come from one run of `scripts/reproduce.sh`, release build: 32 requests of 64 prompt and 64 output tokens, greedy, EOS ignored, all submitted at once, median of 3 runs. The other rows each name the commit of their own section in `results.md` (the cost row: `docs/comparison.md`), which also gives their workloads.
 
 ## Hardware
 

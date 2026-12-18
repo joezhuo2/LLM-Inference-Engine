@@ -4,6 +4,12 @@ How to run the engine and how to measure everything [results.md](results.md) rep
 
 ## Running
 
+To run Qwen2.5-1.5B instead of TinyLlama, download it and pass `--model models/qwen2.5-1.5b-instruct` to any command below:
+
+```bash
+hf download Qwen/Qwen2.5-1.5B-Instruct --local-dir models/qwen2.5-1.5b-instruct
+```
+
 ```bash
 ./build/release/bin/engine generate --model models/tinyllama --prompt "Write a haiku about GPUs."
 ```

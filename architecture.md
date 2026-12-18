@@ -42,3 +42,19 @@ Each decode step, the scheduler picks the running sequences, the block manager m
 - **CUDA Graphs:** with `--graphs` decode is captured for batch sizes 1, 2, 3, 4, 6, 8, 12, 16 and so on up to the max batch (two per power of two, `--graph-steps 2`, the default; 1 keeps only the powers of two and 4 adds 5, 7, 10, 14 and so on, fewer padded rows for more graphs; `results.md`, "Batch size past 16", measured the choice) and replayed from fixed device buffers, which removes per-kernel launch overhead; each batch size that can split its attention also gets one graph per split count, so long contexts replay the split kernel too; prefill runs eagerly.
 - **Serving over HTTP:** one thread owns the scheduler and the GPU, so the kernels and scheduler need no locks. A cancel takes effect between steps because `update` matches tokens to sequences by batch row, and a client that reads slowly loses step events rather than holding up the engine.
 - **Portable headers:** public headers in `include/engine/` contain no CUDA includes, so the pure C++ parts (config, parser, layout planner, checksums) build and test on machines without a GPU, including macOS.
+
+## Repository layout
+
+```
+include/engine/   public headers
+src/              the engine libraries (core, CUDA kernels, runtime, server) and the CLI
+tests/            unit and GPU tests, golden data from HuggingFace
+scripts/          reference, benchmark, profiling and baseline scripts
+results/          benchmark CSVs, profiles and plots
+web/              the project site (static Next.js export)
+docs/             the API contract, exercises and working notes
+```
+
+## What's next
+
+Decode attention that loads each KV head once for the 8 query heads sharing it, FP8 for the KV cache and the matrix multiplies, then Llama-3.2-1B and other models.

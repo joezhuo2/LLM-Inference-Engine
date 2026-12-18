@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## docs/minimal-readme
+
+- Part A: details move from the README into their own files: the kernel list to the new `docs/kernels.md`, the tour of the site to `web/README.md`, the repository layout and what is next to `architecture.md`, the Qwen2.5 download to `reproduce.md` and the cost per million tokens to `performance.md`.
+
 ## server/hardening
 
 - Part A: a client that leaves a request it did not stream now cancels it while tokens are being made. The server only looked for a closed connection when no token had arrived for 250 ms, which never happens once a request runs, so it decoded the whole answer for nobody.
