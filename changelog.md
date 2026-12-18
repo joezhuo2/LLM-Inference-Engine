@@ -6,6 +6,8 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 
 - Part A: `scripts/compare.py` gets test 8, real chat traffic: first messages and answer lengths of ShareGPT conversations (`scripts/chat_workload.py`, pinned by revision and SHA-256, downloaded on first use), Poisson arrivals at 1 to 10 per second, GPU power read once a second. `report` turns it into tokens per second per GPU at the latency target, and dollars per million output tokens from a GPU-hour price (`--gpu-hour`) and an electricity price (`--kwh`).
 - Part A: the SLO of `scripts/compare.py` is now TPOT at most 15 ms instead of 50, which every system met at every rate; the results page reads the limit from `results/compare/summary.json`.
+- Part A: `scripts/compare.py` times with the raw hardware clock. WSL had set the monotonic clock to run 8.3% fast, which made every latency of a first run too long; that run was thrown away.
+- Part A: all eight tests measured again for the engine, vLLM 0.32.0 and SGLang 1.0.0. On chat traffic 90% of requests meet the 15 ms target up to 1 request per second on the engine and 10, the highest rate tried, on vLLM and SGLang: $0.083 against $0.010 per million output tokens at $0.10 per GPU hour.
 
 ## web/merge-m8
 

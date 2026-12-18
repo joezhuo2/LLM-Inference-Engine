@@ -171,7 +171,7 @@ function compareChapters(): Chapter[] {
             <p>
               Seven tests put the engine next to vLLM {env.vllm.split(" ")[0]} and SGLang {env.sglang.split(" ")[0]}: one Python client
               streams token ids to all three servers over HTTP, TinyLlama in BF16, 0.7 of the GPU&apos;s memory each, median of{" "}
-              {env.runs} runs. Method and caveats are in{" "}
+              {env.runs} runs. The method, the caveats and an eighth test on real chat traffic are in{" "}
               <a href={`${repoUrl}/blob/main/docs/comparison.md`} className="link-underline text-accent">
                 docs/comparison.md
               </a>
@@ -210,7 +210,7 @@ function compareChapters(): Chapter[] {
         title: "serving under load",
         body: (
           <p>
-            Poisson arrivals, 16 to 512 prompt and 16 to 256 output tokens. Goodput counts the requests per second with TTFT at most
+            Poisson arrivals, 16 to 512 prompt and 16 to 256 output tokens. Goodput counts the requests per second with TTFT at most{" "}
             {c.slo.ttft_ms} ms and TPOT at most {c.slo.tpot_ms} ms; hover a rate for the tail TTFT and the median TPOT. At {rates[top]} requests/s offered the
             engine&apos;s goodput is <Num>{n(at(t2, "engine", top), 2)}</Num>, vLLM&apos;s <Num>{n(at(t2, "vllm", top), 2)}</Num> and
             SGLang&apos;s <Num>{n(at(t2, "sglang", top), 2)}</Num>.

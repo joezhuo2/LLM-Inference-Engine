@@ -72,6 +72,7 @@ Output tokens per second on an RTX 5060 Laptop GPU, 32 requests of 64 prompt and
 
 - **Correct:** 99.57% of argmax tokens match HuggingFace over 1,842 teacher-forced positions (98.95% on Qwen2.5).
 - **A second model:** Qwen2.5-1.5B runs on the same kernels at 85.4 tokens/s alone and 1,008 at batch 16 (commit 73e070b, Dec 16, a slower session than the table).
+- **What a token costs:** on real chat traffic, with at most 15 ms per token for 90% of requests, a million output tokens cost $0.083 on a GPU rented at $0.10 an hour, against $0.010 on vLLM and SGLang ([docs/comparison.md](docs/comparison.md), commit 1a7968b, Dec 18). The engine's decode step slows down most at large batches.
 - **Near the hardware:** batch-1 decode reads weights at 302 GB/s, 93% of the GPU's measured bandwidth.
 - **Each step measured:** from the first working version to the last, batch-16 throughput grew 1.47x; the faster attention kernel alone gave 30%.
 
