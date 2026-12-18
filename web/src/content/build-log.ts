@@ -44,6 +44,9 @@ const qwenTokens = (batch: string) => tableValue(secondModel, { "max batch": bat
 const qwenNoise = (column: string) => tableValue(secondModel, { model: "Qwen2.5-1.5B" }, column, 4, "results");
 const qwenMatch = qwenNoise("argmax match %");
 
+const soak = (column: string) => tableValue("hours-of-chat-traffic", {}, column, 0, "results");
+const soakMemory = (column: string) => tableValue("hours-of-chat-traffic", { "": "server memory (MiB)" }, column, 1, "results");
+
 const chat = { engine: insideTarget("engine"), vllm: insideTarget("vllm"), sglang: insideTarget("sglang") };
 const perSecond = (rate: number) => `${rate} request${rate === 1 ? "" : "s"} per second`;
 
@@ -664,6 +667,14 @@ export const milestones: Milestone[] = [
             { label: "vLLM", value: 100 * chat.vllm.usd },
           ],
         },
+      },
+      {
+        date: "Dec 18",
+        prs: [242],
+        branch: "server/hardening",
+        title: "Nearly four hours of clients that walk away",
+        text: `A server also has to survive its clients. A client that gives up now frees its request at the next step, also when it was not streaming; before, the engine wrote the whole answer for nobody. Past 256 waiting requests a new one is told to come back later instead of joining a queue without end, and Prometheus can read the metrics. Then 3 hours and 42 minutes of real chat traffic: ${whole(soak("requests sent"))} requests, ${whole(soak("left by the client"))} of them abandoned midway, with a burst of 400 every 15 minutes that got ${whole(soak("refused with 429"))} turned away. No block of the cache stayed behind, and the server's memory ended ${(soakMemory("at the end") - soakMemory("after 10 minutes")).toFixed(1)} MiB above where it was after ten minutes.`,
+        metric: { kind: "value", value: `${soak("failed")} failed`, label: `of ${whole(soak("requests sent"))} chat requests, with none preempted` },
       },
     ],
   },
