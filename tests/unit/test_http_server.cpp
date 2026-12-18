@@ -352,6 +352,27 @@ TEST_F(HttpServerTest, AFullServerAnswers429WithRetryAfterAndRecovers) {
     EXPECT_EQ(Json::parse(client().Get("/metrics")->body)["requests"]["rejected_total"], 2);
 }
 
+TEST_F(HttpServerTest, MetricsAnswerAPrometheusScrapeInItsTextFormat) {
+    start(always_11);
+    ASSERT_TRUE(client().Post("/v1/chat/completions", chat_body(4, false), "application/json"));
+    const httplib::Headers scrape = {
+        {"Accept",
+         "application/openmetrics-text;version=1.0.0;q=0.5,text/plain;version=0.0.4;q=0.3,"
+         "*/*;q=0.1"}};
+    const auto res = client().Get("/metrics", scrape);
+    ASSERT_TRUE(res);
+    EXPECT_EQ(res->status, 200);
+    EXPECT_EQ(res->get_header_value("Content-Type"), "text/plain; version=0.0.4; charset=utf-8");
+    EXPECT_NE(res->body.find("\nllmie_requests_finished_total 1\n"), std::string::npos);
+    EXPECT_NE(res->body.find("\nllmie_output_tokens_total 4\n"), std::string::npos);
+    EXPECT_NE(res->body.find("llmie_time_to_first_token_seconds_bucket{le=\"+Inf\"} 1\n"),
+              std::string::npos);
+    EXPECT_EQ(client()
+                  .Get("/metrics", httplib::Headers{{"Accept", "*/*"}})
+                  ->get_header_value("Content-Type"),
+              "application/json");
+}
+
 TEST_F(HttpServerTest, StreamsATokenIdCompletionWithUsageOnEveryChunk) {
     start([](const Request& r) { return r.output.size() == 1 ? kEos : 30; });
     const Json body = {{"prompt", {1, 5, 9}},

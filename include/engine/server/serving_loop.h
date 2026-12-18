@@ -67,6 +67,7 @@ struct MetricsSnapshot {
     int blocks_total = 0;
     double output_per_s = 0.0;
     std::optional<Percentiles> ttft_s{}, tpot_s{};
+    Histogram ttft{}, tpot{};
 };
 
 class ServingLoop {
@@ -125,6 +126,8 @@ private:
     std::mutex metrics_mutex_;
     Counters counters_;
     MetricsWindow window_;
+    Histogram ttft_{{0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1, 2.5, 5, 10, 30}};
+    Histogram tpot_{{0.005, 0.0075, 0.01, 0.0125, 0.015, 0.02, 0.025, 0.03, 0.04, 0.05, 0.1, 0.2}};
 
     StepBroadcaster steps_;
 

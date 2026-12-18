@@ -88,7 +88,9 @@ MetricsSnapshot ServingLoop::metrics() {
             .blocks_total = backend_.num_blocks(),
             .output_per_s = window_.output_per_s(now),
             .ttft_s = window_.ttft_s(now),
-            .tpot_s = window_.tpot_s(now)};
+            .tpot_s = window_.tpot_s(now),
+            .ttft = ttft_,
+            .tpot = tpot_};
 }
 
 double ServingLoop::seconds(Clock::time_point t) const {
@@ -216,6 +218,8 @@ void ServingLoop::finish(Live& live, FinishReason reason, int64_t step, Clock::t
     const std::lock_guard lock(metrics_mutex_);
     ++counters_.finished_total;
     window_.add_request(seconds(when), ttft, tpot);
+    ttft_.add(ttft);
+    if (tpot) tpot_.add(*tpot);
 }
 
 void ServingLoop::record_step(const StepTrace& trace, int preemptions) {
