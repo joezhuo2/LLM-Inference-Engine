@@ -16,6 +16,12 @@ std::optional<Percentiles> percentiles(const std::vector<double>& values) {
 
 }  // namespace
 
+void Histogram::add(double value) {
+    const auto bucket = std::lower_bound(bounds.begin(), bounds.end(), value) - bounds.begin();
+    ++counts[size_t(bucket)];
+    sum += value;
+}
+
 void MetricsWindow::add_tokens(double time_s, int64_t count) {
     tokens_.push_back({time_s, count});
     trim(time_s);

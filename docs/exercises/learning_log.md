@@ -2656,3 +2656,10 @@
 - **admission limit: a full queue answers at once instead of late** => 
 - **HTTP 429 and Retry-After** => 
 - **a thread pool that a full queue can starve** => 
+
+### Watching a server
+
+- **Prometheus text format** => 
+- **a counter against a gauge** => 
+- **a cumulative histogram with le buckets** => 
+- **content negotiation with the Accept header** => 

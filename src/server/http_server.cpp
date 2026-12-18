@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "engine/server/prometheus.h"
 #include "engine/tokenizer/chat.h"
 
 namespace engine::server {
@@ -141,7 +142,12 @@ struct HttpServer::Impl {
         http.Get("/health", [](const httplib::Request&, httplib::Response& res) {
             send_json(res, 200, {{"version", 1}, {"status", "ok"}});
         });
-        http.Get("/metrics", [this](const httplib::Request&, httplib::Response& res) {
+        http.Get("/metrics", [this](const httplib::Request& req, httplib::Response& res) {
+            res.set_header("Vary", "Accept");
+            if (wants_prometheus(req.get_header_value("Accept"))) {
+                res.set_content(prometheus_text(loop.metrics()), kPrometheusType);
+                return;
+            }
             send_json(res, 200, metrics_json(loop.metrics(), options.meta, options.block_size));
         });
         http.Get("/v1/steps",

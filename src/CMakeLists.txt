@@ -36,6 +36,7 @@ add_library(engine_server
   server/host_check.cpp
   server/http_server.cpp
   server/metrics_window.cpp
+  server/prometheus.cpp
   server/serving_loop.cpp
   server/stop_matcher.cpp
 )
