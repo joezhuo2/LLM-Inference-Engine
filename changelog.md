@@ -9,6 +9,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: `GET /metrics` answers a Prometheus scrape in its text format, chosen by the `Accept` header, with histograms of the time to first token and the time per token; JSON stays the default. New counters: `cancelled_total` and `rejected_total`.
 - Part A: `scripts/soak.py` runs hours of chat traffic against `engine serve`, with clients that leave and bursts past the queue limit, and checks that no request fails, no KV block stays behind and memory does not grow.
 - Part A: a soak run of 3 hours and 42 minutes, 49,600 chat requests: none failed, none was preempted, no KV block stayed behind and server memory ended 2.8 MiB above its level after 10 minutes (`results.md`, "Hours of chat traffic"). `scripts/soak.py` times with the raw hardware clock since.
+- Part A: the homepage timeline's M7 gets an entry on the soak run and the server changes behind it.
 
 ## bench/business-metrics
 
