@@ -5,6 +5,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 ## docs/minimal-readme
 
 - Part A: details move from the README into their own files: the kernel list to the new `docs/kernels.md`, the tour of the site to `web/README.md`, the repository layout and what is next to `architecture.md`, the Qwen2.5 download to `reproduce.md` and the cost per million tokens to `performance.md`.
+- Part A: the README is cut to a short overview: what the engine is, highlights, results, quick start and a table of the docs, with colored GitHub alerts for the notes.
 
 ## server/hardening
 
