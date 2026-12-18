@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## web/merge-m8
+
+- Part A: the homepage timeline's M8 (the second model) is folded into M7, now "toward production", so the work after the MVP reads as one milestone.
+
 ## model/qwen2.5
 
 - Part C, written by Claude at Joe's request: `paged_attention_decode_v2`, `paged_attention_decode_split` and `flash_attention_prefill` keep each score in FP32 instead of rounding it to BF16 before and after the scale. The rounding copied Hugging Face's eager attention; on Qwen2.5, whose first-layer scores reach 22,519 (TinyLlama's stay below 34 on the same prompt), it costs accuracy: 93.2% of HF eager's BF16 argmaxes match FP32 against 97.8% for HF's `sdpa`, and both HF eager and the engine answered "What is 12*12?" with 4.

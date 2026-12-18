@@ -584,9 +584,9 @@ export const milestones: Milestone[] = [
   },
   {
     id: "M7",
-    name: "against vLLM and SGLang",
-    dates: "Dec 12 to 15",
-    goal: "Put the engine next to the servers people use, then close the gaps the tests show.",
+    name: "toward production",
+    dates: "Dec 12 to 16",
+    goal: "Put the engine next to the servers people use, run a model it was not written around, and close the gaps both show.",
     entries: [
       {
         date: "Dec 12",
@@ -625,14 +625,6 @@ export const milestones: Milestone[] = [
           ],
         },
       },
-    ],
-  },
-  {
-    id: "M8",
-    name: "a second model",
-    dates: "Dec 16",
-    goal: "Run a model the engine was not written around, and fix what only worked for TinyLlama.",
-    entries: [
       {
         date: "Dec 16",
         prs: [236],
