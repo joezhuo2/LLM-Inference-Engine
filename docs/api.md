@@ -118,8 +118,8 @@ A snapshot; the dashboard polls it about once a second.
 {
   "version": 1,
   "time_s": 512.3,
-  "meta": {"engine_version": "0.1.0", "gpu": "...", "model": "tinyllama", "max_batch": 16, "graphs": true, "graph_steps": 1, "token_budget": 512, "speculate": 0, "speculate_adaptive": false, "prefix_cache": true},
-  "requests": {"waiting": 2, "running": 9, "finished_total": 341, "cancelled_total": 5, "preemptions_total": 3},
+  "meta": {"engine_version": "0.1.0", "gpu": "...", "model": "tinyllama", "max_batch": 16, "max_queue": 256, "graphs": true, "graph_steps": 1, "token_budget": 512, "speculate": 0, "speculate_adaptive": false, "prefix_cache": true},
+  "requests": {"waiting": 2, "running": 9, "finished_total": 341, "cancelled_total": 5, "rejected_total": 0, "preemptions_total": 3},
   "kv": {"blocks_total": 12915, "blocks_free": 11020, "block_size": 16},
   "tokens": {"output_total": 48211, "output_per_s": 812.4, "drafted_total": 0, "draft_accepted_total": 0, "prefill_total": 61203, "cached_total": 20480, "prefix_hit_rate": 0.3346},
   "latency": {
@@ -130,7 +130,7 @@ A snapshot; the dashboard polls it about once a second.
 }
 ```
 
-`output_per_s` covers the last 10 seconds (or the time since start when that is shorter); the latency percentiles cover the requests that finished in the last 60 seconds (`null` when there are none, and `tpot_s` also ignores one-token answers). TTFT counts from when the HTTP request was received. `finished_total` and the latency cover answers that reached their end (EOS, a stop string or `max_tokens`), not requests whose client went away (`cancelled_total`). `output_total` counts every token written to an answer. `drafted_total` and `draft_accepted_total` count the guessed tokens of `--speculate` and the ones that became output. `prefill_total` counts the tokens of every sequence the scheduler admitted (a preempted one again when it comes back), `cached_total` the ones whose keys and values were already in the KV cache, so their prefill was skipped, and `prefix_hit_rate` is the second over the first (0 before the first request and with `--no-prefix-cache`). `preemptions_total` counts prefill steps of sequences that already had output. `blocks_total` includes the null block 0, so an idle server has `blocks_free` = `blocks_total` - 1.
+`output_per_s` covers the last 10 seconds (or the time since start when that is shorter); the latency percentiles cover the requests that finished in the last 60 seconds (`null` when there are none, and `tpot_s` also ignores one-token answers). TTFT counts from when the HTTP request was received. `finished_total` and the latency cover answers that reached their end (EOS, a stop string or `max_tokens`), not requests whose client went away (`cancelled_total`) or that got a 429 (`rejected_total`). `output_total` counts every token written to an answer. `drafted_total` and `draft_accepted_total` count the guessed tokens of `--speculate` and the ones that became output. `prefill_total` counts the tokens of every sequence the scheduler admitted (a preempted one again when it comes back), `cached_total` the ones whose keys and values were already in the KV cache, so their prefill was skipped, and `prefix_hit_rate` is the second over the first (0 before the first request and with `--no-prefix-cache`). `preemptions_total` counts prefill steps of sequences that already had output. `blocks_total` includes the null block 0, so an idle server has `blocks_free` = `blocks_total` - 1.
 
 ### `GET /v1/steps` (Server-Sent Events)
 
@@ -138,7 +138,7 @@ One `event: step` per scheduler step, `data:` holding a step object exactly as a
 
 ### `POST /v1/chat/completions`
 
-OpenAI-compatible. Request fields used: `messages` (roles `system`, `user`, `assistant`, string `content`), `max_tokens`, `temperature`, `top_p`, `seed`, `stream`, `stop` (string or list), and the extension `top_k`. `model` is accepted and ignored, as are fields not listed here, and a field set to `null` counts as missing. Without `max_tokens` the answer stops at `--max-tokens` (256) or the end of the context; a `max_tokens` that does not fit the context is refused. Without `seed` the seed is random. The prompt is built with the TinyLlama chat template with no BOS, as HF's `apply_chat_template` and `engine generate` do. A malformed request gets `400` with `{"error": {"message": "...", "type": "invalid_request_error"}}`.
+OpenAI-compatible. Request fields used: `messages` (roles `system`, `user`, `assistant`, string `content`), `max_tokens`, `temperature`, `top_p`, `seed`, `stream`, `stop` (string or list), and the extension `top_k`. `model` is accepted and ignored, as are fields not listed here, and a field set to `null` counts as missing. Without `max_tokens` the answer stops at `--max-tokens` (256) or the end of the context; a `max_tokens` that does not fit the context is refused. Without `seed` the seed is random. The prompt is built with the TinyLlama chat template with no BOS, as HF's `apply_chat_template` and `engine generate` do. A malformed request gets `400` with `{"error": {"message": "...", "type": "invalid_request_error"}}`. When `--max-batch` requests are running and `--max-queue` (default 256) more are waiting, a new one gets `429` with `Retry-After: 1` at once, on both completion routes.
 
 With `"stream": true` the response is `text/event-stream`: a first chunk with `{"role": "assistant"}` (its `engine` field has only `seq_id`, since no token exists yet), one chunk per token with its `text` as `content` (no chunk for a token that adds no text), a last chunk with an empty delta and `finish_reason` `"stop"` (EOS or a stop string) or `"length"`, then `data: [DONE]`.
 

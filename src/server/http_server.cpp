@@ -23,7 +23,7 @@ constexpr auto kStreamPoll = milliseconds(1000);
 constexpr auto kWaitPoll = milliseconds(250);
 constexpr size_t kMaxBody = 1 << 20;
 constexpr size_t kMinThreads = 16;
-constexpr size_t kMaxThreads = 512;
+constexpr size_t kSpareThreads = 64;
 
 Json latency_json(const std::optional<Percentiles>& p) {
     if (!p) return nullptr;
@@ -33,6 +33,11 @@ Json latency_json(const std::optional<Percentiles>& p) {
 void send_json(httplib::Response& res, int status, const Json& body) {
     res.status = status;
     res.set_content(body.dump(), "application/json");
+}
+
+void send_error(httplib::Response& res, const ApiError& e) {
+    if (e.status() == 429) res.set_header("Retry-After", "1");
+    send_json(res, e.status(), error_json(e.what()));
 }
 
 uint64_t random_seed() {
@@ -94,6 +99,7 @@ Json metrics_json(const MetricsSnapshot& m, const Json& meta, int block_size) {
               {"running", c.running},
               {"finished_total", c.finished_total},
               {"cancelled_total", c.cancelled_total},
+              {"rejected_total", c.rejected_total},
               {"preemptions_total", c.preemptions_total}}},
             {"kv",
              {{"blocks_total", m.blocks_total},
@@ -121,7 +127,8 @@ struct HttpServer::Impl {
 
     Impl(ServingLoop& l, Encode e, HttpOptions o)
         : loop(l), encode(std::move(e)), options(std::move(o)), cors(options.cors_origins) {
-        http.new_task_queue = [] { return new httplib::ThreadPool(kMinThreads, kMaxThreads); };
+        const size_t threads = size_t(loop.max_in_flight()) + kSpareThreads;
+        http.new_task_queue = [threads] { return new httplib::ThreadPool(kMinThreads, threads); };
         http.set_payload_max_length(kMaxBody);
         http.set_tcp_nodelay(true);
         http.set_pre_routing_handler([this](const httplib::Request& req, httplib::Response& res) {
@@ -216,7 +223,7 @@ struct HttpServer::Impl {
             else
                 wait_chat(req, res, ticket, completion, prompt_tokens);
         } catch (const ApiError& e) {
-            send_json(res, e.status(), error_json(e.what()));
+            send_error(res, e);
         }
     }
 
@@ -237,7 +244,7 @@ struct HttpServer::Impl {
             const Completion completion{ticket.id, int64_t(std::time(nullptr)), options.model};
             stream_chat(res, StreamState{&loop, ticket, completion, prompt_tokens, true});
         } catch (const ApiError& e) {
-            send_json(res, e.status(), error_json(e.what()));
+            send_error(res, e);
         }
     }
 

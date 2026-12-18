@@ -36,6 +36,7 @@ struct Options {
     std::string host = "127.0.0.1";
     int port = 8000;
     int max_batch = 16;
+    int max_queue = 256;
     bool graphs = false;
     int graph_steps = 2;
     std::optional<int> token_budget;
@@ -78,6 +79,7 @@ server::HttpOptions http_options(const Options& o, const ModelConfig& config,
         {"gpu", server::gpu_name()},
         {"model", model_name(o.model)},
         {"max_batch", o.max_batch},
+        {"max_queue", o.max_queue},
         {"graphs", o.graphs},
         {"graph_steps", o.graphs ? o.graph_steps : 0},
         {"token_budget", token_budget_or_default(o.token_budget, o.max_batch)},
@@ -124,7 +126,7 @@ void run(const Options& o) {
                  Seconds(std::chrono::steady_clock::now() - loaded).count());
     server::ServingLoop loop(
         *backend, [&](std::span<const int32_t> ids) { return tokenizer.decode(ids); },
-        w.config.eos_id);
+        w.config.eos_id, o.max_batch + o.max_queue);
     server::HttpServer http(
         loop, [&](const std::string& text) { return tokenizer.encode(text, false); },
         http_options(o, w.config, tokenizer.chat_template()));
@@ -182,6 +184,11 @@ void add_serve_command(CLI::App& app) {
                     "1, 2, 3, 4, 6, 8, 12 and so on plus --max-batch, 1 only the powers of two")
         ->capture_default_str()
         ->check(CLI::PositiveNumber);
+    cmd->add_option("--max-queue", opts->max_queue,
+                    "Most requests waiting beyond --max-batch; past that a new request gets 429 "
+                    "with Retry-After instead of a place in the queue")
+        ->capture_default_str()
+        ->check(CLI::Range(0, 4096));
     cmd->add_option("--token-budget", opts->token_budget,
                     "Chunked prefill: at most this many tokens per step, decode rows first and "
                     "prompts split across steps; at least --max-batch; 0 keeps whole-prompt "
