@@ -3,7 +3,7 @@ import { cellNumber, embeddingLaunch, environment, medianOf, profilingTable } fr
 import { more as specMore, spec, specFmt } from "./kernels/speculative-decoding";
 import { shardedForward } from "./kernels/tensor-parallelism";
 import { pcFmt, prefix } from "./kernels/prefix-caching";
-import { prefillMs } from "./compare";
+import { compare, insideTarget, prefillMs } from "./compare";
 
 export type Bar = { label: string; value: number; highlight?: boolean };
 
@@ -43,6 +43,9 @@ const secondModel = "a-second-model-qwen2-5-1-5b";
 const qwenTokens = (batch: string) => tableValue(secondModel, { "max batch": batch }, "graphs tokens/s", 0, "results");
 const qwenNoise = (column: string) => tableValue(secondModel, { model: "Qwen2.5-1.5B" }, column, 4, "results");
 const qwenMatch = qwenNoise("argmax match %");
+
+const chat = { engine: insideTarget("engine"), vllm: insideTarget("vllm"), sglang: insideTarget("sglang") };
+const perSecond = (rate: number) => `${rate} request${rate === 1 ? "" : "s"} per second`;
 
 function sweepTokens(maxBatch: string) {
   return tableValue(sweep, { "max batch": maxBatch }, "graphs tokens/s", 0, "results");
@@ -585,7 +588,7 @@ export const milestones: Milestone[] = [
   {
     id: "M7",
     name: "toward production",
-    dates: "Dec 12 to 16",
+    dates: "Dec 12 to 18",
     goal: "Put the engine next to the servers people use, run a model it was not written around, and close the gaps both show.",
     entries: [
       {
@@ -640,6 +643,25 @@ export const milestones: Milestone[] = [
           bars: [
             { label: "scores rounded", value: qwenNoise("HF eager, BF16 against FP32 %") },
             { label: "scores in FP32", value: qwenNoise("HF sdpa, BF16 against FP32 %"), highlight: true },
+          ],
+        },
+      },
+      {
+        date: "Dec 18",
+        prs: [241],
+        branch: "bench/business-metrics",
+        scene: "sweep",
+        title: "What a token costs",
+        text: `The old target, 50 ms per token, was so loose that all three servers always met it. Now it is ${compare?.slo.tpot_ms} ms, and the requests are real: questions people asked ChatGPT, with answers as long as the ones they got. The engine keeps nine in ten of them inside the target up to ${perSecond(chat.engine.rate)}, vLLM and SGLang up to ${chat.vllm.rate}, the highest rate tried. On a GPU rented at $${compare?.price.gpu_hour_usd.toFixed(2)} an hour, a million tokens inside the target cost ${(chat.engine.usd / chat.vllm.usd).toFixed(1)} times what they cost on vLLM. Long answers overlap more, and the engine's decode step slows down most when many requests run at once.`,
+        metric: {
+          kind: "bars",
+          label: "US cents per million output tokens, at the highest rate where 90% of chat requests meet the target",
+          unit: "¢",
+          digits: 1,
+          bars: [
+            { label: "engine", value: 100 * chat.engine.usd, highlight: true },
+            { label: "SGLang", value: 100 * chat.sglang.usd },
+            { label: "vLLM", value: 100 * chat.vllm.usd },
           ],
         },
       },

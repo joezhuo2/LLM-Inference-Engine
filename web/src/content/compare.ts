@@ -14,6 +14,9 @@ export type CompareSummary = {
   t5: BySystem<Record<"long_ttft_s" | "gap_s_p99" | "gap_s_max", Cell>>;
   t6: BySystem<Record<"kv_tokens" | "peak_running" | "preemptions" | "footprint_mib", Cell>>;
   t7: BySystem<Record<"ready_s" | "load_s" | "graphs_s", Cell>>;
+  t8: BySystem<Record<string, Record<"attainment" | "attainment_loose" | "output_throughput" | "tpot_s_p50", Cell>>>;
+  business: BySystem<{ rate: string; output_throughput: Cell; usd_per_mtok: number } | null>;
+  price: { gpu_hour_usd: number; kwh_usd: number };
   prefill: Record<"whole" | "chunked", {
     t1: Record<string, { output_throughput: Cell }>;
     t2: Record<string, Record<"ttft_s_p50" | "ttft_s_p99" | "tpot_s_p50" | "tpot_s_p99", Cell>>;
@@ -46,6 +49,13 @@ export function prefillMs(mode: "whole" | "chunked", at: (p: CompareSummary["pre
   const v = compare && cell(at(compare.prefill[mode]), 1e3);
   if (!v) throw new Error(`results/compare/summary.json: no ${mode} prefill value`);
   return v;
+}
+
+export function insideTarget(system: string) {
+  const b = compare?.business[system];
+  const tokens = cell(b?.output_throughput);
+  if (!b || !tokens) throw new Error(`results/compare/summary.json: ${system} has no rate inside the target`);
+  return { rate: Number(b.rate), tokens, usd: b.usd_per_mtok };
 }
 
 export const concurrency = ["1", "4", "16", "64"];
