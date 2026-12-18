@@ -211,7 +211,7 @@ function compareChapters(): Chapter[] {
         body: (
           <p>
             Poisson arrivals, 16 to 512 prompt and 16 to 256 output tokens. Goodput counts the requests per second with TTFT at most
-            500 ms and TPOT at most 50 ms; hover a rate for the tail TTFT and the median TPOT. At {rates[top]} requests/s offered the
+            {c.slo.ttft_ms} ms and TPOT at most {c.slo.tpot_ms} ms; hover a rate for the tail TTFT and the median TPOT. At {rates[top]} requests/s offered the
             engine&apos;s goodput is <Num>{n(at(t2, "engine", top), 2)}</Num>, vLLM&apos;s <Num>{n(at(t2, "vllm", top), 2)}</Num> and
             SGLang&apos;s <Num>{n(at(t2, "sglang", top), 2)}</Num>.
           </p>
@@ -225,7 +225,7 @@ function compareChapters(): Chapter[] {
             label="Goodput against offered load for the engine, vLLM and SGLang"
             xs={rates}
             xAxis={{ kind: "linear", min: 0.5, max: rates[top] + 0.5, ticks: rates, format: String, title: "offered load (requests per second, Poisson)" }}
-            yAxis={fitAxis(t2, 2, "goodput (requests/s meeting TTFT 500 ms, TPOT 50 ms)")}
+            yAxis={fitAxis(t2, 2, `goodput (requests/s meeting TTFT ${c.slo.ttft_ms} ms, TPOT ${c.slo.tpot_ms} ms)`)}
             series={t2}
             heading={(i) => `${rates[i]} requests/s offered`}
             value={(v) => `${v.toFixed(2)} req/s`}
