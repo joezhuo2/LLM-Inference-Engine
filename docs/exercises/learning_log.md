@@ -2644,3 +2644,9 @@
 
 - **ShareGPT as a serving workload** => 
 - **a long-tailed output length distribution** => 
+
+## Production hardening (Branch 167)
+
+### A client that leaves
+
+- **polling a socket for a closed connection** => 

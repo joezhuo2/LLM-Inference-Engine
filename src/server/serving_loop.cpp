@@ -118,6 +118,8 @@ void ServingLoop::drop(SeqId id) {
     it->second.done = true;
     it->second.events->close();
     release(id);
+    const std::lock_guard lock(metrics_mutex_);
+    ++counters_.cancelled_total;
 }
 
 void ServingLoop::release(SeqId id) {

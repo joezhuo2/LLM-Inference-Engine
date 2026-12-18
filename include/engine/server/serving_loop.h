@@ -48,6 +48,7 @@ struct Counters {
     int running = 0;
     int blocks_free = 0;
     int64_t finished_total = 0;
+    int64_t cancelled_total = 0;
     int64_t preemptions_total = 0;
     int64_t output_total = 0;
     int64_t steps_total = 0;
