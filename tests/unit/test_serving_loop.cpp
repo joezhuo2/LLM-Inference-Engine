@@ -16,6 +16,7 @@
 
 using engine::Request;
 using engine::SeqId;
+using engine::server::ApiError;
 using engine::server::FinishReason;
 using engine::server::ServingLoop;
 using engine::server::Submission;
@@ -276,4 +277,37 @@ TEST(ServingLoop, IgnoreEosRunsPastEosAndTokenEventsCountEveryToken) {
     EXPECT_EQ(events[1].text, "");
     EXPECT_EQ(events[4].finish, FinishReason::Length);
     EXPECT_EQ(events[4].completion_tokens, 4);
+}
+
+TEST(ServingLoop, RefusesARequestPastTheLimitUntilOneLeaves) {
+    ScriptedBackend backend([](const Request&) { return 11; });
+    ServingLoop loop(backend, word_decode, kEos, 2);
+    loop.submit(ask(5, 1));
+    const Ticket second = loop.submit(ask(5, 50));
+    try {
+        loop.submit(ask(5, 1));
+        FAIL();
+    } catch (const ApiError& e) {
+        EXPECT_EQ(e.status(), 429);
+    }
+    ASSERT_TRUE(loop.run_once());
+    loop.submit(ask(5, 1));
+    EXPECT_THROW(loop.submit(ask(5, 1)), ApiError);
+    loop.cancel(second.id);
+    run_until_idle(loop);
+    loop.submit(ask(5, 1));
+    loop.submit(ask(5, 1));
+    run_until_idle(loop);
+    EXPECT_EQ(loop.metrics().counters.rejected_total, 2);
+    EXPECT_EQ(loop.metrics().counters.cancelled_total, 1);
+    EXPECT_EQ(loop.metrics().counters.finished_total, 4);
+}
+
+TEST(ServingLoop, ARequestTheSchedulerRefusesGivesItsPlaceBack) {
+    ScriptedBackend backend([](const Request&) { return 11; });
+    ServingLoop loop(backend, word_decode, kEos, 1);
+    const Ticket refused = loop.submit(ask(5, 100000));
+    run_until_idle(loop);
+    EXPECT_TRUE(refused.events->closed());
+    EXPECT_NO_THROW(loop.submit(ask(5, 1)));
 }

@@ -20,6 +20,8 @@
 
 namespace engine::server {
 
+inline constexpr int kDefaultMaxInFlight = 256;
+
 struct Submission {
     std::vector<int32_t> prompt{};
     int max_tokens = 1;
@@ -49,6 +51,7 @@ struct Counters {
     int blocks_free = 0;
     int64_t finished_total = 0;
     int64_t cancelled_total = 0;
+    int64_t rejected_total = 0;
     int64_t preemptions_total = 0;
     int64_t output_total = 0;
     int64_t steps_total = 0;
@@ -68,7 +71,8 @@ struct MetricsSnapshot {
 
 class ServingLoop {
 public:
-    ServingLoop(Backend& backend, Decode decode, int32_t eos_id);
+    ServingLoop(Backend& backend, Decode decode, int32_t eos_id,
+                int max_in_flight = kDefaultMaxInFlight);
     ~ServingLoop();
     ServingLoop(const ServingLoop&) = delete;
     ServingLoop& operator=(const ServingLoop&) = delete;
@@ -80,6 +84,7 @@ public:
     void run(std::stop_token stop);
 
     MetricsSnapshot metrics();
+    int max_in_flight() const { return max_in_flight_; }
     StepBroadcaster& steps() { return steps_; }
     Clock::time_point start() const { return start_; }
 
@@ -105,6 +110,7 @@ private:
     Backend& backend_;
     Decode decode_;
     int32_t eos_id_;
+    int max_in_flight_;
     Clock::time_point start_;
 
     std::mutex inbox_mutex_;
@@ -112,6 +118,7 @@ private:
     std::vector<Pending> submissions_;
     std::vector<SeqId> cancels_;
     SeqId next_id_ = 0;
+    int in_flight_ = 0;
 
     std::map<SeqId, Live> live_;
 
@@ -126,6 +133,8 @@ private:
     void admit(Pending pending);
     void drop(SeqId id);
     void release(SeqId id);
+    void forget(SeqId id);
+    void leave();
     void handle(const StepResult& result);
     std::vector<std::string> step_texts(const StepTrace& trace);
     bool deliver(Live& live, const std::string& text, int64_t step, Clock::time_point when);

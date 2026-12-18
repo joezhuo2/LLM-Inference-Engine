@@ -2650,3 +2650,9 @@
 ### A client that leaves
 
 - **polling a socket for a closed connection** => 
+
+### Refusing work
+
+- **admission limit: a full queue answers at once instead of late** => 
+- **HTTP 429 and Retry-After** => 
+- **a thread pool that a full queue can starve** => 

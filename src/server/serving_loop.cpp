@@ -13,8 +13,12 @@ constexpr auto kIdleWait = std::chrono::milliseconds(100);
 
 }  // namespace
 
-ServingLoop::ServingLoop(Backend& backend, Decode decode, int32_t eos_id)
-    : backend_(backend), decode_(std::move(decode)), eos_id_(eos_id), start_(Clock::now()) {
+ServingLoop::ServingLoop(Backend& backend, Decode decode, int32_t eos_id, int max_in_flight)
+    : backend_(backend),
+      decode_(std::move(decode)),
+      eos_id_(eos_id),
+      max_in_flight_(max_in_flight),
+      start_(Clock::now()) {
     record_queues();
 }
 
@@ -27,10 +31,21 @@ ServingLoop::~ServingLoop() {
 Ticket ServingLoop::submit(Submission submission) {
     auto events = std::make_shared<Events>();
     SeqId id = 0;
+    bool full = false;
     {
         const std::lock_guard lock(inbox_mutex_);
-        id = next_id_++;
-        submissions_.push_back({id, std::move(submission), events, Clock::now()});
+        full = in_flight_ >= max_in_flight_;
+        if (!full) {
+            ++in_flight_;
+            id = next_id_++;
+            submissions_.push_back({id, std::move(submission), events, Clock::now()});
+        }
+    }
+    if (full) {
+        const std::lock_guard lock(metrics_mutex_);
+        ++counters_.rejected_total;
+        throw ApiError(429, "the server is full: " + std::to_string(max_in_flight_) +
+                                " requests are running or waiting; try again later");
     }
     inbox_ready_.notify_one();
     return {id, std::move(events)};
@@ -103,6 +118,7 @@ void ServingLoop::admit(Pending pending) {
     } catch (const std::invalid_argument& e) {
         std::fprintf(stderr, "error: %s\n", e.what());
         pending.events->close();
+        leave();
         return;
     }
     live_.emplace(pending.id, Live{.events = std::move(pending.events),
@@ -124,7 +140,17 @@ void ServingLoop::drop(SeqId id) {
 
 void ServingLoop::release(SeqId id) {
     backend_.scheduler().cancel(id);
+    forget(id);
+}
+
+void ServingLoop::forget(SeqId id) {
     live_.erase(id);
+    leave();
+}
+
+void ServingLoop::leave() {
+    const std::lock_guard lock(inbox_mutex_);
+    --in_flight_;
 }
 
 void ServingLoop::handle(const StepResult& result) {
@@ -150,7 +176,7 @@ void ServingLoop::handle(const StepResult& result) {
             const bool eos = !request.output.empty() && request.output.back() == eos_id_;
             finish(live, eos ? FinishReason::Stop : FinishReason::Length, index, trace.end);
         }
-        live_.erase(request.id);
+        forget(request.id);
     }
     for (const SeqId id : stopped)
         if (live_.count(id)) release(id);

@@ -63,9 +63,10 @@ bool wait_for(Done done) {
 
 class HttpServerTest : public ::testing::Test {
 protected:
-    void start(ScriptedBackend::Next next, milliseconds delay = milliseconds(0)) {
+    void start(ScriptedBackend::Next next, milliseconds delay = milliseconds(0),
+               int max_in_flight = engine::server::kDefaultMaxInFlight) {
         backend = std::make_unique<ScriptedBackend>(std::move(next), 64, 16, kContext, delay);
-        loop = std::make_unique<ServingLoop>(*backend, word_decode, kEos);
+        loop = std::make_unique<ServingLoop>(*backend, word_decode, kEos, max_in_flight);
         HttpOptions options{.cors_origins = {kDevOrigin},
                             .meta = {{"model", "scripted"}, {"max_batch", 8}},
                             .max_context = kContext};
@@ -328,6 +329,27 @@ TEST_F(HttpServerTest, AClientThatLeavesWithoutStreamingCancelsItsRequest) {
     EXPECT_EQ(m["requests"]["finished_total"], 0);
     EXPECT_EQ(m["kv"]["blocks_free"], 63);
     EXPECT_LT(m["steps_total"].get<int>(), 100);
+}
+
+TEST_F(HttpServerTest, AFullServerAnswers429WithRetryAfterAndRecovers) {
+    start(always_11, milliseconds(5), 1);
+    std::jthread busy(
+        [&] { client().Post("/v1/chat/completions", chat_body(100, true), "application/json"); });
+    ASSERT_TRUE(wait_for(
+        [&] { return Json::parse(client().Get("/metrics")->body)["requests"]["running"] == 1; }));
+    const auto refused =
+        client().Post("/v1/chat/completions", chat_body(2, false), "application/json");
+    ASSERT_TRUE(refused);
+    EXPECT_EQ(refused->status, 429);
+    EXPECT_EQ(refused->get_header_value("Retry-After"), "1");
+    EXPECT_TRUE(Json::parse(refused->body)["error"]["message"].is_string());
+    const Json ids = {{"prompt", {1, 5}}, {"max_tokens", 1}, {"stream", true}};
+    EXPECT_EQ(client().Post("/v1/completions", ids.dump(), "application/json")->status, 429);
+    busy.join();
+    EXPECT_EQ(
+        client().Post("/v1/chat/completions", chat_body(2, false), "application/json")->status,
+        200);
+    EXPECT_EQ(Json::parse(client().Get("/metrics")->body)["requests"]["rejected_total"], 2);
 }
 
 TEST_F(HttpServerTest, StreamsATokenIdCompletionWithUsageOnEveryChunk) {
