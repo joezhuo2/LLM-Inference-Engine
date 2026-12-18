@@ -507,3 +507,17 @@ Landed through #236, opened and merged by Claude at Joe's request.
 Open:
 - Joe has not read the Part B code (`broadcast_row`, the `gemm` bias, the runner calls) line by line.
 - One end token per model, the 2,048-token served context, and tensor parallelism refusing tied embeddings.
+
+## Snapshot, 2026-12-18: what a token costs (#239) and server hardening (#234)
+
+#240 (timeline M8 folded into M7), #241 (#239, worktree `llm-inference-engine-m7`) and the pull request of this snapshot (#234, worktree `llm-inference-engine-hardening`), all opened and merged by Claude at Joe's request. Each adds its entry to the timeline's M7. #232 (LoRA) is skipped for now, Joe's decision.
+
+- `docs/comparison.md` was measured again for all three systems at commit 1a7968b, with a 15 ms target per token and test 8, ShareGPT chat traffic. At 90% of requests inside the target the engine holds 1 request per second, vLLM and SGLang 10, the highest rate tried: $0.083 against $0.010 per million output tokens at $0.10 per GPU hour. The two GPU and electricity prices are inputs of `scripts/compare.py report`.
+- `engine serve`: a non-streaming client that leaves frees its request, `--max-queue` (256) refuses with 429 and `Retry-After`, `/metrics` speaks Prometheus when asked through `Accept`. `scripts/soak.py` ran 49,600 chat requests over 3 h 42 min with no failure and no leak (`results.md`, "Hours of chat traffic").
+- WSL can run `CLOCK_MONOTONIC` at the wrong speed: 8.3% fast on 2026-12-17, normal after a WSL restart. `scripts/compare.py` and `scripts/soak.py` read `CLOCK_MONOTONIC_RAW`.
+- Measure on an idle laptop: other CPU work takes power from the GPU (59 W down to 35 to 40 W) and can double the time per token. `nvidia-smi -lms` returns wrong power readings on this driver; single calls are right.
+
+Open:
+- `engine bench` and the other scripts still use the adjustable clock, and older results were not checked for the wrong speed.
+- The engine's step time at large batches is what costs the most on chat traffic; the grouped attention kernel (#94) is the next lever.
+- vLLM and SGLang were not pushed past 10 requests per second, and the soak did not run on either.
