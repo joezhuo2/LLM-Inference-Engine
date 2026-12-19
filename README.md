@@ -1,4 +1,6 @@
-<h1 align="center">LLM Inference Engine</h1>
+<p align="center">
+    <a href="https://llm-inference-engine-jz.vercel.app"><img src="assets/homepage.gif" alt="The site's homepage: decoded tokens rain down, one column per sequence in the batch"></a>
+</p>
 
 <p align="center">
     A single-GPU LLM inference engine, written from scratch in C++20 and CUDA.
@@ -15,10 +17,6 @@
     <a href="#results">Results</a> •
     <a href="#quick-start">Quick start</a> •
     <a href="#documentation">Docs</a>
-</p>
-
-<p align="center">
-    <a href="https://llm-inference-engine-jz.vercel.app"><img src="assets/homepage.gif" alt="The site's homepage: decoded tokens rain down, one column per sequence in the batch"></a>
 </p>
 
 It serves [TinyLlama 1.1B](https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0) and [Qwen2.5 1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct), checks its output against HuggingFace, and runs 16 requests at once with 12 times the throughput of one.
@@ -91,4 +89,4 @@ Raw data: [results.md](results.md), [profiling.md](profiling.md), [baselines.md]
 
 ## Credits
 
-Built by Joe Zhuo, with Claude as tutor, reviewer and writer of supporting code. Joe wrote most of the core, including paged attention, the KV cache, the scheduler and CUDA Graph capture; [ownership.md](ownership.md) records who wrote each part. [MIT licensed](LICENSE).
+Built by Joe Zhuo, with Claude as tutor, reviewer, and writer of supporting code. Joe wrote most of the core kernels. [ownership.md](ownership.md) records who wrote each part. [MIT licensed](LICENSE).
