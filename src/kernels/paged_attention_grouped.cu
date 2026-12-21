@@ -186,8 +186,6 @@ void paged_attention_decode_grouped(const Tensor& out, const Tensor& qkv, const 
     check(num_blocks > 0 && kv_heads > 0 && block_size > 0, kName,
           "cache dimensions must be positive");
 
-    check(kv_heads > 0 && block_size > 0, kName, "kv_heads and block_size must be positive");
-
     check(head_dim > 0 && head_dim <= 128 && (head_dim % 16) == 0, kName,
           "head_dim must be a multiple of 16 and <= 128");
 
