@@ -2672,3 +2672,9 @@
 - **one block per (row, KV head) with one warp per query head of the group** =>
 - **a tile of keys and values staged in shared memory so one cache read serves the whole group** =>
 - **block size from the model shape (group size times 32 threads)** =>
+
+### Picking a kernel per step
+
+- **choosing a kernel from the shape of the batch (the sum of the contexts against the longest one)** =>
+- **a skewed batch: one long row sets the time of a grid with few blocks** =>
+- **one CUDA graph per bucket and kernel choice** =>

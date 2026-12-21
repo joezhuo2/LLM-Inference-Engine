@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <map>
-#include <utility>
+#include <tuple>
 #include <vector>
 
 #include "engine/core/tensor.h"
@@ -30,7 +30,7 @@ public:
 private:
     PagedRunner* runner_;
     std::vector<int64_t> buckets_;
-    std::map<std::pair<int64_t, int64_t>, CUgraphExec_st*> graphs_;
+    std::map<std::tuple<int64_t, int64_t, bool>, CUgraphExec_st*> graphs_;
 };
 
 }  // namespace engine

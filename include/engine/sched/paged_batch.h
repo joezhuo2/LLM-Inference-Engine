@@ -10,6 +10,7 @@
 namespace engine {
 
 inline constexpr int64_t kSplitAttentionBlocks = 256;
+inline constexpr int64_t kGroupedAttentionRatio = 12;
 
 struct PagedBatch {
     bool prefill = false;
@@ -40,6 +41,8 @@ PagedBatch build_chunked_batch(const ChunkedStep& step, const Scheduler& schedul
 PagedBatch pad_decode_batch(const PagedBatch& batch, int64_t rows);
 
 int64_t attention_splits(int64_t rows, int64_t heads, int64_t longest_context);
+
+bool use_grouped_attention(std::span<const int32_t> context_lens);
 
 std::vector<SampleRow> sample_rows(std::span<const SeqId> seqs, const Scheduler& scheduler,
                                    std::span<const std::vector<int32_t>> drafts = {});

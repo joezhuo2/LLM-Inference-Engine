@@ -1,6 +1,7 @@
 #include "engine/sched/paged_batch.h"
 
 #include <algorithm>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 
@@ -153,6 +154,13 @@ int64_t attention_splits(int64_t rows, int64_t heads, int64_t longest_context) {
            longest_context >= 2 * splits * kMinSplitTokens)
         splits *= 2;
     return splits;
+}
+
+bool use_grouped_attention(std::span<const int32_t> context_lens) {
+    if (context_lens.empty()) return false;
+    const int64_t longest = *std::max_element(context_lens.begin(), context_lens.end());
+    const int64_t total = std::accumulate(context_lens.begin(), context_lens.end(), int64_t(0));
+    return longest > 0 && total >= kGroupedAttentionRatio * longest;
 }
 
 std::vector<SampleRow> sample_rows(std::span<const SeqId> seqs, const Scheduler& scheduler,
