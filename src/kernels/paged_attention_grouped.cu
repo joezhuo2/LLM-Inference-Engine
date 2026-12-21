@@ -5,9 +5,11 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "cuda_check.h"
 #include "engine/kernels/paged_attention_grouped.h"
+#include "helpers.cuh"
 
 namespace engine {
 
@@ -15,6 +17,8 @@ namespace {
 
 constexpr int kTileTokens = 16;
 constexpr int kMaxElemsPerLane = 4;
+
+constexpr std::string_view kName = "paged_attention_decode_grouped";
 
 __device__ __forceinline__ float warp_reduce_sum(float val) {
     val += __shfl_xor_sync(0xffffffff, val, 16);
