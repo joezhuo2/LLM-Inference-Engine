@@ -43,6 +43,8 @@ int main(int argc, char** argv) {
         for (auto& x : hq) x = 0x3c00 + (rand() & 0x3ff) - 0x200;
         cudaMemcpy(qkv, hq.data(), qkv_n * 2, cudaMemcpyHostToDevice);
         std::vector<int> t(rows * blocks), l(rows, ctx);
+        if (const char* rest = getenv("SHORT_CONTEXT"))
+            for (int i = 1; i < rows; ++i) l[i] = atoi(rest);
         for (int i = 0; i < rows * blocks; ++i) t[i] = i;
         cudaMalloc(&bt, t.size() * 4);
         cudaMalloc(&cl, l.size() * 4);
