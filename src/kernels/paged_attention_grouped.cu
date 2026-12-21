@@ -30,7 +30,7 @@ __device__ __forceinline__ float warp_reduce_sum(float val) {
     return val;
 }
 
-__global__ void paged_attention_decode_kernel(
+__global__ void paged_attention_decode_grouped_kernel(
     __nv_bfloat16* __restrict__ out, const __nv_bfloat16* __restrict__ qkv,
     const __nv_bfloat16* __restrict__ k_cache, const __nv_bfloat16* __restrict__ v_cache,
     const int32_t* __restrict__ block_tables, const int32_t* __restrict__ context_lens, int heads,
@@ -169,6 +169,69 @@ void paged_attention_decode_grouped(const Tensor& out, const Tensor& qkv, const 
     check(out.dtype == DType::BF16 && qkv.dtype == DType::BF16 && k_cache.dtype == DType::BF16 &&
               v_cache.dtype == DType::BF16,
           kName, "out, qkv, k_cache, and v_cache must be BF16");
+
+    check(block_tables.dtype == DType::I32 && context_lens.dtype == DType::I32, kName,
+          "block_tables and context_lens must be I32");
+
+    check(out.ndim == 2 && qkv.ndim == 2 && k_cache.ndim == 4 && v_cache.ndim == 4 &&
+              block_tables.ndim == 2 && context_lens.ndim == 1,
+          kName, "invalid tensor ranks");
+
+    for (int i = 0; i < 4; ++i) {
+        check(k_cache.shape[i] == v_cache.shape[i], kName, "k_cache and v_cache shapes must match");
+    }
+
+    const int64_t batch_size = out.shape[0];
+
+    check(qkv.shape[0] == batch_size && block_tables.shape[0] == batch_size &&
+              context_lens.shape[0] == batch_size,
+          kName, "batch size mismatch across out, qkv, block_tables, and context_lens");
+
+    const int64_t kv_heads = k_cache.shape[1];
+    const int64_t block_size = k_cache.shape[2];
+    const int64_t head_dim = k_cache.shape[3];
+    const int64_t max_blocks_per_seq = block_tables.shape[1];
+
+    check(max_blocks_per_seq > 0, kName, "block_tables must have at least 1 column");
+
+    check(kv_heads > 0 && block_size > 0, kName, "kv_heads and block_size must be positive");
+
+    check(head_dim > 0 && head_dim <= 128 && (head_dim % 16) == 0, kName,
+          "head_dim must be a multiple of 16 and <= 128");
+
+    check(out.shape[1] > 0 && (out.shape[1] % head_dim) == 0, kName,
+          "out width must be a positive multiple of head_dim");
+
+    const int64_t heads = out.shape[1] / head_dim;
+    check((heads % kv_heads) == 0, kName, "heads must be a multiple of kv_heads");
+
+    const int64_t group_size = heads / kv_heads;
+    check(group_size <= 32, kName, "group_size (heads / kv_heads) must be <= 32");
+
+    const int64_t expected_qkv_width = (heads + (2 * kv_heads)) * head_dim;
+    check(qkv.shape[1] == expected_qkv_width, kName,
+          "qkv width does not match (heads + (2 * kv_heads)) * head_dim");
+
+    if (batch_size == 0) return;
+
+    const dim3 grid(static_cast<unsigned int>(kv_heads), static_cast<unsigned int>(batch_size));
+    const dim3 block(static_cast<unsigned int>(group_size * 32));
+
+    const size_t smem_bytes =
+        static_cast<size_t>(2 * kTileTokens * head_dim) * sizeof(__nv_bfloat16);
+    const float scale = 1.0f / std::sqrt(static_cast<float>(head_dim));
+
+    paged_attention_decode_grouped_kernel<<<grid, block, smem_bytes, stream>>>(
+        static_cast<__nv_bfloat16*>(out.data), static_cast<const __nv_bfloat16*>(qkv.data),
+        static_cast<const __nv_bfloat16*>(k_cache.data),
+        static_cast<const __nv_bfloat16*>(v_cache.data),
+        static_cast<const int32_t*>(block_tables.data),
+        static_cast<const int32_t*>(context_lens.data), static_cast<int>(heads),
+        static_cast<int>(kv_heads), static_cast<int>(group_size), static_cast<int>(block_size),
+        static_cast<int>(head_dim), static_cast<int>(max_blocks_per_seq),
+        static_cast<int>(expected_qkv_width), scale);
+
+    KERNEL_CHECK(stream);
 }
 
 }  // namespace engine
