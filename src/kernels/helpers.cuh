@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <cstdint
+#include <cstdint>
 
 namespace engine::fast {
 
