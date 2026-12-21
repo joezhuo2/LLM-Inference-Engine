@@ -175,12 +175,16 @@ void paged_attention_decode_grouped(const Tensor& out, const Tensor& qkv, const 
               context_lens.shape[0] == batch_size,
           kName, "batch size mismatch across out, qkv, block_tables, and context_lens");
 
+    const int64_t num_blocks = k_cache.shape[0];
     const int64_t kv_heads = k_cache.shape[1];
     const int64_t block_size = k_cache.shape[2];
     const int64_t head_dim = k_cache.shape[3];
     const int64_t max_blocks_per_seq = block_tables.shape[1];
 
     check(max_blocks_per_seq > 0, kName, "block_tables must have at least 1 column");
+
+    check(num_blocks > 0 && kv_heads > 0 && block_size > 0, kName,
+          "cache dimensions must be positive");
 
     check(kv_heads > 0 && block_size > 0, kName, "kv_heads and block_size must be positive");
 
