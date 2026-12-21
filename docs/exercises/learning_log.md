@@ -2684,3 +2684,8 @@
 - **L2 sector hit rate as a count of re-reads** => 
 - **warps active against the grid size (waves per SM)** => 
 - **an instruction-bound kernel: far below the memory roof** => 
+
+### Which clock a benchmark reads
+
+- **CLOCK_MONOTONIC (slewed by time sync) against CLOCK_MONOTONIC_RAW** => 
+- **a custom std::chrono clock (the Clock requirements)** => 

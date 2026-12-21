@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/core/clock.h"
 #include "engine/loader/mapped_file.h"
 #include "engine/loader/safetensors.h"
 #include "engine/loader/tensor_parallel.h"
@@ -18,7 +19,7 @@ using namespace engine;
 
 namespace {
 
-using Clock = std::chrono::steady_clock;
+using Clock = engine::Clock;
 
 double median(std::vector<double> v) {
     std::sort(v.begin(), v.end());

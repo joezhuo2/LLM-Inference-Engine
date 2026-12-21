@@ -17,6 +17,7 @@
 #include "engine/server/cors.h"
 
 #if ENGINE_HAS_CUDA
+#include "engine/core/clock.h"
 #include "engine/core/version.h"
 #include "engine/runtime/kv_cache.h"
 #include "engine/runtime/weights.h"
@@ -106,11 +107,11 @@ void run(const Options& o) {
                      o.host.c_str());
 
     using Seconds = std::chrono::duration<double>;
-    const auto started = std::chrono::steady_clock::now();
+    const auto started = Clock::now();
     const size_t free_at_start = device_free_bytes();
     const Tokenizer tokenizer(tokenizer_file(o.model));
     const DeviceWeights w = load_weights(o.model, nullptr);
-    const auto loaded = std::chrono::steady_clock::now();
+    const auto loaded = Clock::now();
     std::fprintf(stderr, "loaded weights in %.2f s\n", Seconds(loaded - started).count());
     const auto backend = server::make_gpu_backend(
         w, {.max_batch = o.max_batch,
@@ -123,7 +124,7 @@ void run(const Options& o) {
             .gpu_memory_utilization = o.gpu_memory_utilization,
             .free_at_start = free_at_start});
     std::fprintf(stderr, "built the KV cache, runner and graphs in %.2f s\n",
-                 Seconds(std::chrono::steady_clock::now() - loaded).count());
+                 Seconds(Clock::now() - loaded).count());
     server::ServingLoop loop(
         *backend, [&](std::span<const int32_t> ids) { return tokenizer.decode(ids); },
         w.config.eos_id, o.max_batch + o.max_queue);

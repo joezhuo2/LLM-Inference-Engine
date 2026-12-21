@@ -6,6 +6,7 @@
 #include <cstring>
 #include <stdexcept>
 
+#include "engine/core/clock.h"
 #include "engine/loader/mapped_file.h"
 #include "engine/loader/safetensors.h"
 #include "engine/loader/tensor_parallel.h"
@@ -36,7 +37,7 @@ UploadStats upload_weights(std::span<const std::byte> file, const WeightLayout& 
     auto* dst = static_cast<std::byte*>(device);
 
     UploadStats stats;
-    const auto start = std::chrono::steady_clock::now();
+    const auto start = Clock::now();
     size_t chunk = 0;
     size_t staged = 0;
     uint64_t staged_dst = 0;
@@ -68,7 +69,7 @@ UploadStats upload_weights(std::span<const std::byte> file, const WeightLayout& 
     }
     flush();
     CUDA_CHECK(cudaStreamSynchronize(stream));
-    stats.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    stats.seconds = std::chrono::duration<double>(Clock::now() - start).count();
     return stats;
 }
 

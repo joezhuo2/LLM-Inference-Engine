@@ -11,6 +11,11 @@ import bench_csv as bc  # noqa: E402
 import bench_workload as bw  # noqa: E402
 
 
+def now():
+    return time.clock_gettime(time.CLOCK_MONOTONIC_RAW)
+
+
+
 def greedy_batch(model, torch, prompts, steps, device):
     batch = len(prompts)
     width = max(len(p) for p in prompts)
@@ -31,7 +36,7 @@ def greedy_batch(model, torch, prompts, steps, device):
         last_position = position[:, -1]
         for step in range(steps):
             host = nxt.cpu().tolist()
-            now = time.perf_counter()
+            now = now()
             for i in range(batch):
                 tokens[i].append(host[i])
                 times[i].append(now)
@@ -51,8 +56,7 @@ def run(model, torch, requests, max_batch, device, start):
     for first in range(0, len(requests), max_batch):
         group = requests[first:first + max_batch]
         ready = start + max(r["arrival"] for r in group)
-        delay = ready - time.perf_counter()
-        if delay > 0:
+        while (delay := ready - now()) > 0:
             time.sleep(delay)
         steps = max(r["max_new_tokens"] for r in group)
         _, times = greedy_batch(model, torch, [r["prompt"] for r in group], steps, device)
@@ -94,12 +98,12 @@ def main(argv=None):
 
     if args.warmup > 0:
         warm = bw.make_workload(args.warmup, prompt_len, output_len, seed=args.seed + 1, **kw)
-        run(model, torch, warm, args.max_batch, args.device, time.perf_counter())
+        run(model, torch, warm, args.max_batch, args.device, now())
         torch.cuda.synchronize()
 
     requests = bw.make_workload(args.num_requests, prompt_len, output_len,
                                 request_rate=args.request_rate, seed=args.seed, **kw)
-    start = time.perf_counter()
+    start = now()
     metrics = run(model, torch, requests, args.max_batch, args.device, start)
     torch.cuda.synchronize()
     end = max(m["arrival_s"] + m["latency_s"] for m in metrics)

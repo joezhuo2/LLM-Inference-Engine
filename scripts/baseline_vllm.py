@@ -24,6 +24,11 @@ DTYPE = re.compile(r"dtype=torch\.(\w+)")
 ATTENTION = re.compile(r"Using (\w+) attention backend")
 
 
+def now():
+    return time.clock_gettime(time.CLOCK_MONOTONIC_RAW)
+
+
+
 def completion_payload(request, model):
     return {
         "model": model,
@@ -118,10 +123,9 @@ def rate_name(rate):
 
 
 async def send(session, url, payload, request, start, lags, clocks):
-    delay = start + request["arrival"] - time.perf_counter()
-    if delay > 0:
+    while (delay := start + request["arrival"] - now()) > 0:
         await asyncio.sleep(delay)
-    lags.append(time.perf_counter() - start - request["arrival"])
+    lags.append(now() - start - request["arrival"])
     clock = TokenClock()
     clocks.append(clock)
     async with session.post(url, json=payload) as response:
@@ -129,7 +133,7 @@ async def send(session, url, payload, request, start, lags, clocks):
         async for line in response.content:
             event = parse_sse(line)
             if event is not None:
-                clock.observe(event, time.perf_counter())
+                clock.observe(event, now())
     return request_metric(request, clock, start)
 
 
@@ -142,7 +146,7 @@ async def drive(base_url, model, requests):
     lags = []
     clocks = []
     async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
-        start = time.perf_counter()
+        start = now()
         metrics = await asyncio.gather(*[
             send(session, url, completion_payload(r, model), r, start, lags, clocks) for r in requests
         ])
@@ -155,8 +159,8 @@ def fetch(url):
 
 
 def wait_for_server(base_url, process, timeout_s=1800.0):
-    deadline = time.perf_counter() + timeout_s
-    while time.perf_counter() < deadline:
+    deadline = now() + timeout_s
+    while now() < deadline:
         if process is not None and process.poll() is not None:
             raise RuntimeError(f"vllm serve exited with code {process.returncode}")
         try:

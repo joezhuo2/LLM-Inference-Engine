@@ -21,7 +21,8 @@ void run_one_at_a_time(ModelRunner& runner, Workload& workload, int32_t eos_id,
         Request& r = requests[i];
         r.arrived = start + std::chrono::duration_cast<Clock::duration>(
                                 std::chrono::duration<double>(workload.arrivals[i]));
-        std::this_thread::sleep_until(r.arrived);
+        for (auto now = Clock::now(); now < r.arrived; now = Clock::now())
+            std::this_thread::sleep_for(r.arrived - now);
         r.state = RequestState::Running;
         r.output = generate(runner, r.prompt, r.max_new_tokens, eos_id, r.params, [&](int32_t) {
             r.finished = Clock::now();

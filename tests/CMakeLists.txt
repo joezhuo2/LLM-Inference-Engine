@@ -17,6 +17,7 @@ add_executable(unit_tests
   unit/test_chat_api.cpp
   unit/test_checksum.cpp
   unit/test_checksum_golden.cpp
+  unit/test_clock.cpp
   unit/test_config.cpp
   unit/test_graph_buckets.cpp
   unit/test_cors.cpp
