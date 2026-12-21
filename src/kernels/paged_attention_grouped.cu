@@ -20,11 +20,6 @@ constexpr int kMaxElemsPerLane = 4;
 
 constexpr std::string_view kName = "paged_attention_decode_grouped";
 
-
-auto check = [](bool cond, std::string_view msg) {
-    if (!cond) fail(kName, msg);
-};
-
 __device__ __forceinline__ float warp_reduce_sum(float val) {
     val += __shfl_xor_sync(0xffffffff, val, 16);
     val += __shfl_xor_sync(0xffffffff, val, 8);
@@ -173,7 +168,7 @@ void paged_attention_decode_grouped(const Tensor& out, const Tensor& qkv, const 
                                     const Tensor& context_lens, Stream stream) {
     check(out.dtype == DType::BF16 && qkv.dtype == DType::BF16 && k_cache.dtype == DType::BF16 &&
               v_cache.dtype == DType::BF16,
-          "out, qkv, k_cache, and v_cache must be BF16");
+          kName, "out, qkv, k_cache, and v_cache must be BF16");
 }
 
 }  // namespace engine

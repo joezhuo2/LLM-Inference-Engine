@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <cstdint
 
 namespace engine::fast {
 
@@ -75,6 +76,10 @@ namespace engine {
     full += "] ";
     full += msg;
     throw std::invalid_argument(full);
+}
+
+inline void check(bool cond, std::string_view kernel, std::string_view msg) {
+    if (!cond) fail(kernel, msg);
 }
 
 }  // namespace engine
