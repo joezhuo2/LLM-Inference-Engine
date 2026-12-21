@@ -20,16 +20,6 @@ constexpr int kMaxElemsPerLane = 4;
 
 constexpr std::string_view kName = "paged_attention_decode_grouped";
 
-__device__ __forceinline__ float warp_reduce_sum(float val) {
-    val += __shfl_xor_sync(0xffffffff, val, 16);
-    val += __shfl_xor_sync(0xffffffff, val, 8);
-    val += __shfl_xor_sync(0xffffffff, val, 4);
-    val += __shfl_xor_sync(0xffffffff, val, 2);
-    val += __shfl_xor_sync(0xffffffff, val, 1);
-
-    return val;
-}
-
 __global__ void paged_attention_decode_grouped_kernel(
     __nv_bfloat16* __restrict__ out, const __nv_bfloat16* __restrict__ qkv,
     const __nv_bfloat16* __restrict__ k_cache, const __nv_bfloat16* __restrict__ v_cache,
@@ -120,10 +110,8 @@ __global__ void paged_attention_decode_grouped_kernel(
                 }
             }
 
-            dot = warp_reduce_sum(dot);
-
-            float score = __bfloat162float(__float2bfloat16(dot));
-            score = __bfloat162float(__float2bfloat16(score * scale));
+            dot = fast::warpAllReduceSum(dot);
+            float score = dot * scale;
 
             const float new_max = fmaxf(running_max, score);
             const float alpha = (running_max == -INFINITY) ? 0.0f : expf(running_max - new_max);
