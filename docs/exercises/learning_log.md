@@ -2678,3 +2678,9 @@
 - **choosing a kernel from the shape of the batch (the sum of the contexts against the longest one)** =>
 - **a skewed batch: one long row sets the time of a grid with few blocks** =>
 - **one CUDA graph per bucket and kernel choice** =>
+
+### Measuring the grouped kernel
+
+- **L2 sector hit rate as a count of re-reads** => 
+- **warps active against the grid size (waves per SM)** => 
+- **an instruction-bound kernel: far below the memory roof** => 
