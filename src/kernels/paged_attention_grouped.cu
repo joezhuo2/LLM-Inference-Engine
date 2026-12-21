@@ -146,11 +146,11 @@ __global__ void paged_attention_decode_kernel(
 
     __nv_bfloat16* out_ptr =
         out + ((static_cast<size_t>(row) * heads) + static_cast<size_t>(q_head)) * head_dim;
-        
+
 #pragma unroll
-    for (int i = 0 ; i < kMaxElemsPerLane; ++i) {
+    for (int i = 0; i < kMaxElemsPerLane; ++i) {
         const int dim_idx = lane_id + (i * 32);
-        
+
         if (dim_idx < head_dim) {
             out_ptr[dim_idx] = __float2bfloat16(acc[i] * inv_sum);
         }

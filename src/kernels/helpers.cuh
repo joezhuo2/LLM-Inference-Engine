@@ -59,7 +59,7 @@ __device__ __forceinline__ float blockAllReduceSum(float val) {
     return val;
 }
 
-bool aligned16(const void* p) {
+inline bool aligned16(const void* p) {
     return reinterpret_cast<uintptr_t>(p) % 16 == 0;
 }
 
