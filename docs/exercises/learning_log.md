@@ -2664,3 +2664,11 @@
 - **a cumulative histogram with le buckets** => 
 - **content negotiation with the Accept header** => 
 - **a soak test** => 
+
+## Grouped decode attention (Branch 168)
+
+### One block per KV head
+
+- **one block per (row, KV head) with one warp per query head of the group** =>
+- **a tile of keys and values staged in shared memory so one cache read serves the whole group** =>
+- **block size from the model shape (group size times 32 threads)** =>
