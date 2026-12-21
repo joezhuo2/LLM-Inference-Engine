@@ -19,6 +19,14 @@ __device__ __forceinline__ float warpReduceSum(float val) {
     return val;
 }
 
+__device__ __forceinline__ float warpAllReduceSum(float val) {
+    for (int mask = kWarpSize / 2; mask > 0; mask /= 2) {
+        val += __shfl_xor_sync(0xffffffff, val, mask);
+    }
+
+    return val;
+}
+
 __device__ __forceinline__ float blockReduceSum(float val) {
     static __shared__ float shared[32];
     int lane = threadIdx.x % kWarpSize;
@@ -46,18 +54,13 @@ __device__ __forceinline__ float blockAllReduceSum(float val) {
     const int lane = threadIdx.x % kWarpSize;
     const int warp_id = threadIdx.x / kWarpSize;
 
-    for (int mask = kWarpSize / 2; mask > 0; mask /= 2) {
-        val += __shfl_xor_sync(0xffffffff, val, mask);
-    }
+    val = warpAllReduceSum(val);
 
     if (lane == 0) shared[warp_id] = val;
     __syncthreads();
 
     val = (lane < blockDim.x / kWarpSize) ? shared[lane] : 0.0f;
-    for (int mask = kWarpSize / 2; mask > 0; mask /= 2) {
-        val += __shfl_xor_sync(0xffffffff, val, mask);
-    }
-    return val;
+    return warpAllReduceSum(val);
 }
 
 inline bool aligned16(const void* p) {
