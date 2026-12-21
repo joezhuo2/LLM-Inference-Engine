@@ -6,6 +6,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 
 - Part C: `paged_attention_decode_grouped` (#94), written by Joe from the stub: one block per row and KV head, one warp per query head of the group, tiles of 16 tokens copied to shared memory with 16-byte loads so a key and a value are read from the cache once per group instead of once per query head, the dot product reduced with warp shuffles, and an online softmax with the running maximum, sum and output in FP32 registers. `src/kernels/helpers.cuh` holds the shared `check`, `aligned16` and reduction helpers. The branch also carries Joe's learning notes on the earlier kernels.
 - Part A: the kernel's 28 tests pass (against `naive::attention` on 9 layouts and against Hugging Face's attention output of every traced layer), so `tests/todo/gpu/test_paged_attention_grouped.cpp` moves to `tests/gpu/` and runs in `gpu_tests`; `ownership.md` names Joe as its author.
+- Part A: `scripts/paged_attention_bench.cu` times the grouped kernel beside v1, v2 and split, at 1, 4, 8, 16, 32 and 64 rows, and takes a head shape (`pa_bench <heads> <kv_heads> <head_dim>`, for example `12 2 128` for Qwen2.5-1.5B) beside the existing `pa_bench <rows> <context>`.
 
 ## docs/minimal-readme
 

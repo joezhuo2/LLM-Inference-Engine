@@ -6,13 +6,17 @@
 
 #include "engine/core/tensor.h"
 #include "engine/kernels/paged_attention.h"
+#include "engine/kernels/paged_attention_grouped.h"
 #include "engine/kernels/paged_attention_split.h"
 #include "engine/kernels/paged_attention_v2.h"
 using namespace engine;
 int main(int argc, char** argv) {
-    const int heads = 32, kvh = 4, hd = 64, bs = 16;
-    int cfgs[][2] = {{1, 128},  {1, 512},  {1, 2048},  {1, 8192},
-                     {16, 128}, {16, 512}, {16, 2048}, {16, 8192}};
+    const bool shaped = argc == 4;
+    const int heads = shaped ? atoi(argv[1]) : 32, kvh = shaped ? atoi(argv[2]) : 4,
+              hd = shaped ? atoi(argv[3]) : 64, bs = 16;
+    int cfgs[][2] = {{1, 128},  {1, 512},  {1, 2048},  {1, 8192}, {4, 128},  {4, 512},   {4, 2048},
+                     {8, 128},  {8, 512},  {8, 2048},  {16, 128}, {16, 512}, {16, 2048}, {16, 8192},
+                     {32, 128}, {32, 512}, {32, 2048}, {64, 128}, {64, 512}, {64, 2048}};
     int nc = sizeof(cfgs) / sizeof(cfgs[0]);
     int only[1][2] = {{0, 0}};
     if (argc == 3) {
@@ -69,7 +73,10 @@ int main(int argc, char** argv) {
             v1 = timeit([&] { paged_attention_decode(To, Tq, Tk, Tv, Tb, Tc, nullptr); });
         } catch (...) {
         }
-        printf("rows %2d ctx %5d: v1 %8.1f us  v2 %8.1f us  split", rows, ctx, v1, v2);
+        float grouped =
+            timeit([&] { paged_attention_decode_grouped(To, Tq, Tk, Tv, Tb, Tc, nullptr); });
+        printf("rows %2d ctx %5d: v1 %8.1f us  v2 %8.1f us  grouped %8.1f us  split", rows, ctx, v1,
+               v2, grouped);
         for (int splits : {1, 2, 4, 8, 16}) {
             void* ws;
             cudaMalloc(&ws, (size_t)rows * heads * splits * (hd + 2) * 4);
