@@ -36,10 +36,10 @@ def greedy_batch(model, torch, prompts, steps, device):
         last_position = position[:, -1]
         for step in range(steps):
             host = nxt.cpu().tolist()
-            now = now()
+            stamp = now()
             for i in range(batch):
                 tokens[i].append(host[i])
-                times[i].append(now)
+                times[i].append(stamp)
             if step == steps - 1:
                 break
             mask = torch.cat([mask, torch.ones((batch, 1), dtype=mask.dtype, device=device)], dim=1)
