@@ -206,6 +206,9 @@ void paged_attention_decode_grouped(const Tensor& out, const Tensor& qkv, const 
 
     if (batch_size == 0) return;
 
+    check(fast::aligned16(k_cache.data) && fast::aligned16(v_cache.data), kName,
+          "k_cache and v_cache must be 16-byte aligned");
+
     const dim3 grid(static_cast<unsigned int>(kv_heads), static_cast<unsigned int>(batch_size));
     const dim3 block(static_cast<unsigned int>(group_size * 32));
 
