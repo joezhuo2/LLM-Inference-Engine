@@ -82,10 +82,10 @@ __global__ void add_rmsnorm_vec_kernel(__nv_bfloat16* sum, __nv_bfloat16* __rest
     for (int k = 0; k < kMaxVecsPerThread; ++k) {
         const int v = threadIdx.x + k * kVecThreads;
         if (v >= vecs) break;
-        
+
         uint4 xv = x_row[v];
         const uint4 rv = res_row[v];
-        
+
         __nv_bfloat16* xe = reinterpret_cast<__nv_bfloat16*>(&xv);
         const __nv_bfloat16* re = reinterpret_cast<const __nv_bfloat16*>(&rv);
 
@@ -95,7 +95,7 @@ __global__ void add_rmsnorm_vec_kernel(__nv_bfloat16* sum, __nv_bfloat16* __rest
             const float s = __bfloat162float(xe[e]);
             local_sq_sum += s * s;
         }
-        
+
         held[k] = xv;
         sum_row[v] = xv;
     }
@@ -107,20 +107,20 @@ __global__ void add_rmsnorm_vec_kernel(__nv_bfloat16* sum, __nv_bfloat16* __rest
     for (int k = 0; k < kMaxVecsPerThread; ++k) {
         const int v = threadIdx.x + k * kVecThreads;
         if (v >= vecs) break;
-        
+
         const uint4 wv = weight_vec[v];
-        
+
         uint4 out = held[k];
-        
+
         const __nv_bfloat16* we = reinterpret_cast<const __nv_bfloat16*>(&wv);
         __nv_bfloat16* oe = reinterpret_cast<__nv_bfloat16*>(&out);
-        
+
 #pragma unroll
         for (int e = 0; e < kVecWidth; ++e) {
             const __nv_bfloat16 normed = __float2bfloat16(__bfloat162float(oe[e]) * rstd);
             oe[e] = __float2bfloat16(__bfloat162float(we[e]) * __bfloat162float(normed));
         }
-        
+
         norm_row[v] = out;
     }
 }
@@ -164,9 +164,9 @@ void add_rmsnorm(const Tensor& sum, const Tensor& norm, const Tensor& x, const T
             static_cast<const __nv_bfloat16*>(x.data),
             static_cast<const __nv_bfloat16*>(residual.data),
             static_cast<const __nv_bfloat16*>(weight.data), eps, hidden);
-            
+
         KERNEL_CHECK(stream);
-        
+
         return;
     }
 
