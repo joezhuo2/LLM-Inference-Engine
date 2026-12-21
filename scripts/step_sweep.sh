@@ -10,7 +10,7 @@ repo=$(git rev-parse --show-toplevel)
 model=${MODEL:-$repo/models/tinyllama}
 out=${OUT:-$repo/build/steps}
 mkdir -p "$out"
-steps="d5debf7 7ce15d4 7fd2390 908e0eb cded25e b4fcb71 5aa09a4 25b3511 1feaba9 eaddcb7"
+steps=${STEPS:-d5debf7 7ce15d4 7fd2390 908e0eb cded25e b4fcb71 5aa09a4 25b3511 1feaba9 eaddcb7}
 
 for c in $steps; do
     wt=$out/wt-$c
