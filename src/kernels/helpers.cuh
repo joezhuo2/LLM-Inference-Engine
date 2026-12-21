@@ -2,6 +2,10 @@
 
 #include <cuda_runtime.h>
 
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
 namespace engine::fast {
 
 constexpr int kWarpSize = 32;
@@ -60,3 +64,17 @@ bool aligned16(const void* p) {
 }
 
 }  // namespace engine::fast
+
+namespace engine {
+
+[[noreturn]] inline void fail(std::string_view kernel, std::string_view msg) {
+    std::string full;
+    full.reserve(kernel.size() + msg.size() + 3);
+    full += '[';
+    full += kernel;
+    full += "] ";
+    full += msg;
+    throw std::invalid_argument(full);
+}
+
+}  // namespace engine
