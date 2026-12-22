@@ -9,6 +9,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+SERVER_ARGS = ["--fit", "off", "-ngl", "all", "--cpu-moe", "-ub", "512", "-b", "512", "--moe-cache-mib", "1024"]
 LEDGER = " ".join(f"On day {d} the harbour master logged {(d * 37) % 101} ships and {(d * 53) % 89} crates of tea."
                   for d in range(1, 61))
 PROMPTS = [
@@ -154,10 +155,10 @@ def main():
     parser.add_argument("--timeout", type=float, default=3600.0, help="seconds to wait for a load or one reply")
     parser.add_argument("--prompts", nargs="*", choices=[p["name"] for p in PROMPTS], help="run only these")
     parser.add_argument("server_args", nargs="*", metavar="-- SERVER_ARG",
-                        help="arguments for llama-server, default --moe-cache-fit")
+                        help=f"arguments for llama-server, default {' '.join(SERVER_ARGS)}")
     args = parser.parse_args()
 
-    extra = args.server_args or ["--moe-cache-fit"]
+    extra = args.server_args or SERVER_ARGS
     command = [str(args.server), "-m", str(args.model), "-c", str(args.context), "--parallel", "1",
                "--no-warmup", "--cache-ram", "0", "--host", "127.0.0.1", "--port", str(args.port), *extra]
     version = subprocess.run([str(args.server), "--version"], check=True, capture_output=True, text=True)

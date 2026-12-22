@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## bench/llamacpp-v41
+
+- Part A: llama.cpp's baseline on DeepSeek V4.1 Flash (#255) is measured: about 1 token per second, 30 s to the first token of a short prompt and 244 s for 1,163 tokens. `results/llamacpp_v41.json` keeps the greedy tokens of five prompts, `baselines.md` the numbers and the settings that were tried, and `scripts/baseline_v41.py` now defaults to a 1,024 MiB expert cache on the GPU, about as fast as the best one tried.
+
 ## model/olmoe
 
 - Part A: `Tokenizer` reads OLMoE's `tokenizer.json` and its GGUF (the GPT-2 split, NFC, added tokens that are runs of spaces), and `chat_prompt` writes its prompt format (#233). A vocabulary may now lack the 13 bytes that never occur in UTF-8, as OLMoE's does. `scripts/make_tiny_olmoe.py` writes a small OLMoE checkpoint with random weights and the real tokenizer, and `scripts/dump_reference.py` dumps mixture-of-experts models.

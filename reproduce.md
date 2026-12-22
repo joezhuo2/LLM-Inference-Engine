@@ -97,8 +97,11 @@ HF=models/olmoe-1b-7b-0125-instruct-hf
 The llama.cpp baseline on V4.1 Flash saves greedy tokens for five fixed prompts with the time to the first token, tokens per second, disk reads and peak memory. It takes most of the laptop's memory and disk bandwidth, so run it with everything else closed:
 
 ```bash
-~/.venvs/llmie/bin/python scripts/baseline_v41.py --model $V41 --out results/llamacpp_v41.json
+systemd-run --user --scope -p MemoryMax=12500M -p MemorySwapMax=0 \
+    ~/.venvs/llmie/bin/python scripts/baseline_v41.py --model $V41 --out results/llamacpp_v41.json
 ```
+
+The memory cap is for a 32 GB laptop: without it WSL's page cache can grow to 24 GB and leave Windows with almost nothing.
 
 The vLLM baseline of the load runs is a pinned release (0.32.0) in its own virtual environment, `~/.venvs/llmie-vllm`; without it `reproduce.sh` skips the vLLM rows:
 

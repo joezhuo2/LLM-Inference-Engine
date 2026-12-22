@@ -550,7 +550,7 @@ PR #257, branch `loader/gguf`, opened and merged by Claude at Joe's request.
 - No command loads a GGUF yet: `engine generate` and `engine serve` still take a safetensors directory. The runner is #253.
 
 Open:
-- #255 has a script and a llama.cpp build but no run on the real model: it needs an idle laptop. Command in `reproduce.md`.
+- #255 ran on 2026-12-22, see the last snapshot.
 - Tools, images and reasoning text of earlier turns are not in the prompt format.
 
 ## Snapshot, 2026-12-21: OLMoE without its kernels (#233), worktree `llm-inference-engine-olmoe`
@@ -565,3 +565,14 @@ Open:
 - Joe's three kernels, then the todo tests move to `tests/gpu/`.
 - The real OLMoE needs 13.8 GB in BF16 and cannot run on the laptop before the quantized GEMM kernels (#244).
 - No speed, accuracy or llama.cpp comparison for OLMoE yet, and one GEMM per expert has not been measured.
+
+## Snapshot, 2026-12-22: V4.1 baseline measured (#255), worktree `llm-inference-engine-v41`
+
+Branch `bench/llamacpp-v41`. llama.cpp gives sensible text on the 304 GB file at about 1 token per second; numbers and settings in `baselines.md`.
+
+- `--moe-cache-fit` gives up on an 8 GB GPU and falls back to 0.08 tokens/s without failing. Pass the cache size by hand.
+- WSL's page cache can grow to 24 GB, so the run needs a memory cap (`systemd-run`, in `reproduce.md`). Pages that an earlier run left cached do not count towards the next run's cap.
+- Greedy tokens repeat with the same settings and change with the batch size or cache size.
+
+Open:
+- Each number is one run. The settings table compares single runs of one prompt.
