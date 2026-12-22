@@ -2739,3 +2739,9 @@
 
 - **counting sort of token rows by expert** => 
 - **host synchronization inside a layer, and why CUDA Graphs cannot capture it** => 
+
+## llama.cpp on DeepSeek V4.1 Flash (Branch 171)
+
+- **expert cache hit rate and disk bandwidth as the limit on decode speed** => 
+- **why the batch size changes greedy tokens** => 
+- **cgroup memory limit and the page cache** => 

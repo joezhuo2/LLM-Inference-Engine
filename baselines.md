@@ -41,6 +41,34 @@ It runs `llama-batched-bench -npp <prompt-len> -ntg <output-len - 1> -npl <sizes
 
 Comparability: the same BF16 weights (not a quantized GGUF), the same prompt and output length, the same GPU, plugged in, several repetitions. The llama.cpp release is stored in the summary's `version` and the flash attention setting in `build` (`fa=auto`, the default). What differs: llama.cpp keeps its KV cache in F16 (the engine in BF16, same size), feeds random tokens instead of the workload's prompts (the timing does not depend on the token values) and does not sample (it computes the logits of every step but never runs a sampler, which the engine does on the GPU).
 
+### DeepSeek V4.1 Flash
+
+The engine cannot run this model yet, so this is a baseline to build against (#255): a 304 GB GGUF at about 2 bits per expert weight, on a GPU with 8 GB. `scripts/baseline_v41.py` starts llama.cpp's server (`b13591`), sends five fixed prompts one at a time and saves the greedy token ids, so the engine's own runner (#253) can be compared token by token. `reproduce.md` has the command, and `results/llamacpp_v41.json` the ids and timings. Measured on 2026-12-22 on the laptop, plugged in and idle:
+
+| Prompt | Prompt tokens | Output tokens | First token (s) | Decode (tokens/s) | Read from disk (GiB) |
+|---|---:|---:|---:|---:|---:|
+| arithmetic | 17 | 2 | 34.8 | 0.67 | 59 |
+| explain | 14 | 48 | 32.3 | 1.02 | 135 |
+| code (thinking on) | 42 | 48 | 30.1 | 1.04 | 137 |
+| recall | 346 | 2 | 73.2 | 0.67 | 68 |
+| long-recall | 1,163 | 2 | 243.9 | 0.85 | 147 |
+
+The three answers that can be checked are right (144, 57 and 70), and the other two are cut off at 48 tokens but read well. A decode speed over 2 output tokens is a single step, so only `explain` and `code` say something about decoding: about 1 token per second. Loading took 13 s, because the file is mapped rather than read. The GPU peaked at 7,614 MiB in use (321 before the run) and the server at 767 MiB of its own memory plus 7.4 GB of mapped weights, under a cap of 12.5 GB that includes the page cache. More memory would keep more experts cached and should be faster.
+
+The settings matter more than anything else. Each row is one short run: the first is a single decode step of `arithmetic`, the next two are 8 tokens of `explain` and the last two 16 tokens.
+
+| Settings | Decode (tokens/s) | First token (s) |
+|---|---:|---:|
+| `--moe-cache-fit`, which gave up on 8 GB and placed the layers without an expert cache | 0.08 | 70.8 |
+| dense weights on the GPU, experts on the CPU (`-ngl all --cpu-moe`), batch 128 | 0.15 | 117.2 |
+| the same with a 1,024 MiB expert cache on the GPU | 0.82 | 59.0 |
+| 1,500 MiB cache | 0.91 | 26.9 |
+| 1,024 MiB cache, batch 512 (used above) | 0.89 | 39.7 |
+
+The first tokens in this table are not comparable with each other, because the page cache was cleared only before the last two. Batch 512 is the one used because a long prompt then passes over the experts fewer times.
+
+The greedy tokens depend on the settings. Running `explain` and `recall` again with the same settings gave the same ids, but with batch 128 and the 1,500 MiB cache `explain` took another word within its first 16 tokens. A runner that differs from this file after some tokens is therefore not wrong by that alone; compare the first tokens and the logits.
+
 ## vLLM
 
 HuggingFace and llama.cpp run static batches, so neither can serve requests that arrive at their own times. vLLM is the online comparison. `scripts/setup_vllm.sh` installs the pinned release (0.32.0, with torch 2.13.0) into its own environment, `~/.venvs/llmie-vllm`, because vLLM pins its own torch. `scripts/baseline_vllm.py` then starts the server, serves each rate and stops it:
