@@ -1,5 +1,5 @@
 import { measured as tableValue } from "@/content/kernels/types";
-import { cellNumber, embeddingLaunch, environment, graphRule, medianOf, modelShape, profilingTable, timelineScenes } from "@/lib/data";
+import { cellNumber, embeddingLaunch, environment, graphRule, hardware, medianOf, modelShape, profilingTable, timelineScenes } from "@/lib/data";
 import { more as specMore, spec, specFmt } from "./kernels/speculative-decoding";
 import { shardedForward } from "./kernels/tensor-parallelism";
 import { pcFmt, prefix } from "./kernels/prefix-caching";
@@ -18,7 +18,7 @@ export type Entry = {
   title: string;
   text: string;
   metric?: Metric;
-  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost" | "soak" | "grouped";
+  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost" | "soak" | "grouped" | "mapped";
 };
 
 export type Milestone = { id: string; name: string; dates: string; goal: string; entries: Entry[] };
@@ -117,6 +117,7 @@ const groupedRows = graphRule().grouped_ratio;
 const facts = timelineScenes();
 export const soakScene = { sent: facts.soak.sent, finished: facts.soak.finished, quit: facts.soak.quit, rejected: facts.soak.rejected, failed: facts.soak.failed, blocksLeft: facts.soak.blocks_left, maxQueue: facts.soak.max_queue, rss: facts.soak.rss, bursts: facts.soak.bursts, burst: facts.soak.burst, length: `${facts.soak.hours} h ${facts.soak.minutes} min` };
 export const groupedScene = { groupSize, kvHeads: shape.kv_heads, tile: facts.grouped_tile, rows: wide, v2Us: grouped.v2Us, groupedUs: grouped.groupedUs, v2Share: grouped.v2Share, groupedShare: grouped.groupedShare };
+export const mappedScene = { gb: facts.v41.gb, files: facts.v41.files, vramGb: hardware().vram_gb };
 
 export const lookup = embeddingLaunch();
 
@@ -727,6 +728,7 @@ export const milestones: Milestone[] = [
         date: "Dec 21",
         prs: [257],
         branch: "loader/gguf",
+        scene: "mapped",
         title: "Opening a 304 GB model on a laptop",
         text: "DeepSeek V4.1 Flash is a mixture of experts: 384 small MLPs per layer, of which a token uses six. Compressed to about 2 bits it is still 304 GB in seven files, about ten times the laptop's memory. The engine cannot run it yet, but it can now open it: the files are mapped rather than read, so a weight only leaves the disk when something touches it. The loader reads the model's shape and its tokenizer out of the files themselves, and writes prompts the way DeepSeek's own template does. Next come kernels for the compressed weights, then experts streamed from disk.",
         metric: { kind: "value", value: "1,043 / 1,043", label: "tensors found where llama.cpp's own reader finds them" },

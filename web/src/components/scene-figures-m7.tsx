@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { Frame, Label } from "@/components/kernels/frame";
 import { useLoop } from "@/components/kernels/loop";
 import { Key } from "@/components/scene-figures";
-import { costScene, groupedScene, soakScene } from "@/content/build-log";
+import { costScene, groupedScene, mappedScene, soakScene } from "@/content/build-log";
 
 const count = (n: number) => n.toLocaleString("en-US");
 const indices = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -215,6 +215,56 @@ export function GroupedFigure() {
         );
       })}
       <Label x={20} y={388}>{`the drawing shows one row and one of its ${kvHeads} key heads`}</Label>
+    </Frame>
+  );
+}
+
+const pageCols = 5;
+const pageRows = 8;
+const pageX = (file: number, page: number) => 24 + file * 75 + (page % pageCols) * 12;
+const pageY = (page: number) => 134 + Math.floor(page / pageCols) * 12;
+const touches = [
+  { file: 2, pages: [11, 12, 13] },
+  { file: 4, pages: [27, 28] },
+  { file: 5, pages: [6, 7, 8] },
+];
+const touched = touches.flatMap((t, k) => t.pages.map((page, i) => ({ file: t.file, page, at: 0.42 + k * 0.13 + i * 0.012 })));
+
+export function MappedFigure() {
+  const { on, move } = useLoop(14);
+  const { gb, files, vramGb } = mappedScene;
+  return (
+    <Frame label={`A ${gb} GB model in ${files} files beside ${vramGb.toFixed(1)} GB of GPU memory. Opening it reads the header of each file and maps the rest, so no weight is read; when something touches a weight, only the pages that hold it are read from disk`}>
+      <Key x={20} y={22}>{`${gb} GB of weights`}</Key>
+      <rect x={20} y={30} width={520} height={14} rx={2} className="fill-baseline" />
+      <rect x={20} y={52} width={(520 * vramGb) / gb} height={14} rx={2} className="fill-accent" />
+      <Key x={28 + (520 * vramGb) / gb} y={64} className="fill-accent">{`${vramGb.toFixed(1)} GB on the GPU, to the same scale`}</Key>
+      <Key x={20} y={104}>{`open: read ${files} headers, map the rest`}</Key>
+      {indices(files).map((file) => (
+        <g key={file}>
+          <rect x={20 + file * 75} y={114} width={66} height={118} rx={3} className="fill-surface stroke-border" />
+          <rect x={24 + file * 75} y={118} width={58} height={10} rx={1} className="fill-none stroke-accent" />
+          <motion.rect x={24 + file * 75} y={118} width={58} height={10} rx={1} className="fill-accent" {...on(0.05 + file * 0.03)} />
+          {indices(pageCols * pageRows).map((page) => (
+            <rect key={page} x={pageX(file, page)} y={pageY(page)} width={10} height={10} rx={1} className="fill-baseline/25" />
+          ))}
+          <Label x={53 + file * 75} y={248} anchor="middle">{`file ${file + 1}`}</Label>
+        </g>
+      ))}
+      <Key x={20} y={284}>touch a weight: only its pages are read</Key>
+      <rect x={20} y={294} width={520} height={36} rx={3} className="fill-none stroke-border" />
+      <Label x={530} y={316} anchor="end">in memory</Label>
+      {touched.map((p, i) => (
+        <g key={i}>
+          <motion.rect x={pageX(p.file, p.page)} y={pageY(p.page)} width={10} height={10} rx={1} className="fill-series-2" {...on(p.at)} />
+          <motion.rect x={pageX(p.file, p.page)} y={pageY(p.page)} width={10} height={10} rx={1} className="fill-series-2" {...move(p.at + 0.02, p.at + 0.1, 34 + i * 16 - pageX(p.file, p.page), 307 - pageY(p.page), true, 0.94)} />
+        </g>
+      ))}
+      <rect x={20} y={346} width={10} height={10} rx={1} className="fill-accent" />
+      <Key size={12} x={36} y={356}>header: shape, tokenizer, tensor list</Key>
+      <rect x={300} y={346} width={10} height={10} rx={1} className="fill-baseline/25" />
+      <Key size={12} x={316} y={356}>mapped, still on disk</Key>
+      <Label x={20} y={388}>illustrative: which pages are touched; the files are not drawn to size</Label>
     </Frame>
   );
 }
