@@ -66,6 +66,7 @@ gtest_discover_tests(unit_tests DISCOVERY_MODE PRE_TEST)
 
 add_executable(todo_unit_tests
   todo/unit/test_admission.cpp
+  todo/unit/test_schedule_ahead.cpp
 )
 target_include_directories(todo_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(todo_unit_tests PRIVATE ${ENGINE_TEST_DEFINITIONS})
@@ -134,6 +135,7 @@ if(ENGINE_CUDA)
     todo/gpu/test_gemm_fp8.cpp
     todo/gpu/test_gemm_quant.cpp
     todo/gpu/test_olmoe.cpp
+    todo/gpu/test_patch_token_ids.cpp
   )
   target_include_directories(todo_gpu_tests PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
   target_compile_definitions(todo_gpu_tests PRIVATE ${ENGINE_TEST_DEFINITIONS})

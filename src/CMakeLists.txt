@@ -71,6 +71,7 @@ if(ENGINE_CUDA)
     kernels/paged_attention_grouped.cu
     kernels/paged_attention_v2.cu
     kernels/paged_attention_split.cu
+    kernels/patch_token_ids.cu
     kernels/rmsnorm.cu
     kernels/rope.cu
     kernels/rope_fast.cu

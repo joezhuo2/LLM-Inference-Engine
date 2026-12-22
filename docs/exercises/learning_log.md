@@ -2772,3 +2772,15 @@
 
 - **decode cost against bytes saved** => 
 - **unaligned block loads** => 
+
+## Host and GPU overlap (Branch 174)
+
+### Scheduling
+
+- **steps in flight** => 
+- **one-step-late stop detection** => 
+- **placeholder token** => 
+
+### The kernel
+
+- **gather with a skip mask** => 
