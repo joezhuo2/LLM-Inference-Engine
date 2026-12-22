@@ -17,6 +17,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: `results.md`, "Batch size past 16", measured again on one clock with `main` and this branch run in turn: with CUDA Graphs the grouped kernel gives +9% at 16, +12% at 32 and +18 to 19% from 64 up (3,237 to 3,824 tokens/s at 64), and +13 to 17% with 512-token prompts. Attention falls from 41% to 27% of a 64-row step.
 - Part A: `docs/comparison.md` measured again for all three systems with the grouped kernel (commit 05c1f81, 2026-12-21). At 16 requests in flight vLLM and SGLang are 7% and 4% ahead (18% and 15% before), at 64 they are 26% and 16% ahead (53% and 45%), and on chat traffic the engine holds 2 requests per second inside the target (1 before). Its references to numbers the README no longer holds now name `results.md` and `performance.md`.
 - Part A: `results.md` gets "The clock under older results": how fast `CLOCK_MONOTONIC` ran in each past session, from the systemd journal and Nsight Systems start times, and which comparisons still hold.
+- Part A: `scripts/reproduce.sh` profiles the 16-row step with `--token-budget 0`. Chunked prefill became the default on 2026-12-15 and split that prefill over 3 steps, while the site reads the rows of one prefill step from `results/decode_step_b16.md`. The correctness step counts TinyLlama only: since Qwen2.5 was added it counted the free runs of both models and reported TinyLlama's target as not met.
 
 ## docs/minimal-readme
 
