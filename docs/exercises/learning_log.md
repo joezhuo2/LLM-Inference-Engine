@@ -2689,3 +2689,10 @@
 
 - **CLOCK_MONOTONIC (slewed by time sync) against CLOCK_MONOTONIC_RAW** => 
 - **a custom std::chrono clock (the Clock requirements)** => 
+
+## GGUF and DeepSeek V4.1 Flash (Branch 169)
+
+### Measuring llama.cpp on a model larger than memory
+
+- **page cache and memory-mapped weights (RssFile against RssAnon)** => 
+- **expert cache in VRAM (`--moe-cache-mib`)** => 

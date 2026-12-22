@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## loader/gguf
+
+- Part A: `scripts/setup_llamacpp.sh` takes its build targets from `LLAMA_TARGETS` and its job count from `JOBS`, and `scripts/baseline_v41.py` runs llama.cpp's server on DeepSeek V4.1 Flash (#255): greedy tokens for five fixed prompts, two of them longer than the 128-token window, with the time to the first token, tokens per second, disk reads and peak memory. The run on the real model is still to do, on an idle laptop.
+
 ## kernels/paged-attention-grouped
 
 - Part C: `paged_attention_decode_grouped` (#94), written by Joe from the stub: one block per row and KV head, one warp per query head of the group, tiles of 16 tokens copied to shared memory with 16-byte loads so a key and a value are read from the cache once per group instead of once per query head, the dot product reduced with warp shuffles, and an online softmax with the running maximum, sum and output in FP32 registers. `src/kernels/helpers.cuh` holds the shared `check`, `aligned16` and reduction helpers. The branch also carries Joe's learning notes on the earlier kernels.
