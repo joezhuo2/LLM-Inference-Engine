@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## sched/admission-watermark
+
+- Part C stub: admission under memory pressure (#125): `SchedulerConfig::watermark_blocks` keeps blocks free at admission, `SchedulerConfig::reserve_output` admits a request only if everything it may generate fits, and `Scheduler::recomputed_tokens` counts the work preemptions repeat. The spec is in `src/sched/scheduler.cpp` and 24 tests are in `tests/todo/unit/test_admission.cpp`, for Joe to write. Both rules are off by default and throw when asked for, so nothing changes until then.
+
 ## bench/llamacpp-v41
 
 - Part A: llama.cpp's baseline on DeepSeek V4.1 Flash (#255) is measured: about 1 token per second, 30 s to the first token of a short prompt and 244 s for 1,163 tokens. `results/llamacpp_v41.json` keeps the greedy tokens of five prompts, `baselines.md` the numbers and the settings that were tried, and `scripts/baseline_v41.py` now defaults to a 1,024 MiB expert cache on the GPU, about as fast as the best one tried.

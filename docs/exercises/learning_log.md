@@ -2745,3 +2745,16 @@
 - **expert cache hit rate and disk bandwidth as the limit on decode speed** => 
 - **why the batch size changes greedy tokens** => 
 - **cgroup memory limit and the page cache** => 
+
+## Admission under memory pressure (Branch 172)
+
+### The two rules
+
+- **free-block watermark at admission** => 
+- **output reservation (worst-case KV demand of a request)** => 
+- **preemption thrashing** => 
+
+### The cost
+
+- **recomputed tokens** => 
+- **goodput against throughput** => 
