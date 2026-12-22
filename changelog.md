@@ -2,6 +2,11 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## sched/schedule-ahead
+
+- Part C stub: `Scheduler::schedule_ahead`, which plans the next decode step while the current one still runs (#122), with its spec in `src/sched/scheduler.cpp` and 17 tests in `tests/todo/unit/test_schedule_ahead.cpp`, for Joe to write.
+- Part C stub: `patch_token_ids` (`include/engine/kernels/patch_token_ids.h`), the kernel that copies the tokens just sampled into that next step on the GPU, with its spec and 6 tests in `tests/todo/gpu/test_patch_token_ids.cpp`.
+
 ## kernels/gemm-quant
 
 - Part C stub: `gemm_quant` (`include/engine/kernels/gemm_quant.h`), a matrix product that reads GGUF's Q8_0, Q2_K, Q3_K, Q4_K and Q5_K blocks (#244), with its spec in `src/kernels/gemm_quant.cu` and 70 tests in `tests/todo/gpu/test_gemm_quant.cpp`, for Joe to write. Q4_K is in because the V4.1 file stores the down projections of one layer in it. The tests decode blocks with `tests/support/ggml_quants.h`, which matches llama.cpp's gguf-py bit for bit.

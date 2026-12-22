@@ -358,6 +358,35 @@ ChunkedStep Scheduler::schedule_chunked(int token_budget) {
     return step;
 }
 
+/*
+TODO(JOE): plan the next decode step while the last one still runs (Scheduler::schedule_ahead)
+
+Purpose. Issue #122. Between two steps the GPU waits for the host: it reads the sampled tokens, updates the scheduler, plans, builds the batch and uploads it, about 0.8 ms of a 7.8 ms token at batch 1. None of that needs to wait except for one thing, the tokens themselves. Every running sequence will almost certainly decode again, one position further, so the step after the pending one can be planned, built and queued while the pending one runs. The one unknown, which token each row feeds, never has to reach the host in time: it is already on the GPU, in the output of the sampler, and patch_token_ids (src/kernels/patch_token_ids.cu) copies it into the next input.
+
+Interface. Declared in include/engine/sched/scheduler.h. AheadStep schedule_ahead() is called while a step is pending and returns the decode step that follows it. seqs are its rows. source_rows has one entry per row: the row of the pending step whose sampled token this row feeds, or -1 when the host already knows the token. Rows of the pending step are counted the way update takes their tokens: Step::seqs, ChunkedStep::sampled, or AheadStep::seqs. After it there are two steps pending. update(tokens) always completes the older one, and the ahead step is then the pending step: the next calls are update for it, or schedule_ahead again.
+
+The rows. All running sequences, in running order, except the ones the pending step will finish whatever it samples because that token is their max_new_tokens-th. Each row takes its slot (append_slot) during the call. A running sequence that has no row in the pending step gets a row too: this happens when the pending step is a prefill step of schedule().
+
+When it declines. It returns an empty step and changes nothing when: the config drafts (max_draft above 0), since the number of accepted tokens is not known; a sequence is still in the middle of a chunked prefill after the pending step; the request at the front of the queue could be admitted right now (the running count is below max_batch and its blocks are free, by the same rules schedule uses), because an admission goes first; no row would be left; or the rows need more new blocks than are free, because a preemption needs the truth about who has finished. The caller then finishes the pending step and calls schedule or schedule_chunked as today.
+
+The row nobody needs. When update finds that a sequence sampled the end token, that sequence is finished like always: its blocks are free, take_finished returns it, and it leaves the running list. If the ahead step already has a row for it, the row stays in the step, since the GPU may be running it. update for the ahead step still takes one token per row, that row included, and ignores the token of such a row: no request changes. schedule_ahead gives it no further row, but it still counts when rows are numbered for source_rows. Freeing the blocks before the GPU has written that last slot is safe, because every step that could reuse them is queued behind it on the same stream.
+
+Cancelling. cancel still throws while a step that schedule or schedule_chunked returned is pending, or while two steps are. When the only pending step is an ahead step it is allowed, and a row of the cancelled request becomes a row nobody needs. After either ending the id may be submitted again, and the old row's token must not reach the new request.
+
+Errors. schedule_ahead throws std::invalid_argument when no step is pending or when two are. schedule and schedule_chunked keep throwing while any step is pending. update keeps checking the number of tokens, now against the step it completes.
+
+Edge cases. A sequence admitted by the pending step whose first token comes from it (max_new_tokens 1: no row). Every row of the pending step ending by length. A row that ends by the end token in the pending step while its ahead row is the only one: the ahead step then has nothing but a row nobody needs, and the scheduler has no work left but still a step pending. A sequence whose next slot starts a new block, with exactly enough free blocks and with one too few. A prefix cache: what update publishes does not change.
+
+What to compare against. The tests run every step on a fake KV cache, the ahead steps with only what a GPU would have (the tables as they were when the step was planned, and the previous step's tokens), and compare the output of every request with the request run alone.
+
+What is not here. Building a PagedBatch for an ahead step (positions come from the block manager's length, one more than the request's), a serve_step that keeps two steps in flight, reading the tokens back with an event instead of a full synchronize, and the CUDA Graph path: Part B, once the tests pass. So is measuring the gap before and after with the NVTX ranges. Drafts and mixed prefill in an ahead step are left out on purpose.
+
+Tests that prove it. tests/todo/unit/test_schedule_ahead.cpp (target todo_unit_tests, label todo_joe), ScheduleAhead.*, checked against a throwaway implementation and mutants of it. Run them with ctest --preset debug -L todo_joe -R ScheduleAhead. When all pass, move the file to tests/unit/ and add it to unit_tests.
+*/
+AheadStep Scheduler::schedule_ahead() {
+    throw std::logic_error("unimplemented: Scheduler::schedule_ahead");
+}
+
 void Scheduler::update(std::span<const int32_t> tokens) {
     if (!pending_step_) {
         throw std::invalid_argument("[Scheduler] no pending step");

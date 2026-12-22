@@ -65,6 +65,13 @@ struct ChunkedStep {
     }
 };
 
+struct AheadStep {
+    std::vector<SeqId> seqs{};
+    std::vector<int32_t> source_rows{};
+
+    bool empty() const { return seqs.empty(); }
+};
+
 using DraftSource =
     std::function<std::vector<int32_t>(SeqId id, std::span<const int32_t> context, int want)>;
 
@@ -85,6 +92,7 @@ public:
     void submit(Request request);
     Step schedule();
     ChunkedStep schedule_chunked(int token_budget);
+    AheadStep schedule_ahead();
     void update(std::span<const int32_t> tokens);
     std::vector<Request> take_finished();
     void cancel(SeqId id);
