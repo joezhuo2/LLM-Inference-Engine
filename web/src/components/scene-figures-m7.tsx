@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { Frame, Label } from "@/components/kernels/frame";
 import { useLoop } from "@/components/kernels/loop";
 import { Key } from "@/components/scene-figures";
-import { costScene, groupedScene, mappedScene, soakScene } from "@/content/build-log";
+import { costScene, expertsScene, groupedScene, mappedScene, soakScene } from "@/content/build-log";
 
 const count = (n: number) => n.toLocaleString("en-US");
 const indices = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -265,6 +265,79 @@ export function MappedFigure() {
       <rect x={300} y={346} width={10} height={10} rx={1} className="fill-baseline/25" />
       <Key size={12} x={316} y={356}>mapped, still on disk</Key>
       <Label x={20} y={388}>illustrative: which pages are touched; the files are not drawn to size</Label>
+    </Frame>
+  );
+}
+
+const picks = [[3, 0], [0, 1], [3, 1], [0, 4], [1, 3], [4, 0]];
+const drawnExperts = 5;
+const sorted = indices(drawnExperts).map((e) => picks.flatMap((p, token) => p.flatMap((x, slot) => (x === e ? [{ token, slot }] : []))));
+const tokenY = (token: number) => 66 + token * 43;
+const groupTop = sorted.map((_, e) => 64 + sorted.slice(0, e).reduce((y, g) => y + Math.max(1, g.length) * 18 + 9, 0));
+const toWrite = [
+  { name: "pick", x: 62, w: 76 },
+  { name: "gather", x: 182, w: 48 },
+  { name: "add back", x: 432, w: 60 },
+];
+
+export function ExpertsFigure() {
+  const { on, move } = useLoop(14);
+  const { experts, perToken } = expertsScene;
+  const moves = sorted.flatMap((g, e) => g.map((r, i) => ({ ...r, e, y: groupTop[e] + i * 18 })));
+  return (
+    <Frame label={`${picks.length} tokens each pick ${picks[0].length} of ${drawnExperts} experts. The picks are sorted by expert, so each expert runs one matrix product over the rows of all its tokens, an expert nobody picked is skipped, and the results are added back to each token. Picking, gathering and adding back are the three kernels still to be written`}>
+      <Key x={20} y={22}>token rows sorted by expert</Key>
+      {toWrite.map((k) => (
+        <g key={k.name}>
+          <rect x={k.x} y={36} width={k.w} height={294} rx={4} strokeDasharray="4 3" className="fill-warn/5 stroke-warn" />
+          <Key size={12} x={k.x + k.w / 2} y={52} anchor="middle" className="fill-warn">{k.name}</Key>
+        </g>
+      ))}
+      <Key size={12} x={242} y={52}>one product per expert</Key>
+      {picks.map((p, token) => (
+        <g key={token}>
+          {[20, 504].map((x) => (
+            <g key={x}>
+              <rect x={x} y={tokenY(token)} width={36} height={24} rx={3} className="fill-accent/15 stroke-accent" />
+              <Key size={12} x={x + 18} y={tokenY(token) + 16} anchor="middle">{`t${token}`}</Key>
+            </g>
+          ))}
+          {p.map((e, slot) => (
+            <motion.g key={slot} {...on(0.05 + token * 0.02)}>
+              <rect x={68 + slot * 34} y={tokenY(token)} width={30} height={24} rx={3} className="fill-text/10" />
+              <Key size={12} x={83 + slot * 34} y={tokenY(token) + 16} anchor="middle">{`e${e}`}</Key>
+            </motion.g>
+          ))}
+        </g>
+      ))}
+      {moves.map((m, i) => {
+        const x = 68 + m.slot * 34;
+        const y = tokenY(m.token) + 4;
+        return (
+          <motion.g key={i} {...move(0.2 + i * 0.02, 0.3 + i * 0.02, 189 - x, m.y - y, true, 0.94)}>
+            <rect x={x} y={y} width={34} height={16} rx={2} className="fill-surface" />
+            <rect x={x} y={y} width={34} height={16} rx={2} className="fill-accent/15 stroke-accent" />
+            <Key size={12} x={x + 17} y={y + 12.5} anchor="middle">{`t${m.token}`}</Key>
+          </motion.g>
+        );
+      })}
+      {sorted.map((g, e) => {
+        const h = Math.max(1, g.length) * 18 - 2;
+        const t = 0.56 + e * 0.04;
+        return (
+          <g key={e}>
+            <rect x={242} y={groupTop[e]} width={150} height={h} rx={3} className="fill-none stroke-border" strokeDasharray={g.length ? undefined : "3 3"} />
+            {g.length > 0 && <motion.rect x={242} y={groupTop[e]} width={150} height={h} rx={3} className="fill-accent/25 stroke-accent" {...on(t)} />}
+            <Key size={12} x={317} y={groupTop[e] + h / 2 + 4.5} anchor="middle" className={g.length ? "fill-text" : "fill-muted"}>{g.length ? `expert ${e}: ${g.length} rows` : `expert ${e}: skipped`}</Key>
+          </g>
+        );
+      })}
+      {moves.map((m, i) => (
+        <motion.line key={i} x1={394} y1={m.y + 8} x2={502} y2={tokenY(m.token) + 12} strokeWidth={1.5} className="stroke-accent" {...on(0.78)} />
+      ))}
+      <rect x={20} y={344} width={18} height={12} rx={2} strokeDasharray="4 3" className="fill-warn/5 stroke-warn" />
+      <Key size={12} x={46} y={355} className="fill-warn">the three kernels still to be written by hand</Key>
+      <Label x={20} y={388}>{`illustrative picks: OLMoE has ${experts} experts a layer and a token picks ${perToken}`}</Label>
     </Frame>
   );
 }

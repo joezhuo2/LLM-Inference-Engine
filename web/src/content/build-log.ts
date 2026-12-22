@@ -18,7 +18,7 @@ export type Entry = {
   title: string;
   text: string;
   metric?: Metric;
-  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost" | "soak" | "grouped" | "mapped";
+  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost" | "soak" | "grouped" | "mapped" | "experts";
 };
 
 export type Milestone = { id: string; name: string; dates: string; goal: string; entries: Entry[] };
@@ -118,6 +118,7 @@ const facts = timelineScenes();
 export const soakScene = { sent: facts.soak.sent, finished: facts.soak.finished, quit: facts.soak.quit, rejected: facts.soak.rejected, failed: facts.soak.failed, blocksLeft: facts.soak.blocks_left, maxQueue: facts.soak.max_queue, rss: facts.soak.rss, bursts: facts.soak.bursts, burst: facts.soak.burst, length: `${facts.soak.hours} h ${facts.soak.minutes} min` };
 export const groupedScene = { groupSize, kvHeads: shape.kv_heads, tile: facts.grouped_tile, rows: wide, v2Us: grouped.v2Us, groupedUs: grouped.groupedUs, v2Share: grouped.v2Share, groupedShare: grouped.groupedShare };
 export const mappedScene = { gb: facts.v41.gb, files: facts.v41.files, vramGb: hardware().vram_gb };
+export const expertsScene = { experts: facts.olmoe.experts, perToken: facts.olmoe.per_token };
 
 export const lookup = embeddingLaunch();
 
@@ -737,6 +738,7 @@ export const milestones: Milestone[] = [
         date: "Dec 21",
         prs: [258],
         branch: "model/olmoe",
+        scene: "experts",
         title: "Everything around a mixture of experts",
         text: "OLMoE is a mixture of experts small enough to learn on: 64 small MLPs per layer, of which a token uses eight. The engine now loads it, reads its tokenizer, and sorts the tokens of a batch by expert so that each expert runs one matrix product over all its tokens. Three kernels are still to be written by hand: picking the experts, gathering their tokens, and adding the results back together. Until then no such model runs. The real one also has to wait for compressed weights, since it needs 13.8 GB and the laptop's GPU has 8.",
         metric: { kind: "value", value: "36", label: "tests waiting for the three kernels" },
