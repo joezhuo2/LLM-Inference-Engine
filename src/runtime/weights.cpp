@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "engine/core/clock.h"
+#include "engine/loader/gguf_weights.h"
 #include "engine/loader/mapped_file.h"
 #include "engine/loader/safetensors.h"
 #include "engine/loader/tensor_parallel.h"
@@ -73,7 +74,37 @@ UploadStats upload_weights(std::span<const std::byte> file, const WeightLayout& 
     return stats;
 }
 
+namespace {
+
+DeviceWeights load_gguf_weights(const std::filesystem::path& path, Stream stream) {
+    const GgufModel model(path);
+    DeviceWeights w;
+    w.config = parse_gguf_config(model);
+    const GgufWeights source = map_gguf_weights(model, w.config);
+    w.layout = plan_weight_layout(w.config, source.header);
+    w.buffer = DeviceBuffer(w.layout.total_bytes);
+
+    WeightLayout direct, converted;
+    for (CopyOp c : w.layout.copies) {
+        if (c.src < source.converted_offset) {
+            direct.copies.push_back(std::move(c));
+        } else {
+            c.src -= source.converted_offset;
+            converted.copies.push_back(std::move(c));
+        }
+    }
+    w.stats = upload_weights(model.file(0), direct, w.buffer.data(), stream);
+    const UploadStats rest = upload_weights(source.converted, converted, w.buffer.data(), stream);
+    w.stats.bytes += rest.bytes;
+    w.stats.seconds += rest.seconds;
+    w.weights = bind_weights(w.layout, w.buffer.data());
+    return w;
+}
+
+}  // namespace
+
 DeviceWeights load_weights(const std::filesystem::path& model_dir, Stream stream) {
+    if (is_gguf(model_dir)) return load_gguf_weights(model_dir, stream);
     DeviceWeights w;
     w.config = load_config(model_dir / "config.json");
     const MappedFile file(model_dir / "model.safetensors");

@@ -84,6 +84,7 @@ public:
     const GgufTensor& tensor(std::string_view name) const;
     std::span<const std::byte> data(const GgufTensor& tensor) const;
     const std::vector<std::filesystem::path>& files() const { return paths_; }
+    std::span<const std::byte> file(size_t index) const { return files_.at(index).bytes(); }
 
 private:
     std::vector<std::filesystem::path> paths_;

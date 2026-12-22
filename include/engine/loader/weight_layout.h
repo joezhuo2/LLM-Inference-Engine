@@ -17,8 +17,13 @@ struct Region {
     std::vector<int64_t> shape;
 };
 
+struct ExpertLayout {
+    Region wgu, wdown;
+};
+
 struct LayerLayout {
-    Region ln1, wqkv, wo, ln2, wgu, wdown, bqkv;
+    Region ln1, wqkv, wo, ln2, wgu, wdown, bqkv, q_norm, k_norm, router;
+    std::vector<ExpertLayout> experts;
 };
 
 struct CopyOp {

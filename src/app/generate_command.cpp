@@ -173,10 +173,11 @@ void add_generate_command(CLI::App& app) {
     auto opts = std::make_shared<Options>();
     CLI::App* cmd = app.add_subcommand("generate", "Answer one chat message");
     cmd->add_option("--model", opts->model,
-                    "Model directory with config.json, model.safetensors and tokenizer.model "
+                    "BF16 .gguf file, or model directory with config.json, model.safetensors and "
+                    "tokenizer.model "
                     "or tokenizer.json")
         ->required()
-        ->check(CLI::ExistingDirectory);
+        ->check(CLI::ExistingPath);
     cmd->add_option("--prompt", opts->prompt, "The user message")->required();
     cmd->add_option("--system", opts->system, "An optional system message");
     cmd->add_option("--max-new-tokens", opts->max_new_tokens,

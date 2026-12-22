@@ -23,6 +23,7 @@ add_executable(unit_tests
   unit/test_deepseek_config.cpp
   unit/test_gguf.cpp
   unit/test_gguf_golden.cpp
+  unit/test_gguf_weights.cpp
   unit/test_graph_buckets.cpp
   unit/test_cors.cpp
   unit/test_host_check.cpp
@@ -83,6 +84,7 @@ if(ENGINE_CUDA)
     gpu/test_gemm.cpp
     gpu/test_generate.cpp
     gpu/test_generate_command.cpp
+    gpu/test_gguf_load.cpp
     gpu/test_greedy.cpp
     gpu/test_kv_cache.cpp
     gpu/test_load_weights.cpp

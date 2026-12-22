@@ -121,7 +121,7 @@ void run(const Options& o) {
     if (std::string_view(ENGINE_BUILD_TYPE) != "Release")
         std::fprintf(stderr, "warning: this is a %s build; benchmark the release preset\n",
                      ENGINE_BUILD_TYPE);
-    const ModelConfig config = load_config(o.model / "config.json");
+    const ModelConfig config = load_model_config(o.model);
     WorkloadConfig wc{.num_requests = o.num_requests,
                       .prompt_len = parse_length_range(o.prompt_len),
                       .output_len = parse_length_range(o.output_len),
@@ -393,10 +393,11 @@ void add_bench_command(CLI::App& app) {
     CLI::App* cmd = app.add_subcommand(
         "bench", "Serve a synthetic workload and write per-request and summary CSVs");
     cmd->add_option("--model", opts->model,
-                    "Model directory with config.json, model.safetensors and tokenizer.model "
+                    "BF16 .gguf file, or model directory with config.json, model.safetensors and "
+                    "tokenizer.model "
                     "or tokenizer.json")
         ->required()
-        ->check(CLI::ExistingDirectory);
+        ->check(CLI::ExistingPath);
     cmd->add_option("--max-batch", opts->max_batch,
                     "Serve through the paged runner with at most this many concurrent sequences; "
                     "0 runs requests one at a time on the contiguous runner")

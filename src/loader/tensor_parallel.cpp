@@ -122,6 +122,8 @@ void push_col_slice_copy(std::vector<CopyOp>& copy_ops, const std::string& name,
 
 ModelConfig shard_config(const ModelConfig& config, int num_ranks) {
     if (num_ranks < 1) throw std::invalid_argument("shard_config: num_ranks must be at least 1");
+    if (config.experts > 0 || config.qk_norm)
+        throw std::invalid_argument("shard_config: OLMoE cannot be split across ranks yet");
     if (config.kv_heads <= 0 || config.kv_heads % num_ranks != 0)
         throw std::invalid_argument("shard_config: kv_heads must be a multiple of num_ranks");
     if (config.heads <= 0 || config.heads % num_ranks != 0)
