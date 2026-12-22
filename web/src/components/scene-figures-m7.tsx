@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { Frame, Label } from "@/components/kernels/frame";
 import { useLoop } from "@/components/kernels/loop";
 import { Key } from "@/components/scene-figures";
-import { costScene, soakScene } from "@/content/build-log";
+import { costScene, groupedScene, soakScene } from "@/content/build-log";
 
 const count = (n: number) => n.toLocaleString("en-US");
 const indices = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -134,6 +134,87 @@ export function SoakFigure() {
       </motion.g>
       <Key size={12} x={20} y={377} className="fill-warn">{`marks: ${bursts.length} bursts of ${burst} requests`}</Key>
       <Label x={20} y={394}>the top row shows the idea; the counts and the curve are measured</Label>
+    </Frame>
+  );
+}
+
+const tileWindow = (k: number) => [0.04 + k * 0.15, 0.04 + (k + 1) * 0.15] as const;
+const groupedTiles = 4;
+
+export function GroupedFigure() {
+  const { on, grow } = useLoop(14);
+  const { groupSize, kvHeads, tile, rows, v2Us, groupedUs, v2Share, groupedShare } = groupedScene;
+  const panels = [
+    { x: 20, title: `v2: ${groupSize} reads of a tile`, note: `${groupSize} query heads, a block each`, tone: "fill-text", shared: false },
+    { x: 296, title: "grouped: 1 read of a tile", note: `${groupSize} query heads, warps of one block`, tone: "fill-accent", shared: true },
+  ];
+  const bars = [
+    { name: "v2", us: v2Us, share: v2Share, tone: "fill-baseline", text: "fill-text" },
+    { name: "grouped", us: groupedUs, share: groupedShare, tone: "fill-accent", text: "fill-accent" },
+  ];
+  const headX = (x: number, q: number) => x + 13 + q * (218 / (groupSize - 1));
+  return (
+    <Frame label={`${groupSize} query heads score against the same keys and values. In v2 each head's block reads every tile of ${tile} tokens itself, ${groupSize} reads; the grouped kernel reads the tile once into shared memory and ${groupSize} warps score from that copy. At ${rows} rows attention went from ${count(v2Us)} to ${count(groupedUs)} µs of a step`}>
+      {panels.map((p) => (
+        <g key={p.title}>
+          <Key x={p.x} y={22} className={p.tone}>{p.title}</Key>
+          <Label x={p.x} y={42}>{`keys and values in VRAM, ${tile} tokens a tile`}</Label>
+          {indices(groupedTiles).map((k) => {
+            const [from, to] = tileWindow(k);
+            const last = k === groupedTiles - 1;
+            const x = p.x + k * 62;
+            const end = last ? 0.94 : to;
+            return (
+              <g key={k}>
+                <rect x={x} y={50} width={58} height={26} rx={3} className="fill-series-2/20 stroke-series-2" />
+                <motion.g {...on(from, end, last)}>
+                  <rect x={x} y={50} width={58} height={26} rx={3} className="fill-series-2" />
+                  {p.shared ? (
+                    <line x1={x + 29} y1={77} x2={p.x + 122} y2={118} strokeWidth={3} className="stroke-series-2" />
+                  ) : (
+                    indices(groupSize).map((q) => <line key={q} x1={x + 29} y1={77} x2={headX(p.x, q)} y2={194} strokeWidth={1.5} className="stroke-series-2" />)
+                  )}
+                </motion.g>
+                {p.shared && (
+                  <motion.g {...on(from + 0.04, end, last)}>
+                    <rect x={p.x + 42} y={120} width={160} height={28} rx={3} className="fill-series-2/40" />
+                    {indices(groupSize).map((q) => <line key={q} x1={p.x + 62 + q * (120 / (groupSize - 1))} y1={149} x2={headX(p.x, q)} y2={194} strokeWidth={1.5} className="stroke-accent" />)}
+                  </motion.g>
+                )}
+              </g>
+            );
+          })}
+          {p.shared && (
+            <>
+              <rect x={p.x + 42} y={120} width={160} height={28} rx={3} className="fill-none stroke-series-2" />
+              <Key size={12} x={p.x + 122} y={138} anchor="middle">copy in shared memory</Key>
+            </>
+          )}
+          {indices(groupSize).map((q) => (
+            <g key={q}>
+              <rect x={headX(p.x, q) - 13} y={196} width={26} height={24} rx={3} className="fill-surface" />
+              <rect x={headX(p.x, q) - 13} y={196} width={26} height={24} rx={3} className="fill-accent/20 stroke-accent" />
+              <Key size={12} x={headX(p.x, q)} y={212} anchor="middle">{`q${q}`}</Key>
+            </g>
+          ))}
+          <Key size={12} x={p.x} y={240} className="fill-muted">{p.note}</Key>
+        </g>
+      ))}
+      <Key x={20} y={280}>{`attention in a ${rows}-row decode step, measured`}</Key>
+      {bars.map((b, k) => {
+        const y = 292 + k * 28;
+        const w = (290 * b.us) / v2Us;
+        return (
+          <g key={b.name}>
+            <Key x={20} y={y + 14} className={b.text}>{b.name}</Key>
+            <motion.rect x={90} y={y} width={w} height={18} rx={3} className={b.tone} {...grow(0.66 + k * 0.05, 0.74 + k * 0.05)} />
+            <motion.g {...on(0.74 + k * 0.05)}>
+              <Key size={12} x={98 + w} y={y + 14} className={b.text}>{`${count(b.us)} µs, ${b.share}% of the GPU time`}</Key>
+            </motion.g>
+          </g>
+        );
+      })}
+      <Label x={20} y={388}>{`the drawing shows one row and one of its ${kvHeads} key heads`}</Label>
     </Frame>
   );
 }

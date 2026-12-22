@@ -18,7 +18,7 @@ export type Entry = {
   title: string;
   text: string;
   metric?: Metric;
-  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost" | "soak";
+  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost" | "soak" | "grouped";
 };
 
 export type Milestone = { id: string; name: string; dates: string; goal: string; entries: Entry[] };
@@ -116,6 +116,7 @@ const groupedRows = graphRule().grouped_ratio;
 
 const facts = timelineScenes();
 export const soakScene = { sent: facts.soak.sent, finished: facts.soak.finished, quit: facts.soak.quit, rejected: facts.soak.rejected, failed: facts.soak.failed, blocksLeft: facts.soak.blocks_left, maxQueue: facts.soak.max_queue, rss: facts.soak.rss, bursts: facts.soak.bursts, burst: facts.soak.burst, length: `${facts.soak.hours} h ${facts.soak.minutes} min` };
+export const groupedScene = { groupSize, kvHeads: shape.kv_heads, tile: facts.grouped_tile, rows: wide, v2Us: grouped.v2Us, groupedUs: grouped.groupedUs, v2Share: grouped.v2Share, groupedShare: grouped.groupedShare };
 
 export const lookup = embeddingLaunch();
 
@@ -708,6 +709,7 @@ export const milestones: Milestone[] = [
         date: "Dec 21",
         prs: [256],
         branch: "kernels/paged-attention-grouped",
+        scene: "grouped",
         title: "One read of the cache for a whole group of heads",
         text: `TinyLlama's ${shape.heads} query heads share ${shape.kv_heads} key and value heads, but decode attention gave every query head its own block, so the ${groupSize} heads of a group each read the same keys and values. Joe's grouped kernel gives one block to a row and its key head: the block copies a tile of the cache into shared memory, and its ${groupSize} warps, one per query head, all score from that copy. In a ${wide}-row step attention fell from ${whole(grouped.v2Us)} to ${whole(grouped.groupedUs)} µs, from ${grouped.v2Share}% to ${grouped.groupedShare}% of the GPU time, and the sweep writes ${Math.round(100 * (grouped.tokens / sweepTokens(wide) - 1))}% more tokens per second. Below ${groupedRows} equal rows, or with one long row among short ones, its smaller grid leaves part of the GPU idle, so the engine keeps the old kernels there. The GEMMs are now ${grouped.gemmPct}% of the step and close to one read of the weights, so the next lever is fewer weight bytes, not attention.`,
         metric: {
