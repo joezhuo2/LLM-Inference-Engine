@@ -76,3 +76,4 @@ Everything below has landed unless its row says stub.
 | `Scheduler::schedule_ahead` | C | stub, spec and tests by Claude; not written yet |
 | `patch_token_ids` | C | stub, spec and tests by Claude; not written yet |
 | `compress_kv`, `index_scores`, `top_blocks`, `top_rows`, `sparse_attention` | C | stub, spec and tests by Claude; not written yet |
+| `engram_rows`, `decode_iq4_nl`, `read_engram_rows` | C | stub, spec and tests by Claude; not written yet |

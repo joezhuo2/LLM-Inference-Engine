@@ -18,6 +18,7 @@ add_library(engine_core
   model/config.cpp
   model/deepseek_config.cpp
   model/expert_plan.cpp
+  model/engram.cpp
   model/weights.cpp
   sampling/params.cpp
   sched/graph_buckets.cpp
