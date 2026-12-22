@@ -719,7 +719,7 @@ export const milestones: Milestone[] = [
       },
       {
         date: "Dec 22",
-        prs: [],
+        prs: [259],
         branch: "bench/llamacpp-v41",
         title: "A 304 GB model at one token per second",
         text: "Before writing a runner for DeepSeek V4.1 Flash, llama.cpp sets the bar on the same laptop: about one token per second, with most experts read from disk as they are needed. A 1 GB cache of experts on the GPU makes the difference; without it the speed is 0.15 tokens per second. The tokens it picks for five fixed prompts are saved, so the engine's own runner can be checked against them.",
