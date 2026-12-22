@@ -18,7 +18,7 @@ export type Entry = {
   title: string;
   text: string;
   metric?: Metric;
-  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost" | "soak" | "grouped" | "mapped" | "experts";
+  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost" | "soak" | "grouped" | "mapped" | "experts" | "streamed";
 };
 
 export type Milestone = { id: string; name: string; dates: string; goal: string; entries: Entry[] };
@@ -119,6 +119,7 @@ export const soakScene = { sent: facts.soak.sent, finished: facts.soak.finished,
 export const groupedScene = { groupSize, kvHeads: shape.kv_heads, tile: facts.grouped_tile, rows: wide, v2Us: grouped.v2Us, groupedUs: grouped.groupedUs, v2Share: grouped.v2Share, groupedShare: grouped.groupedShare };
 export const mappedScene = { gb: facts.v41.gb, files: facts.v41.files, vramGb: hardware().vram_gb };
 export const expertsScene = { experts: facts.olmoe.experts, perToken: facts.olmoe.per_token };
+export const streamedScene = { experts: facts.v41.experts, perToken: facts.v41.per_token, gb: facts.v41.gb, cacheMib: facts.v41.cache_mib, without: facts.v41.tokens_per_s.without, cached: facts.v41.tokens_per_s.cached, readGib: facts.v41.reply.read_gib, replyTokens: facts.v41.reply.tokens };
 
 export const lookup = embeddingLaunch();
 
@@ -747,6 +748,7 @@ export const milestones: Milestone[] = [
         date: "Dec 22",
         prs: [259],
         branch: "bench/llamacpp-v41",
+        scene: "streamed",
         title: "A 304 GB model at one token per second",
         text: "Before writing a runner for DeepSeek V4.1 Flash, llama.cpp sets the bar on the same laptop: about one token per second, with most experts read from disk as they are needed. A 1 GB cache of experts on the GPU makes the difference; without it the speed is 0.15 tokens per second. The tokens it picks for five fixed prompts are saved, so the engine's own runner can be checked against them.",
         metric: { kind: "value", value: "1.0 tok/s", label: "llama.cpp on DeepSeek V4.1 Flash, 8 GB GPU, short prompts" },
