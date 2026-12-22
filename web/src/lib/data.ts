@@ -15,6 +15,7 @@ import resultsDocJson from "@/data/results_doc.json";
 import samplingLogitsJson from "@/data/sampling_logits.json";
 import speculativeExampleJson from "@/data/speculative_example.json";
 import summariesJson from "@/data/summaries.json";
+import timelineScenesJson from "@/data/timeline_scenes.json";
 import tracesJson from "@/data/traces.json";
 
 export type Summary = {
@@ -199,6 +200,15 @@ export const graphRule = (): GraphRule => graphRuleJson;
 export type FlashKernel = { tile: number; warps_per_block: number; max_head_dim: number; tests: number; layouts: number };
 
 export const flashKernel = (): FlashKernel => flashKernelJson;
+
+export type TimelineScenes = {
+  soak: { sent: number; quit: number; finished: number; rejected: number; failed: number; blocks_left: number; rss: { settled: number; last: number; series: number[] }; burst: number; bursts: number[]; max_queue: number; hours: number; minutes: number };
+  v41: { gb: number; files: number; experts: number; per_token: number; cache_mib: number; tokens_per_s: { without: number; cached: number }; reply: { tokens: number; read_gib: number } };
+  olmoe: { experts: number; per_token: number };
+  grouped_tile: number;
+};
+
+export const timelineScenes = (): TimelineScenes => timelineScenesJson;
 
 export function loadRun(): LoadRun {
   if (!resultsDoc.load) throw new Error("results.md has no \"Engine runs measured\" line in its Under load section");

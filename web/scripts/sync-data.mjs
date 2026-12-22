@@ -6,6 +6,7 @@ import { replayKv } from "./kv-replay.mjs";
 import { parseFlashKernel, parseGraphRule, parseModelShape, parseRooflineContext } from "./model-shape.mjs";
 import { parseLaunchGaps, parsePrefillStep, parseProfiling } from "./profiling.mjs";
 import { prefixRows, prefixRun } from "./prefix-runs.mjs";
+import { parseGroupedTile, parseOlmoe, parseSoak, parseV41 } from "./timeline-scenes.mjs";
 
 const web = resolve(fileURLToPath(import.meta.url), "../..");
 const results = resolve(web, "../results");
@@ -230,4 +231,15 @@ const prefix = readPrefix();
 writeFileSync(join(dataDir, "prefix.json"), JSON.stringify(prefix));
 const compareFile = join(results, "compare/summary.json");
 writeFileSync(join(dataDir, "compare.json"), existsSync(compareFile) ? readFileSync(compareFile, "utf8") : "{}");
+const csvRows = (path) => {
+  const [header, ...rows] = parseCsv(repoText(path));
+  return rows.map((row) => Object.fromEntries(header.map((key, i) => [key, value(row[i] ?? "")])));
+};
+const timelineScenes = {
+  soak: parseSoak(JSON.parse(repoText("results/soak/summary.json")), csvRows("results/soak/samples.csv"), resultsText),
+  v41: parseV41(JSON.parse(repoText("results/llamacpp_v41.json")), repoText("baselines.md"), repoText("reproduce.md"), repoText("tests/unit/test_gguf_golden.cpp")),
+  olmoe: parseOlmoe(repoText("tests/unit/test_config.cpp")),
+  grouped_tile: parseGroupedTile(repoText("src/kernels/paged_attention_grouped.cu")),
+};
+writeFileSync(join(dataDir, "timeline_scenes.json"), JSON.stringify(timelineScenes));
 console.log(`sync-data: ${summaries.length} summaries, ${traces.length} traces, ${profiling.length} profiling sections, ${resultsDoc.sections.length} results sections, ${Object.keys(decodeSteps).length} decode step profiles, ${Object.keys(launchGaps).length} launch gap lines, KV replay ${kvReplay.steps?.length ?? 0} steps, KV demo ${kvDemo.requests?.length ?? 0} requests, sampling logits ${samplingLogits.contexts?.length ?? 0} contexts, ${onchip.length} on-chip rows, prefix cache ${prefix.rows.length} settings, environment ${environment.commit ?? "missing"}`);
