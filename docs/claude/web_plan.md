@@ -102,4 +102,5 @@ Site name and domain; whether to add privacy-friendly analytics; the exact copy 
 | --- | --- |
 | Timeline | M7 gets the grouped decode attention entry (Dec 21, PR 256) and runs Dec 12 to 21; the landing page's week count can now read thirteen. |
 | Timeline, V4.1 | Work on DeepSeek V4.1 Flash goes into M7 as long as the engine cannot run it. The GGUF loader entry is Dec 21, PR 257. |
+| Timeline, OLMoE | The wiring entry is Dec 21 in M7, with no PR number until Joe opens one. A new model gets its own results and accuracy; the TinyLlama tables stay. |
 | Re-measured sweeps | When a results table is measured again with a new kernel, text about an older event reads the side-by-side columns of the kernel it ran with, never the new numbers. |
