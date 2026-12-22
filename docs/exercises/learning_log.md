@@ -2784,3 +2784,20 @@
 ### The kernel
 
 - **gather with a skip mask** => 
+
+## Compressed cache and sparse attention (Branch 175)
+
+### The cache
+
+- **compressed KV rows (mean of a group)** => 
+- **open group at the end of the cache** => 
+
+### Choosing rows
+
+- **index head and index scores** => 
+- **two-stage selection (blocks, then rows)** => 
+- **deterministic top-k with ties** => 
+
+### The kernel
+
+- **attention over a gathered row list** => 

@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## kernels/sparse-attention
+
+- Part C stubs for the V4.1 attention (#247): `compress_kv`, `index_scores`, `top_blocks`, `top_rows` and `sparse_attention` (`include/engine/kernels/sparse_attention.h`), specified from llama.cpp's `deepseek41.cpp`, with 24 tests in `tests/todo/gpu/test_sparse_attention.cpp`, for Joe to write.
+
 ## sched/schedule-ahead
 
 - Part C stub: `Scheduler::schedule_ahead`, which plans the next decode step while the current one still runs (#122), with its spec in `src/sched/scheduler.cpp` and 17 tests in `tests/todo/unit/test_schedule_ahead.cpp`, for Joe to write.
