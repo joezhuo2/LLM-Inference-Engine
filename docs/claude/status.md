@@ -576,3 +576,15 @@ PR #259, branch `bench/llamacpp-v41`, opened and merged by Claude at Joe's reque
 
 Open:
 - Each number is one run. The settings table compares single runs of one prompt.
+
+## Snapshot, 2026-12-22: the missing stubs, worktree `llm-inference-engine-stubs`
+
+One branch and PR per issue, opened and merged by Claude at Joe's request: #125 (PR #260), #244 (#261), #122 (#262), #247 (#263), #248 (#264) and #252 (branch `sched/expert-passes`). Every open issue that Joe writes now has a stub with its spec, and todo tests. None of the bodies is written and the issues stay open.
+
+- Host-only stubs have their own target, `todo_unit_tests` (`tests/todo/unit/`), which also builds without CUDA.
+- Every todo test was run against a throwaway implementation kept outside the repo and against deliberate mistakes in it.
+- The V4.1 file stores the `ffn_down_exps` of one layer in Q4_K, which #244 does not mention. `gemm_quant` covers it.
+- The interfaces of #247, #248 and #252 were designed without a runner to call them and may change with #253.
+
+Open:
+- The flags, measurements and wiring that follow each stub are listed at the end of its spec.
