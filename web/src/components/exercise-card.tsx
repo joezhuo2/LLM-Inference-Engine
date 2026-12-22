@@ -73,7 +73,7 @@ function NumpyTry({ n, title }: { n: Numpy; title: string }) {
         <Commands lines={[numpyCommand(n)]} />
         <p>
           Fill in the function in{" "}
-          <a href={fileLink(numpyFile(n))} className="link-underline font-mono text-[0.85em] text-text">
+          <a href={fileLink(numpyFile(n))} className="link-underline break-words font-mono text-[0.85em] text-text">
             {numpyFile(n)}
           </a>
           . Until you do, the command stops with NotImplementedError. When the function is right it prints ok; otherwise it prints the largest error it found.
@@ -84,7 +84,7 @@ function NumpyTry({ n, title }: { n: Numpy; title: string }) {
         </p>
         <p>
           When it prints ok for {title}, read the reference solution in{" "}
-          <a href={fileLink(numpySolution(n))} className="link-underline font-mono text-[0.85em] text-text">
+          <a href={fileLink(numpySolution(n))} className="link-underline break-words font-mono text-[0.85em] text-text">
             {numpySolution(n)}
           </a>
           , then do the CUDA version in the steps below.
@@ -117,11 +117,11 @@ function StubSteps({ e }: { e: Extract<Exercise, { kind: "stub" }> }) {
         <Step n={3} title="Make them pass">
           <p className="text-muted">
             Write it in{" "}
-            <a href={fileLink(e.file, e.start)} className="link-underline font-mono text-[0.85em] text-text">
+            <a href={fileLink(e.file, e.start)} className="link-underline break-words font-mono text-[0.85em] text-text">
               {e.file}
             </a>
             , reading the spec below and the tests in{" "}
-            <a href={fileLink(e.tests, e.start)} className="link-underline font-mono text-[0.85em] text-text">
+            <a href={fileLink(e.tests, e.start)} className="link-underline break-words font-mono text-[0.85em] text-text">
               {e.tests}
             </a>
             . Rerun step 2 until nothing fails.
@@ -188,7 +188,7 @@ function OpenSteps({ e }: { e: Extract<Exercise, { kind: "open" }> }) {
         <ul className="space-y-1 text-muted">
           {e.compare.map((c) => (
             <li key={c.path}>
-              <a href={fileLink(c.path)} className="link-underline font-mono text-[0.85em] text-text">
+              <a href={fileLink(c.path)} className="link-underline break-words font-mono text-[0.85em] text-text">
                 {c.path}
               </a>{" "}
               · {c.label}

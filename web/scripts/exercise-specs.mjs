@@ -13,6 +13,7 @@ export const specSources = [
   { id: "paged-attention", start: "f840222", file: "src/kernels/paged_attention.cu", title: "paged_attention_decode" },
   { id: "attention-v2", start: "7fd2390", file: "src/kernels/paged_attention_v2.cu", title: "paged_attention_decode_v2" },
   { id: "split-attention", start: "e2a6214", file: "src/kernels/paged_attention_split.cu", title: "paged_attention_decode_split" },
+  { id: "grouped-attention", start: "7c16ef2", file: "src/kernels/paged_attention_grouped.cu", title: "decode attention with one block per sequence and KV head (paged_attention_decode_grouped)" },
   { id: "add-rmsnorm", start: "8daf61d", file: "src/kernels/add_rmsnorm.cu", title: "add_rmsnorm" },
   { id: "rope", start: "efecbaa", file: "src/kernels/rope_fast.cu", title: "rope (fast)" },
   { id: "swiglu", start: "efecbaa", file: "src/kernels/swiglu_fast.cu", title: "swiglu (fast)" },

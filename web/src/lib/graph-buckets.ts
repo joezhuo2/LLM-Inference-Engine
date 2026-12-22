@@ -32,6 +32,11 @@ export function capturedSplits(bucket: number, maxContext: number): number[] {
   return [...seen].sort((a, b) => a - b);
 }
 
+export function groupedBuckets(buckets: number[]): number[] {
+  const ratio = graphRule().grouped_ratio;
+  return buckets.filter((b) => b >= ratio);
+}
+
 export function splitThresholds(bucket: number, maxContext: number): { context: number; splits: number }[] {
   const found: { context: number; splits: number }[] = [];
   for (let context = 0; context <= maxContext; context++) {

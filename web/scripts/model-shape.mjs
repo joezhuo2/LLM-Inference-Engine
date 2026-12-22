@@ -35,6 +35,7 @@ export function parseGraphRule(benchText, headerText, batchText) {
   return {
     steps: number(benchText, /int graph_steps = (\d+);/, "graph_steps default in src/app/bench_command.cpp"),
     split_blocks: number(headerText, /kSplitAttentionBlocks = (\d+);/, "kSplitAttentionBlocks in include/engine/sched/paged_batch.h"),
+    grouped_ratio: number(headerText, /kGroupedAttentionRatio = (\d+);/, "kGroupedAttentionRatio in include/engine/sched/paged_batch.h"),
     max_splits: number(batchText, /kMaxSplits = (\d+);/, "kMaxSplits in src/sched/paged_batch.cpp"),
     min_split_tokens: number(batchText, /kMinSplitTokens = (\d+);/, "kMinSplitTokens in src/sched/paged_batch.cpp"),
   };

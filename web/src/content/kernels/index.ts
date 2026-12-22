@@ -5,6 +5,7 @@ import { cudaGraphs } from "./cuda-graphs";
 import { flashPrefill } from "./flash-prefill";
 import { foundations } from "./foundations";
 import { gemm } from "./gemm";
+import { groupedAttention } from "./grouped-attention";
 import { memoryBudget } from "./memory-budget";
 import { oneToken } from "./one-token";
 import { pagedAttention } from "./paged-attention";
@@ -23,7 +24,7 @@ import { deadEnds } from "../dead-ends";
 import { beyondTitle, bookOrder, chapterNumber } from "../book-order";
 import type { KernelStory } from "./types";
 
-const stories = [oneToken, foundations, pagedAttention, addRmsnorm, rope, swiglu, gemm, cudaGraphs, pagedKv, splitAttention, attentionV2, sampling, chunkedPrefill, prefixCaching, flashPrefill, memoryBudget, serving, speculativeDecoding, tensorParallelism, whereTheTimeWent, quantization];
+const stories = [oneToken, foundations, pagedAttention, addRmsnorm, rope, swiglu, gemm, cudaGraphs, pagedKv, splitAttention, groupedAttention, attentionV2, sampling, chunkedPrefill, prefixCaching, flashPrefill, memoryBudget, serving, speculativeDecoding, tensorParallelism, whereTheTimeWent, quantization];
 
 if (stories.length !== bookOrder.length || stories.some((k) => !bookOrder.includes(k.slug))) throw new Error("content/kernels: every story needs a place in bookOrder (content/book-order.ts)");
 

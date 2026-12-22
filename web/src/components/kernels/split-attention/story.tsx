@@ -4,7 +4,8 @@ import NumberFlow from "@number-flow/react";
 import { useState } from "react";
 import { measured } from "@/content/kernels/types";
 import { about } from "@/lib/round";
-import { modelShape, onchip } from "@/lib/data";
+import Link from "next/link";
+import { graphRule, modelShape, onchip } from "@/lib/data";
 import { EasedBar } from "../eased-bar";
 import { StickyStory, type StoryStep } from "../sticky-story";
 import { Toggle } from "../toggle";
@@ -26,6 +27,7 @@ const minTokens = 256;
 const maxSplits = 8;
 const fullRows = 16;
 const fullBlocks = fullRows * modelShape().heads;
+const groupedRows = graphRule().grouped_ratio;
 const cutContext = 2048;
 const cutSplits = 8;
 
@@ -101,7 +103,8 @@ export function SplitPicker() {
   const max = Math.max(...times.map((t) => t.us));
   const best = times.reduce((a, b) => (b.us < a.us ? b : a));
   const picked = attentionSplits(Number(rows), Number(context.replace(",", "")));
-  const pickedColumn = picked === 1 ? "v2" : String(picked);
+  const grouped = Number(rows) >= groupedRows;
+  const pickedColumn = grouped ? "" : picked === 1 ? "v2" : String(picked);
   return (
     <div className="flex h-full flex-col gap-3 tabular-nums text-xs">
       <Predict {...prediction} />
@@ -125,12 +128,12 @@ export function SplitPicker() {
       <div className="space-y-1 border-t border-border pt-2 leading-relaxed">
         <div>
           <span className="text-muted">grid </span>
-          <span className="text-text">{`${Number(rows) * 32 * picked} blocks`}</span>
+          <span className="text-text">{`${grouped ? Number(rows) * modelShape().kv_heads : Number(rows) * modelShape().heads * picked} blocks`}</span>
           <span className="text-muted">{` for ${slots} slots`}</span>
         </div>
         <div>
           <span className="text-muted">engine picks </span>
-          <span className="text-accent">{picked === 1 ? "v2 (no split)" : `${picked} splits`}</span>
+          <span className="text-accent">{grouped ? "the grouped kernel (not timed here)" : picked === 1 ? "v2 (no split)" : `${picked} splits`}</span>
         </div>
         <div>
           <span className="text-muted">fastest measured </span>
@@ -275,6 +278,13 @@ const steps: StoryStep[] = [
           So the rule doubles the split count only while the grid stays at or under {maxBlocks} blocks and each split keeps
           enough tokens to pay for itself. Try the measured times on the right.
         </p>
+        <p>
+          Many rows of similar length no longer run v2 at all. From {groupedRows} equal rows the engine runs the{" "}
+          <Link href="/kernels/grouped-attention" className="link-underline text-accent">
+            grouped kernel
+          </Link>
+          , one block per row and KV head, whose warps share one read of the group&apos;s keys and values.
+        </p>
       </>
     ),
   },
@@ -288,7 +298,7 @@ const captions = [
   `TPOT p50 of the first of two runs, RTX 5060 Laptop GPU, 64 output tokens; eager at a 1,984-token prompt: v2 ${graphBars[0].ms} → split ${graphBars[1].ms} ms per token; ${graphKeys.reduce((a, k) => a + k.splits.length, 0)} graphs instead of ${graphKeys.length} for the batch sizes ${graphKeys.map((k) => k.bucket).join(", ")}, measured with those sizes; the CUDA Graphs chapter adds batch sizes in between`,
   `from the v2 Nsight Compute table in profiling.md; DRAM at ${dram}%, ${smThroughput}% SM throughput; a DRAM load waits about ${dramCycles} cycles and an L2 hit ${l2Cycles}, both measured with a pointer chase (scripts/onchip_bench.cu)`,
   `measured with Nsight Compute: ${waves.map((w) => w.us.toFixed(1)).join(", ")} µs for ${waves.map((w) => w.splits).join(", ")} splits; up to ${waves[2].splits} splits (${waves[2].blocks} blocks) the grid fits one wave; at ${waves[3].splits} splits the grid is ${waves[3].waves} waves: ${slots} blocks run first and ${waves[3].blocks - slots} wait; slot placement is a sketch`,
-  `µs per call from the bench loop; the engine never picks 16; ${fullRows} rows × ${modelShape().heads} heads = ${fullBlocks} blocks against ${slots} slots; the short context is 128 tokens; the rule needs at least ${minTokens} tokens per split, at most ${maxBlocks} blocks and ${maxSplits} splits`,
+  `µs per call from the bench loop; the engine never picks 16 splits, and at ${fullRows} equal rows it runs the grouped kernel, which this table does not time; ${fullRows} rows × ${modelShape().heads} heads = ${fullBlocks} blocks against ${slots} slots; the short context is 128 tokens; the rule needs at least ${minTokens} tokens per split, at most ${maxBlocks} blocks and ${maxSplits} splits`,
 ];
 
 export const splitSteps = steps;

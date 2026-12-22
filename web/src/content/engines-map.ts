@@ -67,6 +67,12 @@ export const engineRows: EngineRow[] = [
     llamacpp: { path: "ggml/src/ggml-cuda/fattn-common.cuh", line: 975, symbol: "flash_attn_combine_results", note: "parallel_blocks is how many blocks share one context; this kernel merges their partial outputs with each block's max and sum." },
   },
   {
+    slug: "grouped-attention",
+    idea: "the query heads of one KV head served from one read",
+    vllm: { path: "vllm/v1/attention/ops/triton_unified_attention.py", line: 295, symbol: "kernel_unified_attention", note: "The grid's second axis is the KV head. A program's BLOCK_M rows are BLOCK_Q query tokens times the num_queries_per_kv heads that share that KV head, so each tile of keys and values it loads serves the whole group." },
+    llamacpp: { path: "ggml/src/ggml-cuda/fattn.cu", line: 211, symbol: "ggml_cuda_flash_attn_ext_mma_f16_switch_ncols2", note: "With grouped-query attention the tensor core kernel puts several query heads of one K/V head into the columns of one tile (ncols2: 2, 4 or 8 for head sizes up to 256), so one load of K and V serves them all. For one decode token on Ada and newer GPUs ggml_cuda_get_best_fattn_kernel still picks the vector kernel, which runs one block per query head, unless the group is larger than 4 and the head size is at least 256 or the context at least 8,192." },
+  },
+  {
     slug: "flash-prefill",
     idea: "attention for many query rows at once, in tiles",
     vllm: { path: "vllm/vllm_flash_attn/flash_attn_interface.py", line: 176, symbol: "flash_attn_varlen_func", note: "vLLM's own build of FlashAttention. Prompt rows and decode rows of one step go into the same varlen call." },

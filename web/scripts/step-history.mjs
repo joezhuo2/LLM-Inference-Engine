@@ -40,7 +40,7 @@ function profile(text) {
   };
 }
 
-const commits = git("log", "--reverse", "--format=%h %ad", "--date=short", "--", eagerFile).trim().split("\n").map((line) => line.split(" "));
+const commits = git("log", "--reverse", "--abbrev=7", "--format=%h %ad", "--date=short", "--", eagerFile).trim().split("\n").map((line) => line.split(" "));
 const stages = commits.flatMap(([commit, date]) => {
   const eager = profile(show(commit, eagerFile));
   if (!eager) return [];

@@ -119,14 +119,20 @@ const steps: StoryStep[] = [
         <p>
           v2 still launches one block per row and query head, which at one row is a fifth of what the GPU holds at once. Cutting
           each context into ranges that run side by side, then merging them, took one row at a long context down to{" "}
-          <span className="text-accent">{about(split8)} µs</span>. The runner picks a split count every step and runs v2 when it picks one.
+          <span className="text-accent">{about(split8)} µs</span>. The runner picks a kernel every step: a split count for a few
+          rows, and v2 when that count is one.
         </p>
         <p>
           The chapter{" "}
           <Link href="/kernels/split-attention" className="link-underline text-accent">
             split attention
           </Link>{" "}
-          has the occupancy measurements, the merge and the CUDA Graphs fix.
+          has the occupancy measurements, the merge and the CUDA Graphs fix. Many rows of similar length go the other way, to
+          fewer blocks: the{" "}
+          <Link href="/kernels/grouped-attention" className="link-underline text-accent">
+            grouped kernel
+          </Link>{" "}
+          gives one block to each row and KV head, so the query heads of a group share one read of its keys and values.
         </p>
       </>
     ),

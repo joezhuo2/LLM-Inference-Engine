@@ -95,3 +95,10 @@ Site name and domain; whether to add privacy-friendly analytics; the exact copy 
 | Toggles | Bars that change with a toggle ease with an ease-in-out curve over 0.7 s (the site ease-out read as a jump), numbers change with NumberFlow. |
 | Story layout | Sticky, with each step's figure animating the kernel at work (see `kernels_plan.md`). |
 | Navigation | Every newly opened page starts at the top (except back/forward and hash links). |
+
+## Decisions since the plan (drafted with Claude, 2026-12-21, for Joe's review)
+
+| Topic | Decision |
+| --- | --- |
+| Timeline | M7 gets the grouped decode attention entry (Dec 21, PR 256) and runs Dec 12 to 21; the landing page's week count can now read thirteen. |
+| Re-measured sweeps | When a results table is measured again with a new kernel, text about an older event reads the side-by-side columns of the kernel it ran with, never the new numbers. |

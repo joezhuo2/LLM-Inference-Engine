@@ -2,7 +2,7 @@
 
 import { chapterNumber } from "@/content/book-order";
 import { createPortal } from "react-dom";
-import { BucketFigure, graphCount, graphMaxBatch, SweepFigure } from "@/components/kernels/cuda-graphs/figures";
+import { BucketFigure, graphCount, graphMaxBatch, groupedGraphs, SweepFigure } from "@/components/kernels/cuda-graphs/figures";
 import { cudaGraphsCaptions, cudaGraphsNumbers, cudaGraphsSteps, ReplayPicker } from "@/components/kernels/cuda-graphs/story";
 import { cudaGraphsAbout, cudaGraphsAboutCaption } from "@/components/kernels/cuda-graphs/about";
 import { cudaGraphs, padding, sweepKnee, sweepOps, sweepPoints } from "@/content/kernels/cuda-graphs";
@@ -36,7 +36,7 @@ const beats: Beat[][] = [
   [flat("Switch eager and graph, pick a batch")],
   [flat(`${padding.rows} rows: padded to ${padding.coarseBucket}, or to ${padding.fineBucket}`)],
   [
-    overview(`${graphCount} graphs: buckets by split counts`),
+    overview(`${graphCount} graphs: buckets by split counts, ${groupedGraphs.length} of them grouped`),
     close("Close up: the 1-row graphs, one per split count", [0.5, 0.04, -0.44], 0.8, 0.3, -18, 40),
     close("The rail: the longest context picks the graph", [0.5, 0.04, 0.02], 0.84, 0.3, 0, 44),
     close("From the side: one graph per bucket against one per split count", [0.5, 0.05, 0.24], 0.8, 0.3, 20, 34),

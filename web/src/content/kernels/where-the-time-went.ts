@@ -1,6 +1,6 @@
 import { goodputSeries, largestGap, loadProvenance, loadRates, loadValue, peakGoodput, ttftTailSeries } from "@/content/results";
 import { ceilings, decodeSteps, launchGaps, loadSlo, modelShape, profilingTable } from "@/lib/data";
-import { sweepOps, sweepPoints } from "./cuda-graphs";
+import { sweepKnee, sweepOpsAt, sweepPoints, sweepWidest } from "./cuda-graphs";
 import { flashLengths, flashLong, flashNumbers, flashPath, flashPaths, flashPerToken, flashProfile, flashShape, flashSystems, flashTokens } from "./flash-prefill";
 import historyJson from "./step-history.json";
 import { type KernelStory, measured } from "./types";
@@ -79,7 +79,8 @@ if (!latest.graphs || latest.graphs.tpot_ms === null) throw new Error(`step-hist
 export const stepStages: StepStage[] = [
   ...landed.flatMap((l) => {
     const h = history.find((x) => x.commit === l.commit);
-    return h && h !== latest ? [stage(h, l.id, l.title, l.what)] : [];
+    if (!h) throw new Error(`step-history.json has no profile for ${l.commit}: ${regenerate}`);
+    return h !== latest ? [stage(h, l.id, l.title, l.what)] : [];
   }),
   stage(latest, "eager", "today's kernels, launched one by one", "the same kernels as the step before, measured again"),
   stage(latest, "graphs", "the same step replayed from a CUDA Graph", "one launch for the whole step", true),
@@ -213,14 +214,10 @@ const sweepAt = (batch: number) => {
   if (!p) throw new Error(`results.md Batch size past 16 has no max batch ${batch}`);
   return p;
 };
-const opsAt = (batch: number) => {
-  const p = sweepOps.find((x) => x.batch === batch);
-  if (!p) throw new Error(`results.md Batch size past 16 has no profile at max batch ${batch}`);
-  return p;
-};
 const loadBatch = 16;
-const widest = sweepOps.reduce((a, b) => (b.share > a.share ? b : a));
-const half = sweepOps.find((x) => x.share >= 40) ?? widest;
+const knee = sweepAt(sweepKnee);
+const kneeOps = sweepOpsAt(sweepKnee);
+const v2At = (column: string) => measured("batch-size-past-16", { "max batch": String(sweepKnee) }, column, 5, "results");
 const gumbel = "sampling-branch-65";
 const cellRuns = (cell: string) => cell.split("/").map((p) => Number(p.trim())).filter(Number.isFinite);
 const gumbelTable = profilingTable(gumbel, 2);
@@ -230,17 +227,22 @@ if (floatRuns.length === 0) throw new Error("profiling.md Sampling: no float var
 
 export const next = {
   loadBatch,
-  kneeBatch: half.batch,
+  kneeBatch: knee.batch,
   throughputAtLoad: sweepAt(loadBatch).graphs,
-  throughputAtKnee: sweepAt(half.batch).graphs,
-  throughputGain: sweepAt(half.batch).graphs / sweepAt(loadBatch).graphs,
+  throughputAtKnee: knee.graphs,
+  throughputGain: knee.graphs / sweepAt(loadBatch).graphs,
   kvPeakBlocks: measured("batch-size-past-16", { "max batch": String(sweepPoints[sweepPoints.length - 1].batch) }, "peak KV blocks", 0, "results"),
   largestBatch: sweepPoints[sweepPoints.length - 1].batch,
-  attentionShare: half.share,
-  attentionUs: opsAt(half.batch).attention,
-  busyUs: opsAt(half.batch).busy,
-  widestShare: widest.share,
-  widestBatch: widest.batch,
+  attentionShare: kneeOps.share,
+  attentionUs: kneeOps.attention,
+  busyUs: kneeOps.busy,
+  v2AttentionShare: v2At("v2 share"),
+  v2AttentionUs: v2At("v2 attention µs"),
+  gemmShare: kneeOps.gemmShare,
+  gemmMs: kneeOps.gemms / 1e3,
+  gemmNearFloorPct: Math.ceil(Math.abs(100 * (kneeOps.gemms / 1e3 / token.floorMs - 1))),
+  widestShare: sweepWidest.share,
+  widestBatch: sweepWidest.batch,
   group: flashShape.group,
   requestedMb: flashProfile.step.requestedMb,
   neededMb: flashProfile.neededMb,
@@ -267,12 +269,12 @@ export const nextItems = [
     value: `${timeFmt(next.throughputGain, 2)}x`,
   },
   {
-    id: "kv",
-    title: "read K and V once per KV head",
-    evidence: `attention is ${timeFmt(next.attentionShare)}% of a ${next.kneeBatch}-row step, and ${timeFmt(next.prefillAttentionPct)}% of a ${flashLong}-token prefill`,
-    moves: `the step at ${next.kneeBatch} rows and more, the first token of a long prompt`,
-    bar: next.attentionShare / 100,
-    value: `${timeFmt(next.attentionShare)}%`,
+    id: "bytes",
+    title: "read fewer weight bytes",
+    evidence: `the GEMMs are ${timeFmt(next.gemmShare)}% of a ${next.kneeBatch}-row step, within ${timeFmt(next.gemmNearFloorPct)}% of one read of the weights`,
+    moves: "the floor itself, at every batch size",
+    bar: next.gemmShare / 100,
+    value: `${timeFmt(next.gemmShare)}%`,
   },
   {
     id: "host",
@@ -312,7 +314,7 @@ export const whereTheTimeWent: KernelStory = {
     { doc: "results", section: "gpu-time-per-op-in-a-decode-step", table: 0, caption: "today's batch-1 decode step, GPU time per op, launched one by one", command: "scripts/profile.sh nsys decode_step --max-batch 1 (run by scripts/reproduce.sh)" },
     { doc: "results", section: "prefill-against-prompt-length", table: 0, caption: "TTFT in ms against prompt tokens, one request per run, median of 3 (min to max)", command: "python scripts/prefill_ttft.py --llama-batched-bench <path> --token-budget 256" },
     { doc: "results", section: "under-load", table: 0, caption: `Poisson arrivals at each rate, medians of the runs; engine runs measured ${load.date} at commit ${load.commit}`, command: "scripts/load_sweep.sh, then scripts/load_report.py" },
-    { doc: "results", section: "batch-size-past-16", table: 0, caption: "all requests submitted at once, twice as many as the max batch, median of 3 runs", command: "scripts/batch_sweep.sh, then scripts/batch_report.py" },
+    { doc: "results", section: "batch-size-past-16", table: 0, caption: "all requests submitted at once, twice as many as the max batch, median of 3 runs, measured again on Dec 21 with the grouped attention kernel", command: "scripts/batch_sweep.sh, then scripts/batch_report.py" },
   ],
   timeline: [],
 };

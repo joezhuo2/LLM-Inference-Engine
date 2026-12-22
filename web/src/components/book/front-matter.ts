@@ -847,7 +847,7 @@ function mapRows(): { rows: MapRow[]; layerTop: number; layerBottom: number } {
   };
   add("token in, its embedding row read", [], false, 92);
   const layerTop = y - 50;
-  for (const op of layerOps) add(op.label, op.slug === "paged-attention" ? ["paged-attention", "attention-v2", "split-attention"] : [op.slug], true);
+  for (const op of layerOps) add(op.label, op.slug === "paged-attention" ? ["paged-attention", "attention-v2", "split-attention", "grouped-attention"] : [op.slug], true);
   const layerBottom = y - 26;
   y += 46;
   add("final RMSNorm", ["add-rmsnorm"]);
