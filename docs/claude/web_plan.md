@@ -104,4 +104,5 @@ Site name and domain; whether to add privacy-friendly analytics; the exact copy 
 | Timeline, V4.1 | Work on DeepSeek V4.1 Flash goes into M7 as long as the engine cannot run it. The GGUF loader entry is Dec 21, PR 257. |
 | Timeline, OLMoE | The wiring entry is Dec 21 in M7, PR 258. A new model gets its own results and accuracy; the TinyLlama tables stay. |
 | Timeline, V4.1 baseline | The llama.cpp entry is Dec 22 in M7, PR 259. |
+| Timeline, scenes | Every entry from Dec 18 on has its own scene, in `scene-figures-m7.tsx`. A new entry gets one too, because an entry without a `scene` keeps showing the previous one. Their numbers come from `timeline-scenes.mjs` or the results tables, and an illustrative part says so in the figure. |
 | Re-measured sweeps | When a results table is measured again with a new kernel, text about an older event reads the side-by-side columns of the kernel it ran with, never the new numbers. |
