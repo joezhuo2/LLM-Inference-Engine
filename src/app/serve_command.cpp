@@ -163,10 +163,11 @@ void add_serve_command(CLI::App& app) {
     CLI::App* cmd = app.add_subcommand(
         "serve", "Serve the OpenAI-compatible chat API, metrics and the step stream over HTTP");
     cmd->add_option("--model", opts->model,
-                    "Model directory with config.json, model.safetensors and tokenizer.model "
+                    "BF16 .gguf file, or model directory with config.json, model.safetensors and "
+                    "tokenizer.model "
                     "or tokenizer.json")
         ->required()
-        ->check(CLI::ExistingDirectory);
+        ->check(CLI::ExistingPath);
     cmd->add_option("--host", opts->host,
                     "Address to listen on; keep the loopback default, the server has no "
                     "authentication")

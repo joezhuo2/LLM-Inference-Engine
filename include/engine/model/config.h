@@ -5,6 +5,8 @@
 
 namespace engine {
 
+class GgufModel;
+
 struct ModelConfig {
     int hidden = 0;
     int layers = 0;
@@ -20,6 +22,9 @@ struct ModelConfig {
     int eos_id = 0;
     bool tie_embeddings = false;
     bool qkv_bias = false;
+    bool qk_norm = false;
+    int experts = 0;
+    int experts_per_token = 0;
 
     int q_dim() const { return heads * head_dim; }
     int kv_dim() const { return kv_heads * head_dim; }
@@ -29,5 +34,9 @@ struct ModelConfig {
 
 ModelConfig parse_config(std::string_view json);
 ModelConfig load_config(const std::filesystem::path& path);
+ModelConfig parse_gguf_config(const GgufModel& model);
+
+bool is_gguf(const std::filesystem::path& model);
+ModelConfig load_model_config(const std::filesystem::path& model);
 
 }  // namespace engine

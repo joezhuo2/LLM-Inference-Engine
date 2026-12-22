@@ -181,3 +181,28 @@ TEST(Config, LoadsTheRealTinyLlamaConfig) {
     EXPECT_EQ(c.vocab, 32000);
     EXPECT_DOUBLE_EQ(c.rms_eps, 1e-5);
 }
+
+TEST(ParseConfig, OlmoeAddsExpertsAndQkNorm) {
+    const std::string text = R"({"model_type": "olmoe", "hidden_size": 2048,
+        "num_hidden_layers": 16, "num_attention_heads": 16, "num_key_value_heads": 16,
+        "intermediate_size": 1024, "vocab_size": 50304, "max_position_embeddings": 4096,
+        "rope_theta": 10000.0, "rms_norm_eps": 1e-05, "eos_token_id": 50279,
+        "clip_qkv": null, "norm_topk_prob": false, "num_experts": 64,
+        "num_experts_per_tok": 8})";
+    const auto c = engine::parse_config(text);
+    EXPECT_EQ(c.experts, 64);
+    EXPECT_EQ(c.experts_per_token, 8);
+    EXPECT_TRUE(c.qk_norm);
+    EXPECT_FALSE(c.qkv_bias);
+    EXPECT_EQ(c.bos_id, 50279);
+    for (const auto& [from, to] : std::vector<std::pair<std::string, std::string>>{
+             {R"("clip_qkv": null)", R"("clip_qkv": 8.0)"},
+             {R"("norm_topk_prob": false)", R"("norm_topk_prob": true)"},
+             {R"("num_experts": 64)", R"("num_experts": 0)"},
+             {R"("num_experts": 64)", R"("num_experts": 7)"},
+             {R"("num_experts_per_tok": 8)", R"("num_experts_per_tok": 0)"}}) {
+        std::string changed = text;
+        changed.replace(changed.find(from), from.size(), to);
+        EXPECT_THROW(engine::parse_config(changed), std::runtime_error) << to;
+    }
+}

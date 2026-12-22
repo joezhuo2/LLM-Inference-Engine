@@ -95,18 +95,38 @@ WeightLayout plan_weight_layout(const ModelConfig& c, const SafetensorsHeader& h
             p.copy(pre + "self_attn.v_proj.bias", {kv}, l.bqkv.offset + uint64_t(d + kv) * size);
         }
 
+        if (c.qk_norm) {
+            l.q_norm = p.region({d});
+            p.copy(pre + "self_attn.q_norm.weight", {d}, l.q_norm.offset);
+            l.k_norm = p.region({kv});
+            p.copy(pre + "self_attn.k_norm.weight", {kv}, l.k_norm.offset);
+        }
+
         l.wo = p.region({d, d});
         p.copy(pre + "self_attn.o_proj.weight", {d, d}, l.wo.offset);
 
         l.ln2 = p.region({d});
         p.copy(pre + "post_attention_layernorm.weight", {d}, l.ln2.offset);
 
-        l.wgu = p.region({2 * ff, d});
-        p.copy(pre + "mlp.gate_proj.weight", {ff, d}, l.wgu.offset);
-        p.copy(pre + "mlp.up_proj.weight", {ff, d}, l.wgu.offset + uint64_t(ff) * row);
-
-        l.wdown = p.region({d, ff});
-        p.copy(pre + "mlp.down_proj.weight", {d, ff}, l.wdown.offset);
+        const auto mlp = [&](const std::string& name) {
+            ExpertLayout e;
+            e.wgu = p.region({2 * ff, d});
+            p.copy(name + "gate_proj.weight", {ff, d}, e.wgu.offset);
+            p.copy(name + "up_proj.weight", {ff, d}, e.wgu.offset + uint64_t(ff) * row);
+            e.wdown = p.region({d, ff});
+            p.copy(name + "down_proj.weight", {d, ff}, e.wdown.offset);
+            return e;
+        };
+        if (c.experts == 0) {
+            const ExpertLayout e = mlp(pre + "mlp.");
+            l.wgu = e.wgu;
+            l.wdown = e.wdown;
+            continue;
+        }
+        l.router = p.region({c.experts, d});
+        p.copy(pre + "mlp.gate.weight", {c.experts, d}, l.router.offset);
+        for (int e = 0; e < c.experts; ++e)
+            l.experts.push_back(mlp(pre + "mlp.experts." + std::to_string(e) + "."));
     }
 
     w.final_norm = p.region({d});

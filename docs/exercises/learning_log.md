@@ -2722,3 +2722,9 @@
 
 - **byte values that never occur in UTF-8** => 
 - **the GPT-2 pre-tokenizer split** => 
+
+### Loading it
+
+- **llama.cpp's rotary permutation of Q and K** => 
+- **merged expert tensors (`ffn_*_exps`)** => 
+- **QK-norm** => 
