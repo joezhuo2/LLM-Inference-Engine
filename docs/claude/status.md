@@ -542,7 +542,7 @@ Open:
 
 ## Snapshot, 2026-12-21: GGUF loader (#243) and the V4.1 baseline script (#255), worktree `llm-inference-engine-gguf`
 
-Branch `loader/gguf`, not merged at the time of writing.
+PR #257, branch `loader/gguf`, opened and merged by Claude at Joe's request.
 
 - #243 is done for text: `GgufModel`, `parse_deepseek_config`, `Tokenizer(const GgufModel&)`, `ChatTemplate::deepseek41`. Checked against the real 304 GB file: 1,043 tensors against llama.cpp's gguf-py (type, shape, file, offset, size, first 16 bytes), 5,042 tokenizer cases against DeepSeek's `tokenizer.json`, 128 prompts against the file's own template. The 64 of those prompts that ask for a reply were also compared once with DeepSeek's `encoding.py`, with no difference.
 - The GGUF marks `<｜System｜>`, `<｜User｜>` and `<｜Assistant｜>` as control tokens and Hugging Face does not, so the engine's `decode` drops them and Hugging Face's prints them. Encoding is the same.
