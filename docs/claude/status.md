@@ -539,3 +539,16 @@ Open:
 - The GEMMs are 76% of a 64-row step and near the weight-read floor: FP8 weights (#104) is the next lever for the step; host overhead (#122) next for TPOT.
 - Joe has not read the Part B wiring line by line; his `docs/learning/` note for the kernel is not written.
 - Qwen2.5 was not benchmarked end to end with the grouped kernel (only its shape in the micro-benchmark).
+
+## Snapshot, 2026-12-21: GGUF loader (#243) and the V4.1 baseline script (#255), worktree `llm-inference-engine-gguf`
+
+Branch `loader/gguf`, not merged at the time of writing.
+
+- #243 is done for text: `GgufModel`, `parse_deepseek_config`, `Tokenizer(const GgufModel&)`, `ChatTemplate::deepseek41`. Checked against the real 304 GB file: 1,043 tensors against llama.cpp's gguf-py (type, shape, file, offset, size, first 16 bytes), 5,042 tokenizer cases against DeepSeek's `tokenizer.json`, 128 prompts against the file's own template. The 64 of those prompts that ask for a reply were also compared once with DeepSeek's `encoding.py`, with no difference.
+- The GGUF marks `<｜System｜>`, `<｜User｜>` and `<｜Assistant｜>` as control tokens and Hugging Face does not, so the engine's `decode` drops them and Hugging Face's prints them. Encoding is the same.
+- `compress_ratios` has 43 entries for 40 layers; the last 3 belong to the draft layers and are dropped.
+- No command loads a GGUF yet: `engine generate` and `engine serve` still take a safetensors directory. The runner is #253.
+
+Open:
+- #255 has a script and a llama.cpp build but no run on the real model: it needs an idle laptop. Command in `reproduce.md`.
+- Tools, images and reasoning text of earlier turns are not in the prompt format.

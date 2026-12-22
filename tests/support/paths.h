@@ -16,6 +16,11 @@ inline std::filesystem::path qwen_dir() {
     return ENGINE_QWEN_DIR;
 }
 
+inline std::filesystem::path v41_gguf() {
+    if (const char* env = std::getenv("ENGINE_V41_GGUF")) return env;
+    return ENGINE_V41_GGUF;
+}
+
 inline std::filesystem::path golden_dir() {
     if (const char* env = std::getenv("ENGINE_GOLDEN_DIR")) return env;
     return ENGINE_GOLDEN_DIR;

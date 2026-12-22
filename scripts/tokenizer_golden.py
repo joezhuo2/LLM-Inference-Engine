@@ -44,10 +44,15 @@ HAND_WRITTEN = [
     "a \n\n  b\t\n c  ",
     "<|im_start|>user\nHi<|im_end|>\n<|endoftext|>",
     "<|im_start <|im_end|><|im_end|>> <tool_call>{}</tool_call>",
+    "<｜begin▁of▁sentence｜><｜System｜>Be brief.<｜User｜>Hi<｜Assistant｜><think>hm</think>Hey<｜end▁of▁sentence｜>",
+    "カタカナ・ひらがな゠漢字ー゛x 東京2025年 か\u3099",
+    "#include <a.h> $x_y @joe a.b.C --flag 'tis _x_ ((a))",
+    "a\u200db \u0301x \u0000\u0001y \ue000z \u200d\u200d 1\u0301",
 ]
 
 ALPHABET = list("abcdefgh XYZ.,;:!?<>|/\\\n\t'\"0123456789") + ["</s>", "<s>", "<unk>", "é", "日", "🙂", "  "]
 ALPHABET += ["e\u0301", "\u00a0", "\u3000", "\u0663", "\u00bd", "\r\n", "\n\n", "'ll", "'S", "\u0939\u093f", "<|im_end|>", "\ufb01"]
+ALPHABET += ["カ", "・", "゠", "\u3099", "漢字", "\u200d", "\u0301", "\u0001", "_", "$", "<think>", "<｜User｜>", "｜DSML｜"]
 
 
 def fuzz_strings(count: int, seed: int) -> list[str]:
