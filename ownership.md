@@ -75,3 +75,4 @@ Everything below has landed unless its row says stub.
 | `gemm_quant` (Q8_0, Q2_K, Q3_K, Q4_K, Q5_K) | C | stub, spec and tests by Claude; not written yet |
 | `Scheduler::schedule_ahead` | C | stub, spec and tests by Claude; not written yet |
 | `patch_token_ids` | C | stub, spec and tests by Claude; not written yet |
+| `compress_kv`, `index_scores`, `top_blocks`, `top_rows`, `sparse_attention` | C | stub, spec and tests by Claude; not written yet |

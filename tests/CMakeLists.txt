@@ -136,6 +136,7 @@ if(ENGINE_CUDA)
     todo/gpu/test_gemm_quant.cpp
     todo/gpu/test_olmoe.cpp
     todo/gpu/test_patch_token_ids.cpp
+    todo/gpu/test_sparse_attention.cpp
   )
   target_include_directories(todo_gpu_tests PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
   target_compile_definitions(todo_gpu_tests PRIVATE ${ENGINE_TEST_DEFINITIONS})
