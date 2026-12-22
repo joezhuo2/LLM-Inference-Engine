@@ -2702,3 +2702,10 @@
 - **GGUF metadata and tensor table (typed keys, relative offsets, alignment)** => 
 - **split GGUF files (`split.no`, `split.count`)** => 
 - **quantized block (elements per block, bytes per block, super-blocks of 256)** => 
+
+### The V4.1 config
+
+- **mixture of experts (experts per token, shared expert, gating function)** => 
+- **low-rank query and output projections** => 
+- **sliding window and compressed KV layers** => 
+- **YaRN rope scaling** => 
