@@ -717,6 +717,14 @@ export const milestones: Milestone[] = [
         text: "OLMoE is a mixture of experts small enough to learn on: 64 small MLPs per layer, of which a token uses eight. The engine now loads it, reads its tokenizer, and sorts the tokens of a batch by expert so that each expert runs one matrix product over all its tokens. Three kernels are still to be written by hand: picking the experts, gathering their tokens, and adding the results back together. Until then no such model runs. The real one also has to wait for compressed weights, since it needs 13.8 GB and the laptop's GPU has 8.",
         metric: { kind: "value", value: "36", label: "tests waiting for the three kernels" },
       },
+      {
+        date: "Dec 22",
+        prs: [],
+        branch: "bench/llamacpp-v41",
+        title: "A 304 GB model at one token per second",
+        text: "Before writing a runner for DeepSeek V4.1 Flash, llama.cpp sets the bar on the same laptop: about one token per second, with most experts read from disk as they are needed. A 1 GB cache of experts on the GPU makes the difference; without it the speed is 0.15 tokens per second. The tokens it picks for five fixed prompts are saved, so the engine's own runner can be checked against them.",
+        metric: { kind: "value", value: "1.0 tok/s", label: "llama.cpp on DeepSeek V4.1 Flash, 8 GB GPU, short prompts" },
+      },
     ],
   },
 ];
