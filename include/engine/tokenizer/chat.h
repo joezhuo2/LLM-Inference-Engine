@@ -10,7 +10,7 @@ struct ChatMessage {
     std::string content;
 };
 
-enum class ChatTemplate { zephyr, chatml, deepseek41 };
+enum class ChatTemplate { zephyr, chatml, deepseek41, olmoe };
 
 struct ChatOptions {
     bool thinking = true;

@@ -16,6 +16,20 @@ void require_role(const ChatMessage& m) {
         throw std::invalid_argument("chat: unsupported role '" + m.role + "'");
 }
 
+std::string olmoe_prompt(std::span<const ChatMessage> messages, bool add_generation_prompt) {
+    const std::string end = "|||IP_ADDRESS|||";
+    std::string out = end;
+    for (size_t i = 0; i < messages.size(); ++i) {
+        const ChatMessage& m = messages[i];
+        require_role(m);
+        out += "<|" + m.role + "|>\n" + m.content;
+        if (m.role == "assistant") out += end;
+        if (m.role != "assistant" || i + 1 < messages.size()) out += "\n";
+    }
+    if (add_generation_prompt) out += "<|assistant|>\n";
+    return out;
+}
+
 std::string deepseek41_prompt(std::span<const ChatMessage> messages, bool add_generation_prompt,
                               ChatOptions options) {
     if (options.reasoning_effort < 1 || options.reasoning_effort > 100)
@@ -64,6 +78,7 @@ std::string chat_prompt(std::span<const ChatMessage> messages, bool add_generati
     if (messages.empty()) return {};
     if (format == ChatTemplate::deepseek41)
         return deepseek41_prompt(messages, add_generation_prompt, options);
+    if (format == ChatTemplate::olmoe) return olmoe_prompt(messages, add_generation_prompt);
     const bool chatml = format == ChatTemplate::chatml;
     const std::string open = chatml ? "<|im_start|>" : "<|";
     const std::string header_end = chatml ? "\n" : "|>\n";

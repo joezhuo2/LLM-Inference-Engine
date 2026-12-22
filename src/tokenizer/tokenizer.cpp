@@ -21,12 +21,20 @@ namespace {
 }  // namespace
 
 Tokenizer::Tokenizer(const std::filesystem::path& file) {
+    if (file.extension() == ".gguf") {
+        *this = Tokenizer(GgufModel(file));
+        return;
+    }
     if (file.extension() == ".json") {
         bpe_ = std::make_unique<BpeTokenizer>(file);
         vocab_size_ = bpe_->vocab_size();
         unk_id_ = bos_id_ = -1;
         eos_id_ = bpe_->eos_id();
         chat_template_ = ChatTemplate::chatml;
+        if (bpe_->split() == BpeSplit::gpt2) {
+            bos_id_ = eos_id_;
+            chat_template_ = ChatTemplate::olmoe;
+        }
         return;
     }
     sp_ = std::make_unique<sentencepiece::SentencePieceProcessor>();
@@ -49,10 +57,13 @@ Tokenizer::Tokenizer(const GgufModel& model)
       vocab_size_(bpe_->vocab_size()),
       unk_id_(-1),
       eos_id_(bpe_->eos_id()),
-      chat_template_(ChatTemplate::deepseek41) {
+      chat_template_(bpe_->split() == BpeSplit::gpt2 ? ChatTemplate::olmoe
+                                                     : ChatTemplate::deepseek41) {
     const GgufMetadata& m = model.metadata();
-    if (m.get<std::string_view>("general.architecture") != "deepseek41")
-        fail("only GGUF files of the architecture 'deepseek41' are supported");
+    const auto architecture = m.get<std::string_view>("general.architecture");
+    if (architecture != (bpe_->split() == BpeSplit::gpt2 ? "olmoe" : "deepseek41"))
+        fail("the GGUF tokenizer does not belong to the architecture '" +
+             std::string(architecture) + "'");
     const auto bos = m.get<int64_t>("tokenizer.ggml.bos_token_id");
     if (bos < 0 || bos >= vocab_size_) fail("the GGUF start token is outside the vocabulary");
     bos_id_ = int32_t(bos);
@@ -115,6 +126,7 @@ std::string Tokenizer::decode(std::span<const int32_t> ids) const {
 }
 
 std::filesystem::path tokenizer_file(const std::filesystem::path& model_dir) {
+    if (model_dir.extension() == ".gguf") return model_dir;
     const auto sentencepiece = model_dir / "tokenizer.model";
     return std::filesystem::exists(sentencepiece) ? sentencepiece : model_dir / "tokenizer.json";
 }

@@ -16,6 +16,10 @@ inline std::filesystem::path qwen_dir() {
     return ENGINE_QWEN_DIR;
 }
 
+inline std::filesystem::path models_dir() {
+    return qwen_dir().parent_path();
+}
+
 inline std::filesystem::path v41_gguf() {
     if (const char* env = std::getenv("ENGINE_V41_GGUF")) return env;
     return ENGINE_V41_GGUF;
@@ -44,6 +48,10 @@ inline TestModel tinyllama_model() {
 
 inline TestModel qwen_model() {
     return {"Qwen", qwen_dir(), golden_dir() / "qwen", 0.975, 0.1, 0.08, 2};
+}
+
+inline TestModel tiny_olmoe_model() {
+    return {"TinyOlmoe", models_dir() / "tiny-olmoe", golden_dir() / "olmoe", 0.9, 0.05, 0.05, 1};
 }
 
 }  // namespace engine::test

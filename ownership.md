@@ -41,6 +41,7 @@ Everything below has landed unless its row says stub.
 | --- | --- | --- |
 | Tokenizer wrapper, byte-level BPE tokenizer and chat templates | A | Claude |
 | GGUF header parser and split loader, DeepSeek V4.1 config, tokenizer from GGUF metadata and prompt format, llama.cpp baseline script for V4.1 | A | Claude |
+| OLMoE: tokenizer, prompt format, tiny random checkpoint, config and weight layout, loading BF16 GGUF files | A | Claude |
 | Second model (Qwen2.5): config, tied embeddings, QKV bias in the weight layout | A | Claude |
 | `naive::broadcast_row` and the bias argument of `gemm` | B | Claude; landed before Joe's line-by-line review |
 | Attention scores kept in FP32 in `paged_attention_decode_v2`, `paged_attention_decode_split` and `flash_attention_prefill` | C | written by Claude at Joe's request; the kernels are Joe's |

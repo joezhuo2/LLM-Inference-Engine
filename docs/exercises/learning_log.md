@@ -2715,3 +2715,10 @@
 - **pre-tokenizer as a sequence of splits** => 
 - **control tokens against user-defined tokens** => 
 - **reasoning effort in the prompt** => 
+
+## OLMoE and mixture of experts (Branch 170)
+
+### Its tokenizer
+
+- **byte values that never occur in UTF-8** => 
+- **the GPT-2 pre-tokenizer split** => 

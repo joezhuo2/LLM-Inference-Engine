@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## model/olmoe
+
+- Part A: `Tokenizer` reads OLMoE's `tokenizer.json` and its GGUF (the GPT-2 split, NFC, added tokens that are runs of spaces), and `chat_prompt` writes its prompt format (#233). A vocabulary may now lack the 13 bytes that never occur in UTF-8, as OLMoE's does. `scripts/make_tiny_olmoe.py` writes a small OLMoE checkpoint with random weights and the real tokenizer, and `scripts/dump_reference.py` dumps mixture-of-experts models.
+
 ## loader/gguf
 
 - Part A: `scripts/setup_llamacpp.sh` takes its build targets from `LLAMA_TARGETS` and its job count from `JOBS`, and `scripts/baseline_v41.py` runs llama.cpp's server on DeepSeek V4.1 Flash (#255): greedy tokens for five fixed prompts, two of them longer than the 128-token window, with the time to the first token, tokens per second, disk reads and peak memory. The run on the real model is still to do, on an idle laptop.

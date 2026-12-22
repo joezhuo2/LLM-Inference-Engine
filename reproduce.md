@@ -83,7 +83,18 @@ V41=models/DeepSeek-V4.1-Flash-1214-Uncensored-Q2_K-Fast/DeepSeek-V4.1-Flash-121
 ~/.venvs/llmie/bin/python scripts/tokenizer_golden.py --model models/deepseek-v4.1-flash-hf --out tests/golden/v41/tokenizer.json
 ```
 
-The llama.cpp baseline on that model saves greedy tokens for five fixed prompts with the time to the first token, tokens per second, disk reads and peak memory. It takes most of the laptop's memory and disk bandwidth, so run it with everything else closed:
+The mixture-of-experts tests use a small OLMoE checkpoint with random weights, because the real one needs 13.8 GB in BF16. Its config and tokenizer come from OLMoE-1B-7B-0125-Instruct; without the files those tests skip, and the two whole-model tests also need the three kernels of `src/kernels/experts.cu`:
+
+```bash
+HF=models/olmoe-1b-7b-0125-instruct-hf
+~/.venvs/llmie/bin/hf download allenai/OLMoE-1B-7B-0125-Instruct config.json tokenizer.json tokenizer_config.json --local-dir $HF
+~/.venvs/llmie/bin/python scripts/make_tiny_olmoe.py --config-from $HF --out models/tiny-olmoe
+~/.venvs/llmie/bin/python ~/.cache/llmie/llama.cpp-v41/convert_hf_to_gguf.py models/tiny-olmoe --outtype bf16 --outfile models/tiny-olmoe-bf16.gguf
+~/.venvs/llmie/bin/python scripts/tokenizer_golden.py --model models/tiny-olmoe --out tests/golden/olmoe/tokenizer.json
+~/.venvs/llmie/bin/python scripts/dump_reference.py --model models/tiny-olmoe --out tests/golden/olmoe/reference
+```
+
+The llama.cpp baseline on V4.1 Flash saves greedy tokens for five fixed prompts with the time to the first token, tokens per second, disk reads and peak memory. It takes most of the laptop's memory and disk bandwidth, so run it with everything else closed:
 
 ```bash
 ~/.venvs/llmie/bin/python scripts/baseline_v41.py --model $V41 --out results/llamacpp_v41.json

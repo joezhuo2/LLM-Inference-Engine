@@ -14,7 +14,7 @@ namespace engine {
 
 class GgufModel;
 
-enum class BpeSplit { qwen, deepseek };
+enum class BpeSplit { qwen, deepseek, gpt2 };
 
 std::vector<std::string_view> split_for_bpe(std::string_view text, BpeSplit split = BpeSplit::qwen);
 std::string replace_invalid_utf8(std::string_view bytes);
@@ -29,6 +29,7 @@ public:
 
     int32_t vocab_size() const { return int32_t(pieces_.size()); }
     int32_t eos_id() const { return eos_id_; }
+    BpeSplit split() const { return split_; }
 
 private:
     struct Merge {
