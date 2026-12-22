@@ -11,6 +11,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: the entry on opening the 304 GB model has its own scene: the model beside the GPU's memory to scale, the headers read from its 7 files, and only the pages of a touched weight leaving the disk (illustrative).
 - Part A: the OLMoE entry has its own scene: token rows sorted by expert, one product per expert, and the three kernels still to be written marked (illustrative picks).
 - Part A: the V4.1 baseline entry has its own scene: 6 of a layer's 384 experts per token, some in the cache on the GPU and the rest read from disk, with the measured speed with and without the cache.
+- Part A: `docs/claude/web_plan.md` records the timeline scenes of the entries from Dec 18 on.
 
 ## sched/expert-passes
 
