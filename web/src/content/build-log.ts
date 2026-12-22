@@ -1,5 +1,5 @@
 import { measured as tableValue } from "@/content/kernels/types";
-import { cellNumber, embeddingLaunch, environment, graphRule, medianOf, modelShape, profilingTable } from "@/lib/data";
+import { cellNumber, embeddingLaunch, environment, graphRule, medianOf, modelShape, profilingTable, timelineScenes } from "@/lib/data";
 import { more as specMore, spec, specFmt } from "./kernels/speculative-decoding";
 import { shardedForward } from "./kernels/tensor-parallelism";
 import { pcFmt, prefix } from "./kernels/prefix-caching";
@@ -18,7 +18,7 @@ export type Entry = {
   title: string;
   text: string;
   metric?: Metric;
-  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost";
+  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost" | "soak";
 };
 
 export type Milestone = { id: string; name: string; dates: string; goal: string; entries: Entry[] };
@@ -113,6 +113,9 @@ const grouped = groupedAt(wide);
 const shape = modelShape();
 const groupSize = shape.heads / shape.kv_heads;
 const groupedRows = graphRule().grouped_ratio;
+
+const facts = timelineScenes();
+export const soakScene = { sent: facts.soak.sent, finished: facts.soak.finished, quit: facts.soak.quit, rejected: facts.soak.rejected, failed: facts.soak.failed, blocksLeft: facts.soak.blocks_left, maxQueue: facts.soak.max_queue, rss: facts.soak.rss, bursts: facts.soak.bursts, burst: facts.soak.burst, length: `${facts.soak.hours} h ${facts.soak.minutes} min` };
 
 export const lookup = embeddingLaunch();
 
@@ -696,6 +699,7 @@ export const milestones: Milestone[] = [
         date: "Dec 18",
         prs: [242],
         branch: "server/hardening",
+        scene: "soak",
         title: "Nearly four hours of clients that walk away",
         text: `A server also has to survive its clients. A client that gives up now frees its request at the next step, also when it was not streaming; before, the engine wrote the whole answer for nobody. Past 256 waiting requests a new one is told to come back later instead of joining a queue without end, and Prometheus can read the metrics. Then 3 hours and 42 minutes of real chat traffic: ${whole(soak("requests sent"))} requests, ${whole(soak("left by the client"))} of them abandoned midway, with a burst of 400 every 15 minutes that got ${whole(soak("refused with 429"))} turned away. No block of the cache stayed behind, and the server's memory ended ${(soakMemory("at the end") - soakMemory("after 10 minutes")).toFixed(1)} MiB above where it was after ten minutes.`,
         metric: { kind: "value", value: `${soak("failed")} failed`, label: `of ${whole(soak("requests sent"))} chat requests, with none preempted` },
