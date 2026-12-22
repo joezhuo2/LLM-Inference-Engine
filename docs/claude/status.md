@@ -568,7 +568,7 @@ Open:
 
 ## Snapshot, 2026-12-22: V4.1 baseline measured (#255), worktree `llm-inference-engine-v41`
 
-Branch `bench/llamacpp-v41`. llama.cpp gives sensible text on the 304 GB file at about 1 token per second; numbers and settings in `baselines.md`.
+PR #259, branch `bench/llamacpp-v41`, opened and merged by Claude at Joe's request. llama.cpp gives sensible text on the 304 GB file at about 1 token per second; numbers and settings in `baselines.md`.
 
 - `--moe-cache-fit` gives up on an 8 GB GPU and falls back to 0.08 tokens/s without failing. Pass the cache size by hand.
 - WSL's page cache can grow to 24 GB, so the run needs a memory cap (`systemd-run`, in `reproduce.md`). Pages that an earlier run left cached do not count towards the next run's cap.
