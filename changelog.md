@@ -9,7 +9,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: the config parser and the weight layout cover OLMoE: the router, every expert, and the norms on queries and keys.
 - Part C stub: `route_topk`, `gather_rows` and `combine_experts` (`include/engine/kernels/experts.h`), the three kernels a mixture-of-experts layer needs (#233), with their specs in `src/kernels/experts.cu` and 36 tests in `tests/todo/gpu/`, for Joe to write. Until then no mixture-of-experts model runs.
 - Part B: `ModelRunner` and `PagedRunner` run OLMoE's layers (#233): `normalize_qk` for the queries and keys, and `ExpertMlp`, which sorts the chosen token rows by expert on the host (`plan_experts`) and runs one GEMM per expert that has rows. The sort needs the ids on the host in every layer, so CUDA Graphs refuse these models. The path stops at Joe's stubs until they are written.
-- Part A: the site's timeline gets the OLMoE wiring in M7, and the glossary says which GGUF files the engine runs.
+- Part A: the site's timeline gets the OLMoE wiring (#258) in M7, and the glossary says which GGUF files the engine runs.
 
 ## loader/gguf
 
