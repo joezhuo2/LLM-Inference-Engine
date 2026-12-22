@@ -5,13 +5,13 @@ import { createElement, useRef, useState } from "react";
 import { ChunkedFigure } from "@/components/chunked-scene";
 import { GemmTilesFigure, GpuFloorplan, ReductionRaceFigure } from "@/components/gpu-floorplan";
 import { BucketsFigure, GenerateFigure, RankFigure, RooflineFigure, RoundedScoresFigure, SampleFigure, ShardsFigure, SpeculateFigure, SweepFigure, TokenizeFigure } from "@/components/scene-figures";
-import { CostFigure, ExpertsFigure, GroupedFigure, MappedFigure, SoakFigure } from "@/components/scene-figures-m7";
+import { CostFigure, ExpertsFigure, GroupedFigure, MappedFigure, SoakFigure, StreamedFigure } from "@/components/scene-figures-m7";
 import { LookupScene } from "@/components/kernels/embedding-lookup";
 import { TileSweepFigure } from "@/components/kernels/flash-prefill/figures";
 import { TablesFigure } from "@/components/kernels/prefix-caching/figures";
 import { useActiveStep } from "@/components/kernels/use-active-step";
 import { Scramble } from "@/components/scramble";
-import { bucketScene, costScene, type Entry, expertsScene, groupedScene, lookup, mappedScene, type Metric, type Milestone, milestones, rankScene, repoUrl, soakScene, sweepScene, tilesScene } from "@/content/build-log";
+import { bucketScene, costScene, type Entry, expertsScene, groupedScene, lookup, mappedScene, type Metric, type Milestone, milestones, rankScene, repoUrl, soakScene, streamedScene, sweepScene, tilesScene } from "@/content/build-log";
 import { flashShape } from "@/content/kernels/flash-prefill";
 import { spec } from "@/content/kernels/speculative-decoding";
 import { usePrefersReducedMotion } from "@/lib/reduced-motion";
@@ -53,6 +53,7 @@ const captions: Record<Scene | "idle", string> = {
   grouped: `${groupedScene.groupSize} query heads use the same keys and values. In v2 every head's block reads them itself; the grouped kernel reads each tile once into shared memory and its ${groupedScene.groupSize} warps score from that copy.`,
   mapped: `Opening the model reads only the headers of its ${mappedScene.files} files. The weights are mapped, so the pages of a weight leave the disk when something touches it, and the rest stay there.`,
   experts: `Tokens are sorted by the experts they picked, so each expert runs one matrix product over all its rows. OLMoE has ${expertsScene.experts} experts a layer and a token uses ${expertsScene.perToken}; the picks drawn here are illustrative.`,
+  streamed: `A token uses ${streamedScene.perToken} of the ${streamedScene.experts} experts in a layer. llama.cpp keeps some in a cache on the GPU and reads the others from disk, which sets the speed.`,
   warps: "Warps read the KV blocks a chunk at a time with a running max and sum in registers, so shared memory never holds the whole context.",
 };
 
@@ -60,7 +61,7 @@ function TilesScene() {
   return <TileSweepFigure mode="kernel" tile={flashShape.tile} warps={flashShape.warps} />;
 }
 
-const figures = { reduce: ReductionRaceFigure, gemm: GemmTilesFigure, tokenize: TokenizeFigure, generate: GenerateFigure, sample: SampleFigure, roofline: RooflineFigure, chunked: ChunkedFigure, buckets: BucketsFigure, sweep: SweepFigure, lookup: LookupScene, tiles: TilesScene, speculate: SpeculateFigure, rank: RankFigure, shards: ShardsFigure, prefix: TablesFigure, rounded: RoundedScoresFigure, cost: CostFigure, soak: SoakFigure, grouped: GroupedFigure, mapped: MappedFigure, experts: ExpertsFigure };
+const figures = { reduce: ReductionRaceFigure, gemm: GemmTilesFigure, tokenize: TokenizeFigure, generate: GenerateFigure, sample: SampleFigure, roofline: RooflineFigure, chunked: ChunkedFigure, buckets: BucketsFigure, sweep: SweepFigure, lookup: LookupScene, tiles: TilesScene, speculate: SpeculateFigure, rank: RankFigure, shards: ShardsFigure, prefix: TablesFigure, rounded: RoundedScoresFigure, cost: CostFigure, soak: SoakFigure, grouped: GroupedFigure, mapped: MappedFigure, experts: ExpertsFigure, streamed: StreamedFigure };
 
 const isStandalone = (s: Scene | "idle"): s is keyof typeof figures => s in figures;
 

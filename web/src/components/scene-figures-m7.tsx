@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { Frame, Label } from "@/components/kernels/frame";
 import { useLoop } from "@/components/kernels/loop";
 import { Key } from "@/components/scene-figures";
-import { costScene, expertsScene, groupedScene, mappedScene, soakScene } from "@/content/build-log";
+import { costScene, expertsScene, groupedScene, mappedScene, soakScene, streamedScene } from "@/content/build-log";
 
 const count = (n: number) => n.toLocaleString("en-US");
 const indices = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -338,6 +338,79 @@ export function ExpertsFigure() {
       <rect x={20} y={344} width={18} height={12} rx={2} strokeDasharray="4 3" className="fill-warn/5 stroke-warn" />
       <Key size={12} x={46} y={355} className="fill-warn">the three kernels still to be written by hand</Key>
       <Label x={20} y={388}>{`illustrative picks: OLMoE has ${experts} experts a layer and a token picks ${perToken}`}</Label>
+    </Frame>
+  );
+}
+
+const gridCols = 48;
+const gridPitch = 520 / gridCols;
+const streamedTokens = [
+  { from: 0.04, to: 0.32, stride: 61, start: 17 },
+  { from: 0.34, to: 0.62, stride: 67, start: 5 },
+  { from: 0.64, to: 0.94, stride: 59, start: 38 },
+];
+
+export function StreamedFigure() {
+  const { on, move, grow } = useLoop(15);
+  const { experts, perToken, gb, cacheMib, without, cached, readGib, replyTokens } = streamedScene;
+  const hits = Math.floor(perToken / 3);
+  const bars = [
+    { name: "no cache", v: without, tone: "fill-baseline", text: "fill-text" },
+    { name: `${count(cacheMib)} MiB cache`, v: cached, tone: "fill-accent", text: "fill-accent" },
+  ];
+  return (
+    <Frame label={`One layer has ${experts} experts and a token uses ${perToken}. A few of them are already in a ${count(cacheMib)} MiB cache on the GPU; the others are read from the ${gb} GB on disk first. llama.cpp writes ${without} tokens per second without the cache and ${cached} with it, and read ${readGib.toFixed(0)} GiB from disk for one ${replyTokens}-token answer`}>
+      <Key x={20} y={22}>{`one layer: ${experts} experts, a token uses ${perToken}`}</Key>
+      {indices(experts).map((i) => (
+        <rect key={i} x={20 + (i % gridCols) * gridPitch} y={32 + Math.floor(i / gridCols) * 11} width={gridPitch - 2} height={9} rx={1} className="fill-baseline/30" />
+      ))}
+      <rect x={20} y={148} width={190} height={50} rx={4} className="fill-warn/10 stroke-warn" />
+      <Key x={32} y={169}>disk</Key>
+      <Key size={12} x={32} y={187}>{`${gb} GB, all experts`}</Key>
+      <rect x={350} y={148} width={190} height={50} rx={4} className="fill-accent/10 stroke-accent" />
+      <Key x={362} y={169}>cache on the GPU</Key>
+      <Key size={12} x={362} y={187}>{`${count(cacheMib)} MiB, a few experts`}</Key>
+      <line x1={214} x2={346} y1={173} y2={173} strokeDasharray="3 4" className="stroke-muted" />
+      {streamedTokens.map((t, k) => {
+        const last = k === streamedTokens.length - 1;
+        return (
+          <g key={k}>
+            <motion.g {...on(t.from, t.to, last)}>
+              <Key x={540} y={22} anchor="end" className="fill-accent">{`token ${k + 1}`}</Key>
+              {indices(perToken).map((i) => {
+                const e = (t.start + i * t.stride) % experts;
+                return <rect key={i} x={19 + (e % gridCols) * gridPitch} y={31 + Math.floor(e / gridCols) * 11} width={gridPitch} height={11} rx={1} className={i < hits ? "fill-accent" : "fill-warn"} />;
+              })}
+            </motion.g>
+            {indices(perToken - hits).map((i) => (
+              <motion.rect key={i} x={216} y={168} width={10} height={10} rx={1} className="fill-warn" {...move(t.from + 0.04 + i * 0.03, t.from + 0.13 + i * 0.03, 118, 0, false)} />
+            ))}
+          </g>
+        );
+      })}
+      <rect x={20} y={212} width={10} height={10} rx={1} className="fill-warn" />
+      <Key size={12} x={36} y={222}>read from disk first</Key>
+      <rect x={350} y={212} width={10} height={10} rx={1} className="fill-accent" />
+      <Key size={12} x={366} y={222}>already on the GPU</Key>
+      <Key x={20} y={260}>tokens per second in llama.cpp, measured</Key>
+      {bars.map((b, k) => {
+        const y = 270 + k * 26;
+        const w = (330 * b.v) / cached;
+        return (
+          <g key={b.name}>
+            <Key size={12} x={20} y={y + 13} className={b.text}>{b.name}</Key>
+            <motion.rect x={136} y={y} width={w} height={18} rx={3} className={b.tone} {...grow(0.2 + k * 0.06, 0.3 + k * 0.06)} />
+            <motion.g {...on(0.3 + k * 0.06)}>
+              <Key x={144 + w} y={y + 14} className={b.text}>{b.v}</Key>
+            </motion.g>
+          </g>
+        );
+      })}
+      <motion.g {...on(0.48)}>
+        <Key x={20} y={346}>{`${readGib.toFixed(0)} GiB read from disk for one ${replyTokens}-token answer`}</Key>
+      </motion.g>
+      <Label x={20} y={370}>each bar is one short run, with the same settings but the cache</Label>
+      <Label x={20} y={388}>illustrative: which experts a token uses, and how many are in the cache</Label>
     </Frame>
   );
 }
