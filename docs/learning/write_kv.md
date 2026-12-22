@@ -1,0 +1,17 @@
+`write_kv` - writes the computed `K` and `V` vectors for the current batch of tokens 
+- written into GPU memory (at `k_cache` and `v_cache`)
+- `idx`- id of the current GPU thread
+  - each `thread` is reponsible for writing one `bf16` number into each of `k_cache` and `v_cache`
+- `total_elements` - total number of numbers to copy into each `cache` (either `K` or `V`)
+- `dim_idx` - which feature inside a `head` 
+- `token_head_rem` - intemediate quotient
+- `kv_head_idx` - which `K` or `V` `attention` head
+- `token_idx` - which token (in the input batch)
+- `physical_slot` - physical memory slot assigned to the current token
+- `block_index` - which `block` (page) in the cache the current token belongs to
+- `block_offset` - position of current token inside the block `block_index`
+- `qkv_row` - moves pointer to the fused `qkv` tensor (start of the current token's row)
+- `col_k` and `col_` v - column offset for the `K` and `V` columns
+- `k_val` and `v_val` - single `bf16` value to be read and stored
+- `cache_idx` - exact memory address inside `k_cache` and `v_cache` where the calculated `values` are stored
+- writes the calculated `v_val` and `k_val` into `k_cache` and `v_cache` at `cache_idx`

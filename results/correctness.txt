@@ -1,59 +1,59 @@
 Running main() from ./googletest/src/gtest_main.cc
-Note: Google Test filter = ForwardGolden.*:GenerateTest.FreeRunning*
+Note: Google Test filter = *Golden.*/TinyLlama
 [==========] Running 2 tests from 2 test suites.
 [----------] Global test environment set-up.
-[----------] 1 test from ForwardGolden
-[ RUN      ] ForwardGolden.TeacherForcedMatchesHuggingFaceOnEveryPrompt
-kv_cache           99 tokens  argmax   99/99    mean |dlogit| 0.0294  worst layer 21 (0.0168)
-capital            31 tokens  argmax   30/31    mean |dlogit| 0.0537  worst layer 21 (0.0264)
-haiku              56 tokens  argmax   56/56    mean |dlogit| 0.0297  worst layer 21 (0.0175)
-fibonacci          95 tokens  argmax   95/95    mean |dlogit| 0.0279  worst layer 21 (0.0156)
-arithmetic         95 tokens  argmax   95/95    mean |dlogit| 0.0284  worst layer 21 (0.0160)
-photosynthesis    109 tokens  argmax  108/109   mean |dlogit| 0.0332  worst layer 21 (0.0199)
-pirate            119 tokens  argmax  118/119   mean |dlogit| 0.0288  worst layer 21 (0.0169)
-list               89 tokens  argmax   89/89    mean |dlogit| 0.0250  worst layer 21 (0.0143)
-translate          61 tokens  argmax   61/61    mean |dlogit| 0.0332  worst layer 21 (0.0193)
-story              94 tokens  argmax   93/94    mean |dlogit| 0.0243  worst layer 21 (0.0139)
-cpp_raii           93 tokens  argmax   93/93    mean |dlogit| 0.0264  worst layer 21 (0.0146)
-bandwidth          98 tokens  argmax   98/98    mean |dlogit| 0.0288  worst layer 21 (0.0163)
-summary            87 tokens  argmax   87/87    mean |dlogit| 0.0273  worst layer 21 (0.0155)
-email             112 tokens  argmax  111/112   mean |dlogit| 0.0285  worst layer 21 (0.0173)
-compare            90 tokens  argmax   90/90    mean |dlogit| 0.0251  worst layer 21 (0.0138)
-recipe             91 tokens  argmax   91/91    mean |dlogit| 0.0290  worst layer 21 (0.0168)
-multi_turn        139 tokens  argmax  138/139   mean |dlogit| 0.0279  worst layer 21 (0.0164)
-definition         86 tokens  argmax   86/86    mean |dlogit| 0.0264  worst layer 21 (0.0150)
-sql                95 tokens  argmax   94/95    mean |dlogit| 0.0252  worst layer 21 (0.0145)
-unicode           103 tokens  argmax  102/103   mean |dlogit| 0.0293  worst layer 21 (0.0163)
-teacher-forced argmax 1834/1842 (99.57%), mean |dlogit| 0.0285
-[       OK ] ForwardGolden.TeacherForcedMatchesHuggingFaceOnEveryPrompt (9991 ms)
-[----------] 1 test from ForwardGolden (9992 ms total)
+[----------] 1 test from Models/ForwardGolden
+[ RUN      ] Models/ForwardGolden.TeacherForcedMatchesHuggingFaceOnEveryPrompt/TinyLlama
+kv_cache           99 tokens  argmax   99/99    mean |dlogit| 0.0286  worst layer 21 (0.0166)
+capital            31 tokens  argmax   30/31    mean |dlogit| 0.0494  worst layer 21 (0.0244)
+haiku              56 tokens  argmax   56/56    mean |dlogit| 0.0320  worst layer 21 (0.0177)
+fibonacci          95 tokens  argmax   95/95    mean |dlogit| 0.0281  worst layer 21 (0.0157)
+arithmetic         95 tokens  argmax   95/95    mean |dlogit| 0.0274  worst layer 21 (0.0152)
+photosynthesis    109 tokens  argmax  109/109   mean |dlogit| 0.0322  worst layer 21 (0.0183)
+pirate            119 tokens  argmax  118/119   mean |dlogit| 0.0282  worst layer 21 (0.0152)
+list               89 tokens  argmax   89/89    mean |dlogit| 0.0265  worst layer 21 (0.0143)
+translate          61 tokens  argmax   60/61    mean |dlogit| 0.0322  worst layer 21 (0.0189)
+story              94 tokens  argmax   92/94    mean |dlogit| 0.0243  worst layer 21 (0.0135)
+cpp_raii           93 tokens  argmax   93/93    mean |dlogit| 0.0259  worst layer 21 (0.0142)
+bandwidth          98 tokens  argmax   98/98    mean |dlogit| 0.0286  worst layer 21 (0.0160)
+summary            87 tokens  argmax   87/87    mean |dlogit| 0.0269  worst layer 21 (0.0150)
+email             112 tokens  argmax  111/112   mean |dlogit| 0.0287  worst layer 21 (0.0157)
+compare            90 tokens  argmax   88/90    mean |dlogit| 0.0246  worst layer 21 (0.0135)
+recipe             91 tokens  argmax   91/91    mean |dlogit| 0.0294  worst layer 21 (0.0166)
+multi_turn        139 tokens  argmax  139/139   mean |dlogit| 0.0289  worst layer 21 (0.0169)
+definition         86 tokens  argmax   85/86    mean |dlogit| 0.0262  worst layer 21 (0.0149)
+sql                95 tokens  argmax   94/95    mean |dlogit| 0.0255  worst layer 21 (0.0144)
+unicode           103 tokens  argmax  103/103   mean |dlogit| 0.0290  worst layer 21 (0.0165)
+teacher-forced argmax 1832/1842 (99.46%), mean |dlogit| 0.0284
+[       OK ] Models/ForwardGolden.TeacherForcedMatchesHuggingFaceOnEveryPrompt/TinyLlama (1309 ms)
+[----------] 1 test from Models/ForwardGolden (1309 ms total)
 
-[----------] 1 test from GenerateTest
-[ RUN      ] GenerateTest.FreeRunningGreedyMatchesHuggingFaceUpToNearTies
+[----------] 1 test from Models/GenerateGolden
+[ RUN      ] Models/GenerateGolden.FreeRunningGreedyMatchesHuggingFaceUpToNearTies/TinyLlama
 kv_cache         identical (64 tokens)
 capital          identical (9 tokens)
 haiku            identical (29 tokens)
 fibonacci        identical (64 tokens)
-arithmetic       differs at step 47: ours 29945, HF 29947, 2 BF16 ulps apart in HF's logits
-photosynthesis   differs at step 2: ours 1207, HF 671, 0 BF16 ulps apart in HF's logits
-pirate           identical (64 tokens)
+arithmetic       identical (64 tokens)
+photosynthesis   identical (64 tokens)
+pirate           differs at step 0: ours 29909, HF 29902, 1 BF16 ulps apart in HF's logits
 list             identical (64 tokens)
 translate        identical (32 tokens)
-story            differs at step 21: ours 21159, HF 4280, 1 BF16 ulps apart in HF's logits
+story            differs at step 5: ours 297, HF 727, 1 BF16 ulps apart in HF's logits
 cpp_raii         identical (64 tokens)
-bandwidth        differs at step 53: ours 5706, HF 1889, 1 BF16 ulps apart in HF's logits
+bandwidth        identical (64 tokens)
 summary          identical (57 tokens)
 email            identical (64 tokens)
-compare          identical (64 tokens)
+compare          differs at step 10: ours 8617, HF 491, 1 BF16 ulps apart in HF's logits
 recipe           identical (64 tokens)
 multi_turn       identical (64 tokens)
-definition       differs at step 28: ours 304, HF 363, 0 BF16 ulps apart in HF's logits
-sql              identical (64 tokens)
+definition       differs at step 28: ours 297, HF 304, 1 BF16 ulps apart in HF's logits
+sql              differs at step 32: ours 29889, HF 304, 0 BF16 ulps apart in HF's logits
 unicode          identical (64 tokens)
 free-running greedy identical to HF on 15 of 20 prompts
-[       OK ] GenerateTest.FreeRunningGreedyMatchesHuggingFaceUpToNearTies (9324 ms)
-[----------] 1 test from GenerateTest (9324 ms total)
+[       OK ] Models/GenerateGolden.FreeRunningGreedyMatchesHuggingFaceUpToNearTies/TinyLlama (9005 ms)
+[----------] 1 test from Models/GenerateGolden (9005 ms total)
 
 [----------] Global test environment tear-down
-[==========] 2 tests from 2 test suites ran. (19316 ms total)
+[==========] 2 tests from 2 test suites ran. (10315 ms total)
 [  PASSED  ] 2 tests.

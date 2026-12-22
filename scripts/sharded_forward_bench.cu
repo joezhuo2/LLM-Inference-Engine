@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/core/clock.h"
 #include "engine/runtime/generate.h"
 #include "engine/runtime/model_runner.h"
 #include "engine/runtime/sharded_runner.h"
@@ -20,7 +21,7 @@ using namespace engine;
 
 namespace {
 
-using Clock = std::chrono::steady_clock;
+using Clock = engine::Clock;
 
 constexpr int kMaxTokens = 128;
 constexpr int kContext = 256;

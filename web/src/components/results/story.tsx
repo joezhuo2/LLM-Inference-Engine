@@ -41,6 +41,7 @@ import {
   tpot,
   ttftTailSeries,
   v2Blocks,
+  v2OverGrouped16,
   valueAt,
   workload,
 } from "@/content/results";
@@ -821,8 +822,10 @@ const steps: StoryStep[] = [
           Attention is different: every row reads its own keys and values, so it grows from{" "}
           <Num>{n(segmentUs(eager, "attention"), 1)}</Num> to <Num>{n(segmentUs(b16, "attention"), 1)} µs</Num> and becomes the{" "}
           {ordinals[opRank(b16, "attention")] ?? `number ${opRank(b16, "attention")}`} biggest op, against the{" "}
-          {ordinals[opRank(eager, "attention")] ?? `number ${opRank(eager, "attention")}`} at batch 1. That makes it the place with the most headroom at batch 16 (
-          <Story to="/kernels/attention-v2">attention v2</Story>).
+          {ordinals[opRank(eager, "attention")] ?? `number ${opRank(eager, "attention")}`} at batch 1. With 16 equal rows the
+          engine runs the <Story to="/kernels/grouped-attention">grouped kernel</Story>, whose query heads share one read of
+          their group&apos;s keys and values; in the sweep past 16 rows, v2 spent <Num>{n(v2OverGrouped16, 1)}</Num> times as
+          long in attention for the same 16 rows.
         </p>
       </>
     ),

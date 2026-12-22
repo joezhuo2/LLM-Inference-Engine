@@ -16,6 +16,7 @@
 #include "engine/tokenizer/tokenizer.h"
 
 #if ENGINE_HAS_CUDA
+#include "engine/core/clock.h"
 #include "engine/kv/cache_size.h"
 #include "engine/runtime/device_buffer.h"
 #include "engine/runtime/draft_model.h"
@@ -50,7 +51,6 @@ struct Options {
 
 #if ENGINE_HAS_CUDA
 void run(const Options& o) {
-    using Clock = std::chrono::steady_clock;
     if (o.tensor_parallel > 0 && o.speculate > 0)
         throw std::invalid_argument("--tensor-parallel cannot be combined with --speculate");
     std::random_device entropy;

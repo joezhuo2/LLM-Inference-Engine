@@ -21,6 +21,7 @@ using engine::Scheduler;
 using engine::SchedulerConfig;
 using engine::SeqId;
 using engine::Step;
+using engine::use_grouped_attention;
 
 namespace {
 
@@ -351,6 +352,23 @@ TEST(AttentionSplits, SplitsOnlyWhenTheGridIsSmallAndTheContextIsLong) {
     EXPECT_EQ(attention_splits(5, 32, 8192), 1);
     EXPECT_EQ(attention_splits(16, 32, 8192), 1);
     EXPECT_EQ(attention_splits(1, 4, 1 << 20), 8);
+}
+
+TEST(GroupedAttention, OnlyWhenTheContextsAddUpToTwelveOfTheLongest) {
+    using Lens = std::vector<int32_t>;
+    EXPECT_FALSE(use_grouped_attention(Lens{}));
+    EXPECT_FALSE(use_grouped_attention(Lens(16, 0)));
+    EXPECT_FALSE(use_grouped_attention(Lens(11, 64)));
+    EXPECT_TRUE(use_grouped_attention(Lens(12, 64)));
+    EXPECT_TRUE(use_grouped_attention(Lens(64, 2048)));
+    Lens skewed(16, 64);
+    skewed[3] = 2048;
+    EXPECT_FALSE(use_grouped_attention(skewed));
+    Lens padded(16, 0);
+    std::fill(padded.begin(), padded.begin() + 12, 100);
+    EXPECT_TRUE(use_grouped_attention(padded));
+    padded[0] = 101;
+    EXPECT_FALSE(use_grouped_attention(padded));
 }
 
 TEST(AttentionSplits, TheSplitGridNeverExceedsTheScratchBound) {

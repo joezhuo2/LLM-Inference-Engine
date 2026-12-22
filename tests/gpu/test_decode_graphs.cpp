@@ -154,7 +154,7 @@ TEST_F(DecodeGraphsTest, ReplayIsBitIdenticalToThePaddedEagerStep) {
         ASSERT_EQ(batch.num_seqs, n);
 
         DecodeGraphs graphs(rig.runner, kBuckets);
-        EXPECT_EQ(graphs.num_captured(), int64_t(kBuckets.size()));
+        EXPECT_EQ(graphs.num_captured(), int64_t(kBuckets.size()) + 1);
         ASSERT_TRUE(graphs.covers(batch));
         const Tensor logits = graphs.forward(batch);
         ASSERT_EQ(logits.ndim, 2);
@@ -224,7 +224,7 @@ TEST_F(DecodeGraphsTest, TwoHundredReplaysWithChangingInputsStayBitIdentical) {
 TEST_F(DecodeGraphsTest, LongContextsCaptureOneGraphPerBucketAndSplitCount) {
     Rig rig(w(), stream, 2048, 2048);
     DecodeGraphs graphs(rig.runner, kBuckets);
-    EXPECT_EQ(graphs.num_captured(), int64_t(kBuckets.size()) + 3 + 2 + 1);
+    EXPECT_EQ(graphs.num_captured(), int64_t(kBuckets.size()) + 3 + 2 + 1 + 1);
 }
 
 TEST_F(DecodeGraphsTest, LongContextReplaysAreBitIdenticalToThePaddedEagerStep) {
@@ -263,6 +263,24 @@ TEST_F(DecodeGraphsTest, ReplaysFollowTheSplitCountAcrossAThreshold) {
         rig.scheduler.update(argmax_rows(replayed, rig.vocab));
     }
     EXPECT_EQ(splits_seen, (std::vector<int64_t>{2, 4}));
+}
+
+TEST_F(DecodeGraphsTest, WideBatchesReplayTheGroupedGraphBitIdenticalToThePaddedEagerStep) {
+    for (const int n : {12, 13, 16}) {
+        SCOPED_TRACE("batch of " + std::to_string(n));
+        Rig rig(w(), stream, 128, 512);
+        for (int i = 0; i < n; ++i) rig.submit(i, 20, 8);
+        DecodeGraphs graphs(rig.runner, kBuckets);
+        for (int step = 0; step < 3; ++step) {
+            const PagedBatch batch = rig.next_decode_batch();
+            ASSERT_EQ(batch.num_seqs, n);
+            const PagedBatch padded = engine::pad_decode_batch(batch, bucket_of(n));
+            ASSERT_TRUE(rig.runner.attention_plan(padded.context_lens).grouped);
+            const auto replayed = to_host(graphs.forward(batch));
+            ASSERT_EQ(replayed, rig.padded_eager(batch, bucket_of(n))) << "step " << step;
+            rig.scheduler.update(argmax_rows(replayed, rig.vocab));
+        }
+    }
 }
 
 TEST_F(DecodeGraphsTest, ABatchPastTheRunnerMaxContextIsNotCovered) {

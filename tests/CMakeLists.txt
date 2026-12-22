@@ -17,6 +17,7 @@ add_executable(unit_tests
   unit/test_chat_api.cpp
   unit/test_checksum.cpp
   unit/test_checksum_golden.cpp
+  unit/test_clock.cpp
   unit/test_config.cpp
   unit/test_graph_buckets.cpp
   unit/test_cors.cpp
@@ -83,6 +84,7 @@ if(ENGINE_CUDA)
     gpu/test_load_weights.cpp
     gpu/test_model_runner.cpp
     gpu/test_paged_attention.cpp
+    gpu/test_paged_attention_grouped.cpp
     gpu/test_paged_attention_v2.cpp
     gpu/test_paged_attention_split.cpp
     gpu/test_paged_runner.cpp
@@ -113,7 +115,6 @@ if(ENGINE_CUDA)
   add_executable(todo_gpu_tests
     todo/gpu/test_fp8_kv.cpp
     todo/gpu/test_gemm_fp8.cpp
-    todo/gpu/test_paged_attention_grouped.cpp
   )
   target_include_directories(todo_gpu_tests PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
   target_compile_definitions(todo_gpu_tests PRIVATE ${ENGINE_TEST_DEFINITIONS})

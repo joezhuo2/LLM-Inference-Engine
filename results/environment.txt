@@ -1,9 +1,10 @@
-date=2026-11-16T20:12:50Z
-commit=eaddcb7
+date=2026-12-21T23:46:12Z
+commit=1b3ea87d
 gpu=NVIDIA GeForce RTX 5060 Laptop GPU
 driver=591.84
 cuda=13.3
 build=Release
 peak_gb_s=323.6
 peak_tflops=34.5
+monotonic_over_raw=1.0000
 workload=32 requests, 64 prompt tokens, 64 output tokens, greedy, seed 0, median of 3 run(s)

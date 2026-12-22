@@ -259,6 +259,7 @@ export const gemmRoofRange = (() => {
 })();
 
 export const v2Blocks = measured("split-attention-occupancy-branch-66", { kernel: "v2", splits: "1" }, "grid blocks");
+export const v2OverGrouped16 = measured("batch-size-past-16", { "max batch": "16" }, "v2 / grouped", 5, "results");
 
 export function opRank(row: StepRow, id: string): number {
   const ops = row.segments.filter((s) => s.group !== "idle" && s.group !== "other").sort((a, b) => b.us - a.us);

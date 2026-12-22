@@ -1,15 +1,13 @@
 #pragma once
 
-#include <chrono>
 #include <cstdint>
 #include <vector>
 
+#include "engine/core/clock.h"
 #include "engine/kv/block_manager.h"
 #include "engine/sampling/params.h"
 
 namespace engine {
-
-using Clock = std::chrono::steady_clock;
 
 enum class RequestState { Waiting, Running, Finished };
 

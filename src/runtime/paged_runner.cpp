@@ -11,6 +11,7 @@
 #include "engine/kernels/add_rmsnorm.h"
 #include "engine/kernels/embedding.h"
 #include "engine/kernels/flash_prefill.h"
+#include "engine/kernels/paged_attention_grouped.h"
 #include "engine/kernels/paged_attention_split.h"
 #include "engine/kernels/paged_attention_v2.h"
 #include "engine/kernels/rmsnorm.h"
@@ -48,6 +49,8 @@ PagedRunner::PagedRunner(const ModelConfig& config, const ModelWeights& weights,
       max_tokens_(max_tokens),
       max_seqs_(max_seqs),
       max_context_(max_context),
+      grouped_kernel_(config.head_dim % 16 == 0 && config.head_dim <= 128 &&
+                      config.heads <= 32 * config.kv_heads),
       stream_(stream),
       workspace_(kWorkspaceBytes),
       blas_(stream, workspace_.data(), workspace_.size()) {
@@ -121,7 +124,7 @@ void PagedRunner::stage(const PagedBatch& batch) {
     CUDA_CHECK(cudaEventSynchronize(staged_));
     chunks_ = chunks;
     decode_rows_ = chunks > 0 ? batch.decode_rows() : t;
-    longest_context_ = chunks > 0 ? batch.longest_decode_context() : batch.longest_context();
+    plan_ = attention_plan(std::span(batch.context_lens).first(size_t(decode_rows_)));
     auto* host = static_cast<int32_t*>(staging_.data());
     size_t at = 0;
     for (const std::vector<int32_t>* part :
@@ -142,6 +145,14 @@ void PagedRunner::stage(const PagedBatch& batch) {
     CUDA_CHECK(
         cudaMemcpyAsync(ints_.data(), host, at * sizeof(int32_t), cudaMemcpyHostToDevice, stream_));
     CUDA_CHECK(cudaEventRecord(staged_, stream_));
+}
+
+AttentionPlan PagedRunner::attention_plan(std::span<const int32_t> decode_context_lens) const {
+    if (decode_context_lens.empty()) return {};
+    if (grouped_kernel_ && use_grouped_attention(decode_context_lens)) return {1, true};
+    const int64_t longest =
+        *std::max_element(decode_context_lens.begin(), decode_context_lens.end());
+    return {attention_splits(int64_t(decode_context_lens.size()), config_.heads, longest), false};
 }
 
 Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> logit_rows) {
@@ -179,7 +190,7 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
     const Tensor decode_qkv = view(qkv_, d, c.qkv_dim());
     const Tensor decode_lens(ints + 3 * t, DType::I32, {d});
     const Tensor decode_tables(ints + 4 * t, DType::I32, {d, max_blocks_});
-    const int64_t splits = d > 0 ? attention_splits(d, c.heads, longest_context_) : 1;
+    const int64_t splits = plan_.splits;
     const Tensor scratch(scratch_.data(), DType::F32, {d, c.heads, splits, c.head_dim + 2});
 
     ranged("embedding", [&] { fast::embedding(x, input_ids, weights_.embed, stream_); });
@@ -195,7 +206,10 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
         });
         ranged("write_kv", [&] { write_kv(cache_->k(i), cache_->v(i), qkv, slots, stream_); });
         ranged("attention", [&] {
-            if (d > 0 && splits == 1)
+            if (d > 0 && plan_.grouped)
+                paged_attention_decode_grouped(decode_attn, decode_qkv, cache_->k(i), cache_->v(i),
+                                               decode_tables, decode_lens, stream_);
+            else if (d > 0 && splits == 1)
                 paged_attention_decode_v2(decode_attn, decode_qkv, cache_->k(i), cache_->v(i),
                                           decode_tables, decode_lens, stream_);
             else if (d > 0)

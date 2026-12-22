@@ -1,5 +1,5 @@
 import { cellNumber, graphRule, launchGaps, profilingTable } from "@/lib/data";
-import { bucketFor, decodeGraphBuckets } from "@/lib/graph-buckets";
+import { bucketFor, decodeGraphBuckets, groupedBuckets } from "@/lib/graph-buckets";
 import { type KernelStory, measured } from "./types";
 
 const graphs = "decode-cuda-graphs-branch-34";
@@ -25,10 +25,30 @@ const firstColumn = (table: number) => profilingTable(pastSixteen, table, "resul
 
 export const sweepPoints = firstColumn(0).map((b) => ({ batch: Number(b), graphs: past({ "max batch": b }, "graphs tokens/s", 0), eager: past({ "max batch": b }, "eager tokens/s", 0), graphsTpot: past({ "max batch": b }, "graphs TPOT p50 (ms)", 0), eagerTpot: past({ "max batch": b }, "eager TPOT p50 (ms)", 0) }));
 export const sweepOps = firstColumn(1).map((b) => ({ batch: Number(b), attention: past({ "max batch": b }, "attention µs", 1), gemms: past({ "max batch": b }, "GEMMs µs", 1), busy: past({ "max batch": b }, "busy µs", 1), share: past({ "max batch": b }, "attention share", 1) }));
-const gains = sweepPoints.slice(1).map((p, i) => ({ batch: p.batch, gain: p.graphs / sweepPoints[i].graphs - 1 }));
-const lastBigGain = gains.filter((g) => g.gain > 0.2).pop();
-if (!lastBigGain || sweepPoints.length < 2) throw new Error("results.md Batch size past 16: throughput never rises by more than 20% for a doubling of the max batch");
-export const sweepKnee = lastBigGain.batch;
+export const sweepV2 = firstColumn(4).map((b) => ({ batch: Number(b), tokens: past({ "max batch": b }, "v2 tokens/s", 4), share: past({ "max batch": b }, "v2 share", 5) }));
+
+function lastBigGain(points: { batch: number; tokens: number }[]): number {
+  const big = points.slice(1).filter((p, i) => p.tokens / points[i].tokens > 1.2).pop();
+  if (!big) throw new Error("results.md Batch size past 16: throughput never rises by more than 20% for a doubling of the max batch");
+  return big.batch;
+}
+
+export const sweepKnee = lastBigGain(sweepPoints.map((p) => ({ batch: p.batch, tokens: p.graphs })));
+export const sweepV2Knee = lastBigGain(sweepV2);
+export const sweepWidest = sweepOps.reduce((a, b) => (b.share > a.share ? b : a));
+export const sweepV2Widest = sweepV2.reduce((a, b) => (b.share > a.share ? b : a));
+
+export function sweepOpsAt(batch: number) {
+  const ops = sweepOps.find((o) => o.batch === batch);
+  if (!ops) throw new Error(`results.md Batch size past 16: no step profile at max batch ${batch}`);
+  return { ...ops, gemmShare: Math.round((100 * ops.gemms) / ops.busy) };
+}
+
+export const sweepAfterKnee = sweepPoints.slice(1).flatMap((p, i) => (p.batch > sweepKnee ? [{ batch: p.batch, tokensPct: Math.round(100 * (p.graphs / sweepPoints[i].graphs - 1)), stepTimes: p.graphsTpot / sweepPoints[i].graphsTpot }] : []));
+
+export function changeWords(pct: number): string {
+  return pct < 0 ? `${-pct}% fewer` : `${pct}% more`;
+}
 
 const paddingHeader = profilingTable(pastSixteen, 2, "results").header.find((h) => h.startsWith("bucket for")) ?? "";
 const paddingRows = cellNumber(paddingHeader.replace("bucket for", ""));
@@ -55,9 +75,9 @@ export const padding = {
   costPct: Math.round((100 * (coarseRun.tpot - defaultRun.tpot)) / defaultRun.tpot),
 };
 
-const kneePoint = sweepPoints.find((p) => p.batch === sweepKnee);
-const halfStep = sweepOps.find((o) => o.share >= 50) ?? sweepOps[sweepOps.length - 1];
 const reproBuckets = decodeGraphBuckets(sweepPoints[0].batch, defaultSteps);
+const groupedRatio = graphRule().grouped_ratio;
+const kneeBatch = { "max batch": String(sweepKnee) };
 
 const first = (row: string, column: string) => measured(graphs, { "decode step at batch 1": row }, column);
 
@@ -68,7 +88,7 @@ export const cudaGraphs: KernelStory = {
   about: true,
   title: "CUDA Graphs",
   short: "Not a kernel: the whole decode step captured once and replayed with one launch, so the GPU stops waiting for the CPU.",
-  formula: "decode step = stage(batch) + cudaGraphLaunch(graph[bucket, splits])",
+  formula: "decode step = stage(batch) + cudaGraphLaunch(graph[bucket, splits, grouped])",
   headline: {
     value: `${eager.idle_pct}% → ${replay.idle_pct}%`,
     label: "of a batch-1 decode step with the GPU idle, eager against a graph replay",
@@ -91,7 +111,7 @@ export const cudaGraphs: KernelStory = {
     { path: "tests/python/test_batch_report.py", label: "the sweep report" },
   ],
   testing:
-    "A replay has to be the eager step, so the 12 DecodeGraphs tests compare them on the real model. Replays of batches of 1, 2, 3, 5, 8, 13 and 16 rows are bit-identical to the eager step on the same padded batch, and within the paged runner's tolerance of the unpadded one (a 4-row GEMM can round differently from a 3-row one). A 16-request greedy decode with staggered arrivals crosses every bucket and matches the padded eager loop token for token; 200 replays with changing inputs are compared one by one; a snapshot of the whole KV cache before and after construction proves the captures wrote nothing. At a 2,048-token max context the constructor captures exactly 11 graphs from the buckets 1, 2, 4, 8 and 16, replays of 1 to 3 long rows (2 to 4 splits) are bit-identical, and a 1,018-token request stays bit-identical as its replays move from the 2-split to the 4-split graph at 1,024 tokens. Two serving tests give the same outputs for 16 greedy requests with and without graphs, also under forced preemption. Compute-sanitizer memcheck on the 12 tests: 0 errors, 0 bytes leaked. The bucket rule has 18 CPU tests of its own: exact lists at 1, 2, 4 and 8 sizes per power of two, a max batch on and off the grid, and for every max batch up to 300 that the list rises from 1 to the max batch, keeps every power of two, contains the coarser list, and never pads a batch by as much as its own rows divided by the sizes per power of two. A server test streams six clients at max batch 6 across the buckets 1, 2, 3, 4 and 6 and gets the greedy answers, and step counts that are not a power of two are rejected.",
+    "A replay has to be the eager step, so the 13 DecodeGraphs tests compare them on the real model. Replays of batches of 1, 2, 3, 5, 8, 13 and 16 rows are bit-identical to the eager step on the same padded batch, and within the paged runner's tolerance of the unpadded one (a 4-row GEMM can round differently from a 3-row one). A 16-request greedy decode with staggered arrivals crosses every bucket and matches the padded eager loop token for token; 200 replays with changing inputs are compared one by one; a snapshot of the whole KV cache before and after construction proves the captures wrote nothing. At a 2,048-token max context the constructor captures exactly 12 graphs from the buckets 1, 2, 4, 8 and 16 (11 by split count and one with the grouped kernel for the 16-row bucket), replays of 1 to 3 long rows (2 to 4 splits) are bit-identical, and a 1,018-token request stays bit-identical as its replays move from the 2-split to the 4-split graph at 1,024 tokens. Batches of 12, 13 and 16 equal rows replay the grouped graph, bit-identical to the padded eager step for three steps in a row. Two serving tests compare 16 greedy requests with and without graphs: the outputs are the same, and under forced preemption the same up to a near tie between two tokens. Compute-sanitizer memcheck on the 12 earlier tests, and again on the grouped one: 0 errors, 0 bytes leaked. The bucket rule has 18 CPU tests of its own: exact lists at 1, 2, 4 and 8 sizes per power of two, a max batch on and off the grid, and for every max batch up to 300 that the list rises from 1 to the max batch, keeps every power of two, contains the coarser list, and never pads a batch by as much as its own rows divided by the sizes per power of two. A server test streams six clients at max batch 6 across the buckets 1, 2, 3, 4 and 6 and gets the greedy answers, and step counts that are not a power of two are rejected.",
   excerpts: [
     {
       file: "src/runtime/decode_graphs.cpp",
@@ -101,15 +121,27 @@ export const cudaGraphs: KernelStory = {
     },
     {
       file: "src/runtime/decode_graphs.cpp",
-      from: "    const int64_t heads = runner_->config().heads;",
-      to: "            graphs_[{b, splits}] = capture(*runner_, pad_decode_batch(dummy, b));",
-      caption: "One graph per bucket and split count: walk the contexts and capture at the first one that gives a new split count",
+      from: "std::tuple<int64_t, int64_t, bool> key_of(",
+      to: "    return {padded.num_seqs, plan.splits, plan.grouped};",
+      caption: "A graph's key: the bucket, and the split count and kernel that the runner's attention plan picks for the padded batch",
+    },
+    {
+      file: "src/runtime/decode_graphs.cpp",
+      from: "    for (int64_t b : buckets_) {",
+      to: "                graphs_[key] = capture(*runner_, padded);",
+      caption: "One graph per key: walk the contexts of one row and capture at the first one that gives a new split count",
+    },
+    {
+      file: "src/runtime/decode_graphs.cpp",
+      from: "        std::fill(padded.context_lens.begin(), padded.context_lens.end(), 1);",
+      to: "            graphs_[key] = capture(*runner_, padded);",
+      caption: `Then every row at a context of 1, which picks the grouped kernel in a bucket of ${groupedRatio} rows or more, and one more capture there`,
     },
     {
       file: "src/runtime/decode_graphs.cpp",
       from: "Tensor DecodeGraphs::forward(const PagedBatch& batch) {",
-      to: "    CUDA_CHECK(cudaGraphLaunch(graphs_.at({b, splits}), runner_->stream()));",
-      caption: "Replay: pad the batch to its bucket, copy it to the runner's fixed device buffers, launch the graph",
+      to: "    CUDA_CHECK(cudaGraphLaunch(graphs_.at(key), runner_->stream()));",
+      caption: "Replay: pad the batch to its bucket, find its key, copy it to the runner's fixed device buffers, launch that graph",
     },
     {
       file: "src/sched/graph_buckets.cpp",
@@ -141,14 +173,14 @@ export const cudaGraphs: KernelStory = {
       section: pastSixteen,
       table: 0,
       doc: "results",
-      caption: "max batch 16 to 256, eager and with graphs: twice as many requests as the max batch, all submitted at once, 64 prompt and 64 output tokens, median of 3 runs, measured with one bucket per power of two",
+      caption: `max batch 16 to 256, eager and with graphs: twice as many requests as the max batch, all submitted at once, 64 prompt and 64 output tokens, median of 3 runs, measured again on Dec 21 with the grouped attention kernel and ${defaultSteps} buckets per power of two`,
       command: "scripts/batch_sweep.sh && python3 scripts/batch_report.py results/batch",
     },
     {
       section: pastSixteen,
       table: 1,
       doc: "results",
-      caption: "GPU µs per decode step by op at each max batch, from eager Nsight Systems profiles; the GEMM column adds qkv, o_proj, gate_up, down and lm_head",
+      caption: "GPU µs per decode step by op at each max batch, from eager Nsight Systems profiles with the grouped attention kernel; the GEMM column adds qkv, o_proj, gate_up, down and lm_head",
       command: "scripts/profile.sh nsys batch_b64 --max-batch 64 --num-requests 64 --prompt-len 64 --output-len 64 --warmup 1 (and 32, 128, 256)",
     },
     {
@@ -157,6 +189,13 @@ export const cudaGraphs: KernelStory = {
       doc: "results",
       caption: "17 requests at max batch 32 with 1, 2, 4 and 8 graph sizes per power of two, 256 output tokens, median of 5 runs",
       command: "SKIP_SWEEP=1 scripts/batch_sweep.sh (17 requests at --max-batch 32 --graphs, once per --graph-steps value)",
+    },
+    {
+      section: pastSixteen,
+      table: 4,
+      doc: "results",
+      caption: "main, which runs v2 attention at these sizes, and the grouped kernel's branch, built side by side and run in turn in one session, with graphs, median of 3 runs",
+      command: "scripts/batch_sweep.sh on each build",
     },
   ],
   timeline: [
@@ -269,13 +308,13 @@ export const cudaGraphs: KernelStory = {
       version: "sweep",
       author: "claude",
       title: "--graph-steps, and a sweep past 16 rows",
-      text: `engine bench and engine serve now take their buckets from decode_graph_buckets through a new --graph-steps option, 1 by default at this point. scripts/batch_sweep.sh then ran the max batch from ${sweepPoints[0].batch} to ${sweepPoints[sweepPoints.length - 1].batch}, eager and with graphs, with twice as many requests as the max batch submitted at once. Throughput nearly stops rising after ${sweepKnee} rows: attention grows with the rows to ${halfStep.share}% of the step at ${halfStep.batch}, and the GEMMs pass the time of one read of the weights. An offline workload on one GPU, not a serving result.`,
+      text: `engine bench and engine serve now take their buckets from decode_graph_buckets through a new --graph-steps option, 1 by default at this point. scripts/batch_sweep.sh then ran the max batch from ${sweepPoints[0].batch} to ${sweepPoints[sweepPoints.length - 1].batch}, eager and with graphs, with twice as many requests as the max batch submitted at once. With the v2 attention kernel of the time, throughput nearly stops rising after ${sweepV2Knee} rows: attention grows with the rows to ${sweepV2Widest.share}% of the step at ${sweepV2Widest.batch}, and the GEMMs pass the time of one read of the weights. An offline workload on one GPU, not a serving result.`,
       metric: {
         kind: "bars",
-        label: "output tokens/s with graphs, by max batch, median of 3 runs",
+        label: `output tokens/s with graphs and v2 attention, by max batch, median of 3 runs: main, measured again on Dec 21 with ${defaultSteps} buckets per power of two`,
         unit: "tok/s",
         digits: 0,
-        bars: sweepPoints.map((p) => ({ label: `max batch ${p.batch}`, value: p.graphs, highlight: p === kneePoint })),
+        bars: sweepV2.map((p) => ({ label: `max batch ${p.batch}`, value: p.tokens, highlight: p.batch === sweepV2Knee })),
       },
     },
     {
@@ -294,6 +333,25 @@ export const cudaGraphs: KernelStory = {
         bars: [
           { label: `${padding.coarseBucket}-row graph`, value: coarseRun.tpot },
           { label: `${padding.fineBucket}-row graph`, value: defaultRun.tpot, highlight: true },
+        ],
+      },
+    },
+    {
+      date: "Dec 21",
+      prs: [256],
+      branch: "kernels/paged-attention-grouped",
+      version: "grouped",
+      author: "claude",
+      title: "One more graph for the wide buckets",
+      text: `The grouped attention kernel runs when the contexts of a step's rows add up to at least ${groupedRatio} times the longest one, and a replay cannot change its kernel, so a graph's key became (bucket, split count, grouped). After walking the contexts, the constructor gives every row of a bucket a context of 1 and captures once more if that picks the grouped kernel, which it does for every bucket of ${groupedRatio} rows or more: at max batch ${sweepPoints[0].batch}, the ${groupedBuckets(reproBuckets).join(" and ")}-row buckets. A batch of equal rows from ${groupedRatio} up now replays a grouped graph, and at max batch ${sweepKnee} the sweep writes ${Math.round(100 * (past(kneeBatch, "grouped tokens/s", 4) / past(kneeBatch, "v2 tokens/s", 4) - 1))}% more tokens per second (calculated). Which kernel a step runs depends on the other rows in it, and the two add in a different order, so under forced preemption a greedy output can change at a near tie.`,
+      metric: {
+        kind: "bars",
+        label: `output tokens/s with graphs at max batch ${sweepKnee}, both builds run in turn in one session, median of 3 runs`,
+        unit: "tok/s",
+        digits: 0,
+        bars: [
+          { label: "v2", value: past(kneeBatch, "v2 tokens/s", 4) },
+          { label: "grouped", value: past(kneeBatch, "grouped tokens/s", 4), highlight: true },
         ],
       },
     },

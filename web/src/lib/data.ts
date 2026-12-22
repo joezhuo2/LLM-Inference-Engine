@@ -192,7 +192,7 @@ export type ModelShape = { hidden: number; intermediate: number; layers: number;
 
 export const modelShape = (): ModelShape => modelShapeJson;
 
-export type GraphRule = { steps: number; split_blocks: number; max_splits: number; min_split_tokens: number };
+export type GraphRule = { steps: number; split_blocks: number; grouped_ratio: number; max_splits: number; min_split_tokens: number };
 
 export const graphRule = (): GraphRule => graphRuleJson;
 

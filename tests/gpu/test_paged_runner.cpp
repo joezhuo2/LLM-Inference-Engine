@@ -217,6 +217,75 @@ TEST_P(PagedRunnerTest, LongContextsMatchTheContiguousRunnerThroughTheSplitKerne
                 worst);
 }
 
+TEST_P(PagedRunnerTest, AttentionPlanPicksTheGroupedKernelForWideBatchesOfSimilarContexts) {
+    KvCache cache(w().config, 64, kBlockSize);
+    PagedRunner runner(w().config, w().weights, cache, 64, 16, kMaxContext, stream);
+    const auto plan = [&](std::vector<int32_t> lens) { return runner.attention_plan(lens); };
+    EXPECT_TRUE(plan(std::vector<int32_t>(16, 40)).grouped);
+    EXPECT_EQ(plan(std::vector<int32_t>(16, 40)).splits, 1);
+    EXPECT_FALSE(plan(std::vector<int32_t>(8, 40)).grouped);
+    std::vector<int32_t> skewed(16, 8);
+    skewed[5] = 128;
+    EXPECT_FALSE(plan(skewed).grouped);
+    EXPECT_FALSE(plan({}).grouped);
+    EXPECT_EQ(plan({}).splits, 1);
+}
+
+TEST_P(PagedRunnerTest, SixteenSequencesMatchTheContiguousRunnerThroughTheGroupedKernel) {
+    constexpr int kSeqs = 16;
+    constexpr int kPrompt = 40;
+    constexpr int kSteps = 4;
+    const int blocks = kSeqs * kMaxContext / kBlockSize;
+    KvCache cache(w().config, blocks, kBlockSize);
+    PagedRunner runner(w().config, w().weights, cache, kSeqs * kPrompt, kSeqs, kMaxContext, stream);
+    Scheduler scheduler(SchedulerConfig{.num_blocks = blocks,
+                                        .block_size = kBlockSize,
+                                        .max_batch = kSeqs,
+                                        .max_prefill_tokens = kSeqs * kPrompt,
+                                        .max_context = kMaxContext});
+    std::vector<std::unique_ptr<ModelRunner>> solo;
+    for (int i = 0; i < kSeqs; ++i) {
+        solo.push_back(std::make_unique<ModelRunner>(w().config, w().weights, kMaxContext,
+                                                     kMaxContext, stream));
+        Request r{.id = int64_t(i), .max_new_tokens = kSteps + 1};
+        r.prompt = prompt_of(int64_t(i), kPrompt, int(vocab()));
+        scheduler.submit(r);
+    }
+
+    double worst = 0.0;
+    int decode_steps = 0;
+    while (decode_steps < kSteps) {
+        const auto step = scheduler.schedule();
+        ASSERT_FALSE(step.seqs.empty());
+        const auto batch = engine::build_paged_batch(step, scheduler, int(runner.max_blocks()));
+        if (!step.prefill) {
+            ++decode_steps;
+            ASSERT_EQ(batch.num_seqs, kSeqs);
+            ASSERT_TRUE(runner.attention_plan(batch.context_lens).grouped);
+        }
+        const auto paged = to_host(runner.forward(batch));
+        std::vector<int32_t> tokens;
+        for (size_t i = 0; i < step.seqs.size(); ++i) {
+            SCOPED_TRACE("decode step " + std::to_string(decode_steps) + " seq " +
+                         std::to_string(step.seqs[i]));
+            const Request& r = scheduler.request(step.seqs[i]);
+            ModelRunner& m = *solo[size_t(step.seqs[i])];
+            const std::vector<int32_t> feed =
+                step.prefill ? r.prompt : std::vector<int32_t>{r.output.back()};
+            const auto expected = to_host(m.forward(feed));
+            const std::vector<uint16_t> row(paged.begin() + int64_t(i) * vocab(),
+                                            paged.begin() + int64_t(i + 1) * vocab());
+            const double rel = relative_l2(row, expected);
+            worst = std::max(worst, rel);
+            EXPECT_LE(rel, GetParam().relative_l2);
+            tokens.push_back(argmax_rows(expected, vocab())[0]);
+        }
+        scheduler.update(tokens);
+    }
+    std::printf("worst relative L2 of grouped-attention logits against the contiguous runner: %g\n",
+                worst);
+}
+
 TEST_P(PagedRunnerTest, ASingleTokenPromptIsBitIdenticalToTheContiguousRunner) {
     KvCache cache(w().config, 16, kBlockSize);
     PagedRunner runner(w().config, w().weights, cache, 16, 1, kMaxContext, stream);

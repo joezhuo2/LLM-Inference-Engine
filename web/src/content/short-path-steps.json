@@ -161,13 +161,13 @@
     "id": "splits",
     "title": "the frozen grid froze the split count",
     "group": "how it got built",
-    "words": 110
+    "words": 144
    },
    {
     "id": "sweep",
     "title": "past 64 rows, more rows buy little",
     "group": "measured",
-    "words": 127
+    "words": 156
    }
   ]
  },
@@ -192,7 +192,7 @@
    {
     "id": "fragment",
     "title": "a softmax per row keeps it all in registers",
-    "words": 158
+    "words": 154
    },
    {
     "id": "spec",
@@ -354,6 +354,61 @@
    }
   ]
  },
+ "grouped-attention": {
+  "about": 177,
+  "steps": [
+   {
+    "id": "shared",
+    "title": "eight blocks read the same keys and values",
+    "words": 105
+   },
+   {
+    "id": "block",
+    "title": "one block per KV head, one warp per query head",
+    "words": 74
+   },
+   {
+    "id": "tile",
+    "title": "a tile of keys and values, copied once",
+    "words": 115
+   },
+   {
+    "id": "softmax",
+    "title": "each warp scores its own query, one key at a time",
+    "words": 113
+   },
+   {
+    "id": "counters",
+    "title": "nearly every sector read once, with fewer instructions",
+    "group": "measured",
+    "words": 98
+   },
+   {
+    "id": "fill",
+    "title": "below about 39 rows the grid leaves SMs empty",
+    "group": "measured",
+    "words": 94
+   },
+   {
+    "id": "rule",
+    "title": "the sum of the contexts against the longest",
+    "group": "how it got built",
+    "words": 194
+   },
+   {
+    "id": "step",
+    "title": "in the whole decode step",
+    "group": "measured",
+    "words": 107
+   },
+   {
+    "id": "choose",
+    "title": "what is left",
+    "group": "measured",
+    "words": 163
+   }
+  ]
+ },
  "memory-budget": {
   "about": 194,
   "steps": [
@@ -380,7 +435,7 @@
    {
     "id": "tokenize",
     "title": "text becomes IDs on the host, once",
-    "words": 159
+    "words": 176
    },
    {
     "id": "layers",
@@ -477,7 +532,7 @@
     "id": "split",
     "title": "splitting the context filled an idle GPU",
     "group": "how it got built",
-    "words": 79
+    "words": 124
    }
   ]
  },
@@ -828,7 +883,7 @@
     "id": "choose",
     "title": "many rows or a short context: splitting loses",
     "group": "measured",
-    "words": 77
+    "words": 116
    }
   ]
  },
@@ -935,7 +990,7 @@
    {
     "id": "next",
     "title": "three things to do next",
-    "words": 236
+    "words": 273
    },
    {
     "id": "bigger",

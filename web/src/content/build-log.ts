@@ -1,5 +1,5 @@
 import { measured as tableValue } from "@/content/kernels/types";
-import { cellNumber, embeddingLaunch, environment, medianOf, profilingTable } from "@/lib/data";
+import { cellNumber, embeddingLaunch, environment, graphRule, medianOf, modelShape, profilingTable } from "@/lib/data";
 import { more as specMore, spec, specFmt } from "./kernels/speculative-decoding";
 import { shardedForward } from "./kernels/tensor-parallelism";
 import { pcFmt, prefix } from "./kernels/prefix-caching";
@@ -51,8 +51,10 @@ const chat = { engine: insideTarget("engine"), vllm: insideTarget("vllm"), sglan
 const perSecond = (rate: number) => `${rate} request${rate === 1 ? "" : "s"} per second`;
 
 function sweepTokens(maxBatch: string) {
-  return tableValue(sweep, { "max batch": maxBatch }, "graphs tokens/s", 0, "results");
+  return tableValue(sweep, { "max batch": maxBatch }, "v2 tokens/s", 4, "results");
 }
+
+const groupedAt = (maxBatch: string) => ({ tokens: tableValue(sweep, { "max batch": maxBatch }, "grouped tokens/s", 4, "results"), v2Us: tableValue(sweep, { "max batch": maxBatch }, "v2 attention µs", 5, "results"), groupedUs: tableValue(sweep, { "max batch": maxBatch }, "grouped attention µs", 5, "results"), v2Share: tableValue(sweep, { "max batch": maxBatch }, "v2 share", 5, "results"), groupedShare: tableValue(sweep, { "max batch": maxBatch }, "grouped share", 5, "results"), gemmPct: Math.round((100 * tableValue(sweep, { "max batch": maxBatch }, "GEMMs µs", 1, "results")) / tableValue(sweep, { "max batch": maxBatch }, "busy µs", 1, "results")) });
 
 function padding(steps: string, column: string) {
   return tableValue(sweep, { "graph steps": steps }, column, 2, "results");
@@ -65,7 +67,7 @@ function graphBuckets(maxBatch: number, steps: number) {
 }
 
 const whole = (n: number) => n.toLocaleString("en-US");
-const sweepBatches = profilingTable(sweep, 0, "results").rows.map((r) => r[0]);
+const sweepBatches = profilingTable(sweep, 4, "results").rows.map((r) => r[0]);
 const sweepGain = sweepBatches.map((b, i) => (i ? sweepTokens(b) / sweepTokens(sweepBatches[i - 1]) : 0));
 const knee = sweepBatches.slice(1, -1).reduce((best, b) => (sweepGain[sweepBatches.indexOf(b)] - sweepGain[sweepBatches.indexOf(b) + 1] > sweepGain[sweepBatches.indexOf(best)] - sweepGain[sweepBatches.indexOf(best) + 1] ? b : best));
 const afterKnee = sweepBatches.slice(sweepBatches.indexOf(knee) + 1);
@@ -86,9 +88,15 @@ function ladder(steps: number) {
 
 export const bucketScene = { rows: paddedRows ?? 0, maxBatch: ladderMax, ladders: [ladder(1), ladder(defaultSteps)], costPct: (100 * (padded.coarse - padded.fine)) / padded.fine };
 
-const profiledBatches = profilingTable(sweep, 1, "results").rows.map((r) => r[0]);
+const profiledBatches = profilingTable(sweep, 5, "results").rows.map((r) => r[0]);
 
-export const sweepScene = { knee, points: sweepBatches.map((b) => ({ batch: b, tokens: sweepTokens(b), share: profiledBatches.includes(b) ? tableValue(sweep, { "max batch": b }, "attention share", 1, "results") : undefined })), gains: sweepBatches.map((_, i) => sweepGain[i]), toKnee: sweepTokens(knee) / sweepTokens(sweepBatches[0]) };
+export const sweepScene = { knee, points: sweepBatches.map((b) => ({ batch: b, tokens: sweepTokens(b), share: profiledBatches.includes(b) ? tableValue(sweep, { "max batch": b }, "v2 share", 5, "results") : undefined })), gains: sweepBatches.map((_, i) => sweepGain[i]), toKnee: sweepTokens(knee) / sweepTokens(sweepBatches[0]) };
+
+const wide = String(knee);
+const grouped = groupedAt(wide);
+const shape = modelShape();
+const groupSize = shape.heads / shape.kv_heads;
+const groupedRows = graphRule().grouped_ratio;
 
 export const lookup = embeddingLaunch();
 
@@ -474,10 +482,10 @@ export const milestones: Milestone[] = [
         branch: "runtime/graph-buckets-wiring",
         scene: "sweep",
         title: `Batch size past ${sweepBatches[0]}`,
-        text: `Every earlier result stopped at max batch ${sweepBatches[0]}. A sweep up to ${sweepBatches[sweepBatches.length - 1]} shows where batching stops paying on this GPU: throughput with graphs climbs from ${whole(sweepTokens(sweepBatches[0]))} to ${whole(sweepTokens(knee))} tok/s at max batch ${knee}, then flattens to ${afterKnee.map((b) => whole(sweepTokens(b))).join(" and ")}. Past ${knee} the step time doubles with the rows: at ${afterKnee[0]} attention is ${tableValue(sweep, { "max batch": afterKnee[0] }, "attention share", 1, "results")}% of a step's GPU time and the GEMMs have turned compute bound.`,
+        text: `Every earlier result stopped at max batch ${sweepBatches[0]}. A sweep up to ${sweepBatches[sweepBatches.length - 1]} shows where batching stops paying on this GPU: with the v2 attention kernel of the time, throughput with graphs climbs from ${whole(sweepTokens(sweepBatches[0]))} to ${whole(sweepTokens(knee))} tok/s at max batch ${knee}, then flattens to ${afterKnee.map((b) => whole(sweepTokens(b))).join(" and ")}. Past ${knee} the step time nearly doubles with the rows: at ${afterKnee[0]} attention is ${tableValue(sweep, { "max batch": afterKnee[0] }, "v2 share", 5, "results")}% of a step's GPU time and the GEMMs have turned compute bound.`,
         metric: {
           kind: "bars",
-          label: `measured output tokens per second with graphs, by max batch: commit 434e99d, Nov 9, twice as many requests as the max batch, before the FlashAttention prefill default and with a headless Chrome using about 6 CPU cores; max batch 16 reads ${whole(sweepTokens(sweepBatches[0]))} here against ${whole(Math.round(medianOf("engine_graphs", 16, "output_throughput") ?? 0))} in the main results (commit ${environment.commit}, same workload), and the sweep has not been rerun`,
+          label: "measured output tokens per second with graphs and v2 attention, by max batch, twice as many requests as the max batch: main, measured again on Dec 21 beside the grouped kernel on an idle laptop; the first sweep, on Nov 9, ran beside a busy CPU and read lower",
           unit: "tok/s",
           digits: 0,
           bars: sweepBatches.map((b) => ({ label: `max batch ${b}`, value: sweepTokens(b), highlight: b === knee })),
@@ -591,7 +599,7 @@ export const milestones: Milestone[] = [
   {
     id: "M7",
     name: "toward production",
-    dates: "Dec 12 to 18",
+    dates: "Dec 12 to 21",
     goal: "Put the engine next to the servers people use, run a model it was not written around, and close the gaps both show.",
     entries: [
       {
@@ -619,7 +627,7 @@ export const milestones: Milestone[] = [
         branch: "sched/chunked-default",
         scene: "chunked",
         title: "Chunks and mixed steps by default",
-        text: `Chunked prefill had been a flag since November. Now every step holds at most 512 tokens unless told otherwise: decode rows first, prompts in chunks beside them. When a long prompt arrives, the longest wait between two tokens falls from ${Math.round(prefillMs("whole", (p) => p.t5.gap_s_max))} to ${Math.round(prefillMs("chunked", (p) => p.t5.gap_s_max))} ms, and the long prompt's own first token comes ${Math.round(prefillMs("chunked", (p) => p.t5.long_ttft_s) - prefillMs("whole", (p) => p.t5.long_ttft_s))} ms later. Time per token at 8 requests per second only goes from ${prefillMs("whole", (p) => p.t2["8"].tpot_s_p50).toFixed(1)} to ${prefillMs("chunked", (p) => p.t2["8"].tpot_s_p50).toFixed(1)} ms. The rest of the gap to vLLM is the decode step, where attention is the part with room.`,
+        text: `Chunked prefill had been a flag since November. Now every step holds at most 512 tokens unless told otherwise: decode rows first, prompts in chunks beside them. When a long prompt arrives, the longest wait between two tokens falls from ${Math.round(prefillMs("whole", (p) => p.t5.gap_s_max))} to ${Math.round(prefillMs("chunked", (p) => p.t5.gap_s_max))} ms, and the long prompt's own first token comes ${Math.round(prefillMs("chunked", (p) => p.t5.long_ttft_s) - prefillMs("whole", (p) => p.t5.long_ttft_s))} ms later. Time per token at 8 requests per second only goes from ${prefillMs("whole", (p) => p.t2["8"].tpot_s_p50).toFixed(1)} to ${prefillMs("chunked", (p) => p.t2["8"].tpot_s_p50).toFixed(1)} ms. The rest of the gap to vLLM was the decode step, where attention was the part with room.`,
         metric: {
           kind: "bars",
           label: "longest wait between two tokens when a 1,917-token prompt arrives while 15 requests decode",
@@ -676,6 +684,23 @@ export const milestones: Milestone[] = [
         text: `A server also has to survive its clients. A client that gives up now frees its request at the next step, also when it was not streaming; before, the engine wrote the whole answer for nobody. Past 256 waiting requests a new one is told to come back later instead of joining a queue without end, and Prometheus can read the metrics. Then 3 hours and 42 minutes of real chat traffic: ${whole(soak("requests sent"))} requests, ${whole(soak("left by the client"))} of them abandoned midway, with a burst of 400 every 15 minutes that got ${whole(soak("refused with 429"))} turned away. No block of the cache stayed behind, and the server's memory ended ${(soakMemory("at the end") - soakMemory("after 10 minutes")).toFixed(1)} MiB above where it was after ten minutes.`,
         metric: { kind: "value", value: `${soak("failed")} failed`, label: `of ${whole(soak("requests sent"))} chat requests, with none preempted` },
       },
+      {
+        date: "Dec 21",
+        prs: [256],
+        branch: "kernels/paged-attention-grouped",
+        title: "One read of the cache for a whole group of heads",
+        text: `TinyLlama's ${shape.heads} query heads share ${shape.kv_heads} key and value heads, but decode attention gave every query head its own block, so the ${groupSize} heads of a group each read the same keys and values. Joe's grouped kernel gives one block to a row and its key head: the block copies a tile of the cache into shared memory, and its ${groupSize} warps, one per query head, all score from that copy. In a ${wide}-row step attention fell from ${whole(grouped.v2Us)} to ${whole(grouped.groupedUs)} µs, from ${grouped.v2Share}% to ${grouped.groupedShare}% of the GPU time, and the sweep writes ${Math.round(100 * (grouped.tokens / sweepTokens(wide) - 1))}% more tokens per second. Below ${groupedRows} equal rows, or with one long row among short ones, its smaller grid leaves part of the GPU idle, so the engine keeps the old kernels there. The GEMMs are now ${grouped.gemmPct}% of the step and close to one read of the weights, so the next lever is fewer weight bytes, not attention.`,
+        metric: {
+          kind: "bars",
+          label: `measured output tokens per second with graphs at max batch ${wide}, main and the branch run in turn in one session`,
+          unit: "tok/s",
+          digits: 0,
+          bars: [
+            { label: "v2", value: sweepTokens(wide) },
+            { label: "grouped", value: grouped.tokens, highlight: true },
+          ],
+        },
+      },
     ],
   },
 ];
@@ -690,6 +715,6 @@ const dayOf = (text: string) => {
 const entryDates = milestones.flatMap((m) => m.entries.map((e) => dayOf(e.date)));
 const firstDay = Math.min(dayOf(milestones[0].dates.split(" to ")[0]), ...entryDates);
 const weeks = Math.round((Math.max(...entryDates) - firstDay) / (7 * 864e5));
-const weekWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const weekWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen"];
 
 export const buildWeeks = `${weekWords[weeks] ?? weeks} ${weeks === 1 ? "week" : "weeks"}`;

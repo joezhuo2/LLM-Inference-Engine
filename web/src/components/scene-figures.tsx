@@ -377,12 +377,12 @@ export function SweepFigure() {
   const ink = useTransform(clock, [0, 0.04, 0.06, 0.94, 0.97, 1], [0, 0, 1, 1, 0, 0]);
   const { points, knee, gains, toKnee } = sweepScene;
   const kneeAt = points.findIndex((p) => p.batch === knee);
-  const after = gains.slice(kneeAt + 1).map((g) => `+${((g - 1) * 100).toFixed(0)}%`);
+  const after = gains.slice(kneeAt + 1).map((g) => `${g < 1 ? "" : "+"}${((g - 1) * 100).toFixed(0)}%`);
   const path = points.map((p, i) => `${i ? "L" : "M"}${sweepX(i)},${sweepY(p.tokens)}`).join(" ");
   const profiled = points.filter((p) => p.share !== undefined);
   return (
-    <Frame label={`Output tokens per second with graphs against max batch: ${points.map((p) => `${count(p.tokens)} at ${p.batch}`).join(", ")}. The curve flattens after ${knee}. Attention's share of a step's GPU time: ${profiled.map((p) => `${p.share}% at ${p.batch}`).join(", ")}`}>
-      <Label x={12} y={28}>tok/s, with graphs, measured</Label>
+    <Frame label={`Output tokens per second with graphs and v2 attention against max batch: ${points.map((p) => `${count(p.tokens)} at ${p.batch}`).join(", ")}. The curve flattens after ${knee}. Attention's share of a step's GPU time: ${profiled.map((p) => `${p.share}% at ${p.batch}`).join(", ")}`}>
+      <Label x={12} y={28}>tok/s, with graphs and v2 attention, measured</Label>
       <line x1={60} y1={232} x2={536} y2={232} className="stroke-border" />
       <line x1={60} y1={44} x2={60} y2={232} className="stroke-border" />
       {Array.from({ length: Math.floor(sweepTop / 1000) + 1 }, (_, i) => i * 1000).map((v) => (

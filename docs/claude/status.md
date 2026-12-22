@@ -518,6 +518,24 @@ Open:
 - Measure on an idle laptop: other CPU work takes power from the GPU (59 W down to 35 to 40 W) and can double the time per token. `nvidia-smi -lms` returns wrong power readings on this driver; single calls are right.
 
 Open:
-- `engine bench` and the other scripts still use the adjustable clock, and older results were not checked for the wrong speed.
-- The engine's step time at large batches is what costs the most on chat traffic; the grouped attention kernel (#94) is the next lever.
+- `engine bench` and the other scripts still use the adjustable clock, and older results were not checked for the wrong speed (both done on 2026-12-21, below).
+- The engine's step time at large batches is what costs the most on chat traffic; the grouped attention kernel (#94) was the next lever (done on 2026-12-21, below).
 - vLLM and SGLang were not pushed past 10 requests per second, and the soak did not run on either.
+
+## Snapshot, 2026-12-21: grouped decode attention (#94, worktree `llm-inference-engine-grouped`)
+
+PR #256, branch `kernels/paged-attention-grouped`: Joe's `paged-attention-grouped-impl` rebased onto `main` by hand (a `-X theirs` rebase silently dropped main's changes and was redone), then Claude's commits on top. Pushed, opened and merged by Claude at Joe's request.
+
+- Joe's kernel `paged_attention_decode_grouped` passes its 28 tests (moved out of todo) and compute-sanitizer memcheck. Part B: `PagedRunner::attention_plan` runs it when the decode contexts add up to at least 12 times the longest (`use_grouped_attention`, `kGroupedAttentionRatio`); `DecodeGraphs` keys graphs by (bucket, splits, grouped).
+- The grouped kernel and v2 add in a different order, so a step can change a logit by rounding depending on which kernel the batch shape picks: under forced preemption 14 of 16 greedy outputs stay exact, the 2 others diverge at near ties (within 2 BF16 steps). The serve tests compare up to a tie and `kMinIdenticalSampled` is 8 (was 10).
+- Numbers: `profiling.md` "Grouped decode attention (Branch 168)", `results.md` "Batch size past 16" (re-measured with main and the branch run in turn), `performance.md` "Step by step" (12 rows), `docs/comparison.md` and the measured blocks of `results.md` measured again at the branch commit.
+- Clock: the engine, the script benchmarks and the Python baselines time with `CLOCK_MONOTONIC_RAW` (`engine::Clock`). `results.md`, "The clock under older results", lists how fast the old clock ran per session. systemd-timesyncd is now disabled in this WSL install and the kernel tick was reset to 10,000; right after the reset the tick once read 9,583 for a moment with no known cause, so check `python3 scripts/clock_rate.py` before a run.
+- A run is only good on an idle laptop: on 2026-12-21 a whole session was thrown away because Rust builds on the Windows side ran beside it (batch 1 between 88 and 124 tokens/s). The CPU boost was off for the vLLM and SGLang comparison of that morning and on for the sweeps and the headline run of the evening. The GPU's enforced power limit also moves (about 48 W for the first minute of a load, then 59 to 60 W; the evening before it was higher), so profile two builds in pairs and check that kernels they share take the same time.
+- Site: new chapter `grouped-attention` (story, book chapter with 3D models, review, exercise), timeline M7 entry, and the where-the-time-went, results, cuda-graphs, split-attention and attention texts no longer call attention the part with room.
+
+Open:
+- The kernel is instruction bound (13% of DRAM peak at 64 rows): the spec's tensor-core path (`mma.sync`) is not built.
+- Below about 39 rows its grid does not fill the GPU, below 12 rows it loses to v2, and a skewed batch keeps v2; splitting the context across blocks would cover both.
+- The GEMMs are 76% of a 64-row step and near the weight-read floor: FP8 weights (#104) is the next lever for the step; host overhead (#122) next for TPOT.
+- Joe has not read the Part B wiring line by line; his `docs/learning/` note for the kernel is not written.
+- Qwen2.5 was not benchmarked end to end with the grouped kernel (only its shape in the micro-benchmark).

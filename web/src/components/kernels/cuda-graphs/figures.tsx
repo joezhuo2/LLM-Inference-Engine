@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import trace from "@/content/kernels/cuda-graphs-trace.json";
 import { batches, graphRule, modelShape } from "@/lib/data";
-import { capturedSplits, decodeGraphBuckets, splitThresholds } from "@/lib/graph-buckets";
+import { capturedSplits, decodeGraphBuckets, groupedBuckets, splitThresholds } from "@/lib/graph-buckets";
 import { Frame, Label } from "../frame";
 import { useLoop } from "../loop";
 
@@ -337,7 +337,9 @@ export const buckets = decodeGraphBuckets(graphMaxBatch, graphSteps);
 export const captured: Record<number, number[]> = Object.fromEntries(buckets.map((b) => [b, capturedSplits(b, graphMaxContext)]));
 export const splitCounts = [...new Set(Object.values(captured).flat())].sort((a, b) => a - b);
 export const thresholds = splitThresholds(buckets[0], graphMaxContext);
-export const graphCount = Object.values(captured).reduce((s, v) => s + v.length, 0);
+export const groupedRows = graphRule().grouped_ratio;
+export const groupedGraphs = groupedBuckets(buckets);
+export const graphCount = Object.values(captured).reduce((s, v) => s + v.length, 0) + groupedGraphs.length;
 if (buckets.find((b) => b >= stageRequests) !== stageRows.length) throw new Error(`cuda-graphs: the stage figure pads ${stageRequests} requests to ${stageRows.length} rows, but the bucket rule gives ${buckets.find((b) => b >= stageRequests)}`);
 
 export function GraphGridFigure({ before, after, eager }: { before: number; after: number; eager: number }) {
@@ -347,12 +349,13 @@ export function GraphGridFigure({ before, after, eager }: { before: number; afte
   const max = Math.max(before, after, eager);
   const foot = gy(buckets.length);
   return (
-    <Frame label={`The ${graphCount} graphs captured at a max batch of ${graphMaxBatch} as a grid of batch-size buckets by attention split counts; a one-row request's context grows from 0 to ${fmt(graphMaxContext)} tokens and its replays move from the 1-split graph to the graphs with more splits`}>
-      <Label x={20} y={24}>{`${graphCount} graphs at max batch ${graphMaxBatch}: one per (bucket, split count), contexts to ${fmt(graphMaxContext)} tokens`}</Label>
+    <Frame label={`The ${graphCount} graphs captured at a max batch of ${graphMaxBatch} as a grid of batch-size buckets by attention split counts, plus one with the grouped kernel for each bucket of ${groupedRows} rows or more; a one-row request's context grows from 0 to ${fmt(graphMaxContext)} tokens and its replays move from the 1-split graph to the graphs with more splits`}>
+      <Label x={20} y={24}>{`${graphCount} graphs at max batch ${graphMaxBatch}: one per (bucket, split count, grouped), contexts to ${fmt(graphMaxContext)} tokens`}</Label>
       <Label x={20} y={48}>bucket</Label>
       {splitCounts.map((s, j) => (
         <Label key={s} x={gx(j) + 30} y={48} anchor="middle">{`${s} split${s > 1 ? "s" : ""}`}</Label>
       ))}
+      {groupedGraphs.length > 0 && <Label x={gx(splitCounts.length) + 30} y={48} anchor="middle">grouped</Label>}
       {buckets.map((b, i) => (
         <g key={b}>
           <Label x={20} y={gy(i) + 12} className="fill-text">{`${b} row${b > 1 ? "s" : ""}`}</Label>
@@ -363,6 +366,7 @@ export function GraphGridFigure({ before, after, eager }: { before: number; afte
               <rect key={s} x={gx(j)} y={gy(i)} width={60} height={16} rx={4} className="fill-none stroke-border" strokeDasharray="3 3" strokeWidth={0.75} />
             ),
           )}
+          {groupedGraphs.includes(b) && <rect x={gx(splitCounts.length)} y={gy(i)} width={60} height={16} rx={4} className="fill-series-2/30 stroke-series-2" strokeWidth={0.75} />}
         </g>
       ))}
       {thresholds.map((t, j) => {
@@ -460,7 +464,7 @@ export function BucketFigure({ rows, maxBatch, coarse, fine, steps, runs, costPc
   );
 }
 
-export type SweepPoint = { batch: number; graphs: number; eager: number };
+export type SweepPoint = { batch: number; graphs: number; eager: number; graphsTpot: number };
 export type StepShare = { batch: number; attention: number; gemms: number; busy: number; share: number };
 
 export function SweepFigure({ points, ops, knee }: { points: SweepPoint[]; ops: StepShare[]; knee: number }) {
@@ -525,7 +529,7 @@ export function SweepFigure({ points, ops, knee }: { points: SweepPoint[]; ops: 
       <rect x={216} y={356} width={10} height={10} rx={2} className="fill-border" />
       <Label x={232} y={365}>everything else</Label>
       <motion.g {...on(0.74)}>
-        <Label x={20} y={388} className="fill-warn">{`from ${knee} rows on, a step with twice the rows takes about twice as long`}</Label>
+        <Label x={20} y={388} className="fill-warn">{`from ${knee} rows on, each doubling makes a step ${points.slice(kneeIndex + 1).map((p, i) => (p.graphsTpot / points[kneeIndex + i].graphsTpot).toFixed(1)).join(" and ")} times as long`}</Label>
       </motion.g>
     </Frame>
   );

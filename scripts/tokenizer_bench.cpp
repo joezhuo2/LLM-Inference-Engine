@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/core/clock.h"
 #include "engine/tokenizer/chat.h"
 #include "engine/tokenizer/text_stream.h"
 #include "engine/tokenizer/tokenizer.h"
@@ -13,7 +14,7 @@ using namespace engine;
 
 namespace {
 
-using Clock = std::chrono::steady_clock;
+using Clock = engine::Clock;
 
 constexpr int kWarmup = 200;
 constexpr int kRuns = 2001;

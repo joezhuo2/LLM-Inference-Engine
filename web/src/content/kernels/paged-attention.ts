@@ -2,6 +2,8 @@ import { type KernelStory, measured } from "./types";
 
 const v2 = "paged-attention-v2-branch-37";
 const split = "split-context-attention-branch-40";
+const grouped = "grouped-decode-attention-branch-168";
+const wide = { rows: "64", context: "2,048" };
 
 export const pagedAttention: KernelStory = {
   slug: "paged-attention",
@@ -147,6 +149,25 @@ export const pagedAttention: KernelStory = {
         bars: [
           { label: "v2", value: measured(split, { rows: "1", context: "2,048" }, "v2") },
           { label: "8 splits", value: measured(split, { rows: "1", context: "2,048" }, "8"), highlight: true },
+        ],
+      },
+    },
+    {
+      date: "Dec 21",
+      prs: [221, 256],
+      branch: "kernels/paged-attention-grouped",
+      version: "grouped",
+      author: "joe",
+      title: "Grouped: one block per row and KV head",
+      text: `Written by Joe from a spec and 28 tests drafted with Claude (#221). v2 gives each query head its own block, so the query heads of a group each read the same keys and values. This kernel gives one block to a row and its KV head, copies the keys and values into shared memory a tile at a time, and lets one warp per query head score them. With 64 rows at 2,048 tokens it is ${measured(grouped, wide, "v2 / grouped").toFixed(1)}x faster than v2. With a few rows its grid is too small to fill the GPU, so the runner picks it only when the decode rows add up to many times the longest one.`,
+      metric: {
+        kind: "bars",
+        label: "64 rows at 2,048 tokens, µs per call",
+        unit: "µs",
+        digits: 1,
+        bars: [
+          { label: "v2", value: measured(grouped, wide, "v2") },
+          { label: "grouped", value: measured(grouped, wide, "grouped"), highlight: true },
         ],
       },
     },

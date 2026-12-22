@@ -422,3 +422,104 @@ The two host stages at the ends of a request, timed on the CPU alone: AMD Ryzen 
 Reading it. Encoding the prompt happens once per request and costs about 17 us, two thousandths of one decoded token (8.85 ms at batch 1 in `results.md`). Turning a sampled ID back into text costs a few microseconds per token: `TextStream::push` decodes every ID of the answer so far and emits the new bytes, so the cost grows with the answer, and the 8 pushes of this answer take 16 us together. Two more runs in the same session gave 17.2 and 17.4 us for encode and 15.4 and 15.5 us for the whole answer; the single-push row is the least steady (3.0 to 6.5 us across the three runs) because it also copies the stream. The bench prints the IDs too: the answer is 450 7483 310 7400 338 13476 10011 29889, so the fifth token, `▁is`, is 338 and the sixth, `▁Ott`, is 13476.
 
 To reproduce: `g++ -std=c++20 -O3 -Iinclude -Ibuild/release/_deps/sentencepiece-src/src scripts/tokenizer_bench.cpp src/tokenizer/*.cpp build/release/_deps/sentencepiece-build/src/libsentencepiece.a -lpthread -o /tmp/tokenizer_bench && /tmp/tokenizer_bench models/tinyllama` (arguments: model directory, user message, answer).
+
+## Grouped decode attention (Branch 168)
+
+`paged_attention_decode_grouped` (#94) against `paged_attention_decode_v2`, RTX 5060 Laptop GPU, release build, 2026-12-21, commit 05c1f81 (the `kernels/paged-attention-grouped` branch before its rebase onto `main`), 32 heads, 4 KV heads, head_dim 64, block size 16, every row at the full context. Time per launch in us from a loop of 50 launches after 3 warm-up launches (`scripts/paged_attention_bench.cu`), the second run of two, which agreed within 8%. The last column is the fastest of 2, 4, 8 and 16 splits of `paged_attention_decode_split`, with its split count in brackets.
+
+| rows | context | v2 | grouped | v2 / grouped | best split |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 128 | 21.4 | 27.4 | 0.78 | 31.0 (4) |
+| 1 | 512 | 44.9 | 93.2 | 0.48 | 33.1 (4) |
+| 1 | 2,048 | 166.9 | 359.4 | 0.46 | 61.6 (8) |
+| 1 | 8,192 | 644.6 | 1,421.0 | 0.45 | 206.0 (16) |
+| 4 | 128 | 23.0 | 25.5 | 0.90 | 37.2 (4) |
+| 4 | 512 | 57.4 | 92.7 | 0.62 | 57.5 (2) |
+| 4 | 2,048 | 219.0 | 358.7 | 0.61 | 193.4 (8) |
+| 8 | 128 | 33.6 | 31.7 | 1.06 | 42.9 (2) |
+| 8 | 512 | 102.8 | 109.7 | 0.94 | 104.7 (2) |
+| 8 | 2,048 | 395.8 | 428.5 | 0.92 | 360.7 (8) |
+| 16 | 128 | 57.4 | 37.0 | 1.55 | 71.8 (2) |
+| 16 | 512 | 193.5 | 144.5 | 1.34 | 189.3 (2) |
+| 16 | 2,048 | 749.9 | 556.3 | 1.35 | 738.5 (2) |
+| 16 | 8,192 | 4,140.8 | 2,231.8 | 1.86 | 3,055.9 (16) |
+| 32 | 128 | 107.2 | 61.5 | 1.74 | 136.4 (2) |
+| 32 | 512 | 360.8 | 236.5 | 1.53 | 359.5 (2) |
+| 32 | 2,048 | 1,970.0 | 929.1 | 2.12 | 1,541.5 (8) |
+| 64 | 128 | 203.5 | 113.1 | 1.80 | 260.5 (2) |
+| 64 | 512 | 756.9 | 447.7 | 1.69 | 840.0 (2) |
+| 64 | 2,048 | 3,625.3 | 1,727.6 | 2.10 | 3,220.8 (8) |
+
+The same with the shape of Qwen2.5-1.5B, 12 heads, 2 KV heads and head_dim 128 (`pa_bench 12 2 128`), so 6 warps per block; the two runs differ by up to 21% at 1 to 8 rows and by 12% or less from 16 rows up:
+
+| rows | context | v2 | grouped | v2 / grouped | best split |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 128 | 25.5 | 29.3 | 0.87 | 31.1 (16) |
+| 1 | 512 | 76.7 | 103.3 | 0.74 | 37.4 (8) |
+| 1 | 2,048 | 296.9 | 397.1 | 0.75 | 53.5 (8) |
+| 1 | 8,192 | 1,166.2 | 1,573.2 | 0.74 | 163.8 (16) |
+| 4 | 128 | 27.4 | 29.5 | 0.93 | 34.4 (4) |
+| 4 | 512 | 72.6 | 100.7 | 0.72 | 49.2 (8) |
+| 4 | 2,048 | 273.2 | 395.1 | 0.69 | 142.3 (8) |
+| 8 | 128 | 33.7 | 28.4 | 1.19 | 36.8 (2) |
+| 8 | 512 | 87.7 | 102.2 | 0.86 | 79.0 (4) |
+| 8 | 2,048 | 326.0 | 394.8 | 0.83 | 258.2 (8) |
+| 16 | 128 | 45.1 | 30.7 | 1.47 | 49.1 (2) |
+| 16 | 512 | 160.3 | 112.1 | 1.43 | 141.3 (2) |
+| 16 | 2,048 | 646.1 | 436.7 | 1.48 | 536.8 (8) |
+| 16 | 8,192 | 4,051.4 | 1,903.3 | 2.13 | 2,209.3 (16) |
+| 32 | 128 | 73.8 | 36.0 | 2.05 | 85.3 (2) |
+| 32 | 512 | 266.0 | 135.3 | 1.97 | 259.0 (2) |
+| 32 | 2,048 | 1,485.4 | 574.0 | 2.59 | 1,137.3 (8) |
+| 64 | 128 | 138.9 | 51.3 | 2.71 | 160.5 (2) |
+| 64 | 512 | 559.5 | 211.0 | 2.65 | 618.1 (2) |
+| 64 | 2,048 | 2,685.6 | 812.8 | 3.30 | 2,320.9 (8) |
+
+Nsight Compute on one launch each after 3 warm-up launches (TinyLlama's shape, clocks locked and caches cold, so the times are longer than the loop). Both kernels launch 256-thread blocks, v2 at 40 registers per thread and 3,456 bytes of shared memory, grouped at 36 registers and 4,096 bytes (two tiles of 16 tokens); registers and warps allow 6 blocks per SM for both, so the 26 SMs hold 156 blocks in one wave. `dram__bytes_read.sum` came back n/a on this driver, so DRAM use is given as throughput.
+
+| rows | context | kernel | grid blocks | waves per SM | warps active | time (us) | DRAM throughput | L2 sector hits | instructions (millions) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 16 | 128 | v2 | 512 | 3.28 | 86.1% | 115.2 | 4.9% | 84.0% | 10.1 |
+| 16 | 128 | grouped | 64 | 0.41 | 40.2% | 62.7 | 9.0% | 1.9% | 5.6 |
+| 16 | 512 | v2 | 512 | 3.28 | 84.5% | 376.3 | 5.9% | 87.3% | 34.3 |
+| 16 | 512 | grouped | 64 | 0.41 | 40.2% | 231.6 | 9.5% | 0.5% | 22.2 |
+| 16 | 2,048 | v2 | 512 | 3.28 | 86.1% | 1,448.2 | 6.3% | 86.7% | 135.4 |
+| 16 | 2,048 | grouped | 64 | 0.41 | 40.2% | 909.9 | 9.9% | 0.6% | 88.8 |
+| 64 | 128 | v2 | 2,048 | 13.13 | 96.4% | 368.0 | 6.1% | 87.0% | 40.2 |
+| 64 | 128 | grouped | 256 | 1.64 | 82.6% | 184.5 | 12.2% | 1.1% | 22.4 |
+| 64 | 512 | v2 | 2,048 | 13.13 | 96.9% | 1,261.0 | 7.3% | 86.7% | 137.2 |
+| 64 | 512 | grouped | 256 | 1.64 | 82.6% | 706.5 | 12.9% | 0.4% | 88.9 |
+| 64 | 2,048 | v2 | 2,048 | 13.13 | 97.4% | 4,929.1 | 7.2% | 87.1% | 541.5 |
+| 64 | 2,048 | grouped | 256 | 1.64 | 82.6% | 2,786.8 | 12.7% | 0.2% | 355.1 |
+
+One long row among short ones: row 0 at the longest context and every other row at the shorter one (`SHORT_CONTEXT=<tokens> pa_bench <rows> <longest>`), TinyLlama's shape, the second run of two (within 4%). The fourth column is the sum of the contexts over the longest one, which is what `use_grouped_attention` compares with 12.
+
+| rows | longest row | other rows | sum / longest | v2 | grouped | v2 / grouped | the rule picks |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 16 | 512 | 64 | 2.9 | 45.9 | 97.0 | 0.47 | v2 |
+| 16 | 512 | 256 | 8.5 | 103.5 | 112.3 | 0.92 | v2 |
+| 16 | 2,048 | 64 | 1.5 | 155.5 | 359.3 | 0.43 | v2 |
+| 16 | 2,048 | 256 | 2.9 | 168.6 | 374.6 | 0.45 | v2 |
+| 16 | 2,048 | 512 | 4.8 | 226.2 | 394.6 | 0.57 | v2 |
+| 32 | 512 | 64 | 4.9 | 75.2 | 103.2 | 0.73 | v2 |
+| 32 | 512 | 256 | 16.5 | 190.5 | 135.4 | 1.41 | grouped |
+| 32 | 2,048 | 64 | 2.0 | 162.3 | 365.8 | 0.44 | v2 |
+| 32 | 2,048 | 256 | 4.9 | 221.2 | 401.1 | 0.55 | v2 |
+| 32 | 2,048 | 512 | 8.8 | 390.3 | 444.8 | 0.88 | v2 |
+| 64 | 512 | 64 | 8.9 | 135.7 | 115.0 | 1.18 | v2 |
+| 64 | 512 | 256 | 32.5 | 354.4 | 222.2 | 1.59 | grouped |
+| 64 | 2,048 | 64 | 3.0 | 172.9 | 379.5 | 0.46 | v2 |
+| 64 | 2,048 | 256 | 8.9 | 384.4 | 448.2 | 0.86 | v2 |
+| 64 | 2,048 | 512 | 16.8 | 850.0 | 555.5 | 1.53 | grouped |
+
+Reading it. v2 launches one block per row and query head, and the 8 query heads of a group read the same keys and values: 84% to 87% of the L2 sectors it asks for are already there, which is 7 blocks in 8 reading what the first one fetched. The grouped kernel launches one block per row and KV head, copies a tile of 16 tokens of K and V into shared memory with 16-byte loads, and its 8 warps (one per query head) all work from that copy. Its L2 hits fall to 2% or less, so nearly every sector is read once, its DRAM throughput is 1.6 to 2.0 times v2's with an eighth of the blocks, and it executes 34% to 45% fewer instructions. With 16 equal rows it is 1.3 to 1.9 times faster per launch, with 32 rows 1.5 to 2.1 times and with 64 rows 1.7 to 2.1 times; with Qwen2.5's 6 heads per group and wider heads 1.4 to 3.3 times from 16 rows up.
+
+It is not a win everywhere. Its grid is 4 blocks per row against 32, and the GPU holds 156 blocks at once, so below about 39 rows part of the GPU is empty: at 16 rows 40% of the warps are active against 86% for v2, and at 1 row 4 blocks walk the whole context alone, 2.2 times slower than v2 and 5.8 times slower than 8 splits at 2,048 tokens. At 8 rows the two kernels tie. A block's time is its own row's context, so one long row sets the time of the whole launch: one 2,048-token row beside 15 rows of 64 tokens takes 359 us against 156 us for v2, whose 32 blocks for the long row spread over the SMs.
+
+The rule in the forward pass follows from the last table: run the grouped kernel when the contexts of the decode rows add up to at least 12 times the longest one (`kGroupedAttentionRatio` in `include/engine/sched/paged_batch.h`), which 12 equal rows meet and a skewed batch does not, and keep v2 and the split kernel otherwise. It picks the faster kernel in 14 of the 15 rows above and in every row of the first table from 16 rows up; the miss is 64 rows with one at 512 tokens and the rest at 64, where grouped would be 1.18 times faster. The end-to-end numbers are in `results.md`, "Batch size past 16".
+
+What is left in the kernel. At 64 rows it reaches 13% of the DRAM peak and 83% of its warps are active, so it is bound by the instructions it runs per key, not by memory: BF16 values are converted to FP32 one at a time, every key costs each warp a five-step shuffle reduction and two `expf`, and the 32 lanes of a warp all compute the same weight. The spec's `mma.sync` path for Q K^T and P V, the way `flash_prefill.cu` does it, is not built.
+
+Memory checking: `compute-sanitizer --tool memcheck --leak-check full build/debug/bin/gpu_tests --gtest_filter='*Grouped*'` runs the kernel's 28 tests and the 5 runner and graph tests that reach it with 0 errors and 0 bytes leaked.
+
+To reproduce: `nvcc -std=c++20 -arch=sm_120 -Iinclude -Isrc scripts/paged_attention_bench.cu build/release/src/libengine_kernels.a build/release/src/libengine_core.a -o /tmp/pa_bench && /tmp/pa_bench`, and for one launch under Nsight Compute `ncu --kernel-name "regex:^paged_attention_decode_grouped_kernel" --launch-skip 3 --launch-count 1 --metrics launch__grid_size,launch__waves_per_multiprocessor,sm__warps_active.avg.pct_of_peak_sustained_active,gpu__time_duration.sum,dram__throughput.avg.pct_of_peak_sustained_elapsed,lts__t_sector_hit_rate.pct,smsp__inst_executed.sum /tmp/pa_bench 16 2048` (kernel `paged_attention_decode_v2_kernel` for v2).

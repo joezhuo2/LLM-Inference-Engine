@@ -49,6 +49,8 @@ import { TensorStory } from "./tensor-parallelism/story";
 import { ServingStory } from "./serving/story";
 import { SplitAboutStory } from "./split-attention/about";
 import { SplitAttentionStory } from "./split-attention/story";
+import { GroupedAboutStory } from "./grouped-attention/about";
+import { GroupedAttentionStory } from "./grouped-attention/story";
 import { SwigluAboutStory } from "./swiglu/about";
 import { SwigluStory } from "./swiglu/story";
 import { TimeAboutStory } from "./where-the-time-went/about";
@@ -77,6 +79,8 @@ export function KernelStoryView({ slug }: { slug: string }) {
       return <PagedKvStory />;
     case "split-attention":
       return <SplitAttentionStory />;
+    case "grouped-attention":
+      return <GroupedAttentionStory />;
     case "attention-v2":
       return <AttentionV2Story />;
     case "sampling":
@@ -141,6 +145,8 @@ export function KernelAboutView({ slug }: { slug: string }) {
       return <PagedAttentionAboutStory />;
     case "split-attention":
       return <SplitAboutStory />;
+    case "grouped-attention":
+      return <GroupedAboutStory />;
     case "sampling":
       return <SamplingAboutStory />;
     case "serving":

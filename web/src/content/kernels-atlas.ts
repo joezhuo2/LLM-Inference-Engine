@@ -9,6 +9,7 @@ const lines: Record<string, string> = {
   "paged-attention": "Follow a query through the block table to find earlier tokens scattered across memory.",
   "attention-v2": "Carry a running maximum and sum through attention so each key needs only one read.",
   "split-attention": "Divide a long context across workers, then combine their partial answers.",
+  "grouped-attention": "Let the query heads that share keys and values read them once, from one copy in shared memory.",
   "flash-prefill": "Reuse tiles of keys across rows of a prompt while the tensor cores do the work.",
   "add-rmsnorm": "Fold the residual addition into normalization and save a round trip to memory.",
   swiglu: "Two streams meet at a gate. A wider load brings eight values into the kernel together.",

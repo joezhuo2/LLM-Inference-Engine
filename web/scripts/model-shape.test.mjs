@@ -29,8 +29,8 @@ test("the repository files parse", () => {
 });
 
 test("the graph rule is read from the C++ sources", () => {
-  const rule = parseGraphRule("    int graph_steps = 2;", "inline constexpr int64_t kSplitAttentionBlocks = 256;", "constexpr int64_t kMaxSplits = 8;\nconstexpr int64_t kMinSplitTokens = 256;");
-  assert.deepEqual(rule, { steps: 2, split_blocks: 256, max_splits: 8, min_split_tokens: 256 });
+  const rule = parseGraphRule("    int graph_steps = 2;", "inline constexpr int64_t kSplitAttentionBlocks = 256;\ninline constexpr int64_t kGroupedAttentionRatio = 12;", "constexpr int64_t kMaxSplits = 8;\nconstexpr int64_t kMinSplitTokens = 256;");
+  assert.deepEqual(rule, { steps: 2, split_blocks: 256, grouped_ratio: 12, max_splits: 8, min_split_tokens: 256 });
   assert.throws(() => parseGraphRule("nothing", "", ""), /graph_steps/);
   const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
   const repo = parseGraphRule(read("src/app/bench_command.cpp"), read("include/engine/sched/paged_batch.h"), read("src/sched/paged_batch.cpp"));

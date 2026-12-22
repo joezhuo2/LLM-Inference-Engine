@@ -2,6 +2,7 @@
 
 #include <cuda_runtime.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <stdexcept>
 #include <utility>
@@ -33,6 +34,11 @@ void validate_buckets(const std::vector<int64_t>& buckets, const PagedRunner& ru
                 "[DecodeGraphs] bucket exceeds runner max_seqs or max_tokens");
         }
     }
+}
+
+std::tuple<int64_t, int64_t, bool> key_of(const PagedRunner& runner, const PagedBatch& padded) {
+    const AttentionPlan plan = runner.attention_plan(padded.context_lens);
+    return {padded.num_seqs, plan.splits, plan.grouped};
 }
 
 cudaGraphExec_t capture(PagedRunner& runner, const PagedBatch& padded) {
@@ -70,16 +76,20 @@ DecodeGraphs::DecodeGraphs(PagedRunner& runner, std::vector<int64_t> buckets)
     dummy.logit_rows = {0};
     dummy.block_tables.resize(size_t(runner_->max_blocks()), 0);
 
-    const int64_t heads = runner_->config().heads;
     for (int64_t b : buckets_) {
+        PagedBatch padded = pad_decode_batch(dummy, b);
         for (int64_t context = 0; context <= runner_->max_context(); ++context) {
-            const int64_t splits = attention_splits(b, heads, context);
-            if (graphs_.contains({b, splits})) {
-                continue;
+            padded.context_lens[0] = int32_t(context);
+            const auto key = key_of(*runner_, padded);
+            if (!graphs_.contains(key)) {
+                graphs_[key] = capture(*runner_, padded);
             }
+        }
 
-            dummy.context_lens = {int32_t(context)};
-            graphs_[{b, splits}] = capture(*runner_, pad_decode_batch(dummy, b));
+        std::fill(padded.context_lens.begin(), padded.context_lens.end(), 1);
+        const auto key = key_of(*runner_, padded);
+        if (!graphs_.contains(key)) {
+            graphs_[key] = capture(*runner_, padded);
         }
     }
 }
@@ -140,11 +150,11 @@ Tensor DecodeGraphs::forward(const PagedBatch& batch) {
     int64_t b = bucket_for(batch.num_seqs);
     PagedBatch padded = pad_decode_batch(batch, b);
 
-    const int64_t splits = attention_splits(b, runner_->config().heads, padded.longest_context());
+    const auto key = key_of(*runner_, padded);
 
     runner_->stage(padded);
 
-    CUDA_CHECK(cudaGraphLaunch(graphs_.at({b, splits}), runner_->stream()));
+    CUDA_CHECK(cudaGraphLaunch(graphs_.at(key), runner_->stream()));
 
     return runner_->logits(batch.num_seqs);
 }

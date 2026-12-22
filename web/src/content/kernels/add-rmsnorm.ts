@@ -22,6 +22,7 @@ export const addRmsnorm: KernelStory = {
   },
   sources: [
     { path: "src/kernels/add_rmsnorm.cu", label: "first fused and tuned kernels" },
+    { path: "src/kernels/helpers.cuh", label: "the block and warp sums" },
     { path: "src/kernels/add.cu", label: "v0 add" },
     { path: "src/kernels/rmsnorm.cu", label: "v0 RMSNorm" },
     { path: "src/runtime/paged_runner.cpp", label: "wiring" },
@@ -47,9 +48,9 @@ export const addRmsnorm: KernelStory = {
       caption: "The tuned kernel: 8 values per 16-byte load, the rounded sums kept in registers",
     },
     {
-      file: "src/kernels/add_rmsnorm.cu",
+      file: "src/kernels/helpers.cuh",
       from: "__device__ __forceinline__ float blockAllReduceSum(float val) {",
-      to: "return val;",
+      to: "return warpAllReduceSum(val);",
       caption: "xor shuffles leave the total in every lane, so one barrier is enough",
     },
   ],

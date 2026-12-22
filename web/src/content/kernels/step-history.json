@@ -643,6 +643,87 @@
     "idle_pct": 1.4,
     "tpot_ms": 6.89
    }
+  },
+  {
+   "commit": "64ccd75",
+   "date": "2026-12-21",
+   "eager": {
+    "kernels": 224,
+    "span_us": 7115,
+    "busy_us": 6402,
+    "idle_pct": 9.4,
+    "gaps": 22,
+    "tpot_ms": 7.74,
+    "sample_us": 9.5,
+    "ops": [
+     [
+      "gate_up",
+      3079.2
+     ],
+     [
+      "down",
+      1687.8
+     ],
+     [
+      "qkv",
+      744.1
+     ],
+     [
+      "o_proj",
+      604.8
+     ],
+     [
+      "lm_head",
+      392.2
+     ],
+     [
+      "attention",
+      294
+     ],
+     [
+      "rope",
+      55.7
+     ],
+     [
+      "add1_norm2",
+      34.7
+     ],
+     [
+      "add2_norm1",
+      31.2
+     ],
+     [
+      "write_kv",
+      28.9
+     ],
+     [
+      "swiglu",
+      21.9
+     ],
+     [
+      "final_norm",
+      3
+     ],
+     [
+      "norm1",
+      3
+     ],
+     [
+      "embedding",
+      1.3
+     ],
+     [
+      "add2",
+      0.8
+     ]
+    ]
+   },
+   "graphs": {
+    "span_us": 6497,
+    "busy_us": 6398,
+    "idle_pct": 1.6,
+    "tpot_ms": 6.97
+   }
   }
  ]
 }

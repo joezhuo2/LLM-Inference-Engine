@@ -4,17 +4,18 @@ import { published } from "@/content/published";
 import { bigSide, engineSide, scaleQuantities, scaleSources } from "@/content/scale";
 import { about, num } from "@/lib/round";
 import NumberFlow from "@number-flow/react";
+import Link from "next/link";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { chapterNumber } from "@/content/book-order";
-import { longPrompt, padding, sweepKnee, sweepOps, sweepPoints, twoRuns } from "@/content/kernels/cuda-graphs";
+import { changeWords, longPrompt, padding, sweepAfterKnee, sweepKnee, sweepOps, sweepOpsAt, sweepPoints, sweepV2Widest, sweepWidest, twoRuns } from "@/content/kernels/cuda-graphs";
 import { measured } from "@/content/kernels/types";
 import { launchGaps, modelShape } from "@/lib/data";
 import { StickyStory, type StoryStep } from "../sticky-story";
 import { Toggle } from "../toggle";
 import { useLoop } from "../loop";
 import trace from "@/content/kernels/cuda-graphs-trace.json";
-import { BucketFigure, buckets, CaptureFigure, EagerTimelineFigure, eagerLayer, GapFigure, graphCount, graphLayer, graphMaxBatch, GraphGridFigure, layerIndex, splitCounts, StageFigure, stageRequests, stageRows, SweepFigure, thresholds } from "./figures";
+import { BucketFigure, buckets, CaptureFigure, EagerTimelineFigure, eagerLayer, GapFigure, graphCount, graphLayer, graphMaxBatch, GraphGridFigure, groupedGraphs, groupedRows, layerIndex, splitCounts, StageFigure, stageRequests, stageRows, SweepFigure, thresholds } from "./figures";
 import { expectAnswer, type Prediction, Predict } from "../predict";
 
 const eager = launchGaps("eager");
@@ -161,9 +162,10 @@ const l3 = published.llama3;
 const walkedTo = thresholds[thresholds.length - 1].context;
 const kneePoint = sweepPoints.find((p) => p.batch === sweepKnee);
 const lastPoint = sweepPoints[sweepPoints.length - 1];
-const halfStep = sweepOps.find((o) => o.share >= 50) ?? sweepOps[sweepOps.length - 1];
 if (!kneePoint || kneePoint === lastPoint) throw new Error("cuda-graphs: the batch sweep has no size past its knee");
 const afterKnee = Math.round(100 * (lastPoint.graphs / kneePoint.graphs - 1));
+const kneeOps = sweepOpsAt(sweepKnee);
+const doublings = sweepAfterKnee.map((a) => `${a.batch} rows give ${changeWords(a.tokensPct)} tokens per second, each step ${a.stepTimes.toFixed(1)} times as long`).join("; ");
 const list = (values: (number | string)[]) => values.join(", ");
 
 const steps: StoryStep[] = [
@@ -304,6 +306,10 @@ const steps: StoryStep[] = [
           changes, so there are more graphs. A replay picks its graph from the batch&apos;s longest context, and at a long
           prompt the time per token falls to <span className="text-accent">{`${about(longRun.after)} ms`}</span>.
         </p>
+        <p>
+          The grouped attention kernel came later and changes the grid the same way, so every bucket of {groupedRows} rows or
+          more gets one more graph with it, for the batches whose rows it serves.
+        </p>
       </>
     ),
   },
@@ -317,14 +323,18 @@ const steps: StoryStep[] = [
           Every number so far stops at {graphMaxBatch} rows. Raise the max batch, submit twice that many requests at once,
           and the throughput with graphs keeps climbing up to {sweepKnee} rows:{" "}
           <span className="text-accent">{`${about(kneePoint.graphs)} tok/s`}</span> (measured). After that it nearly stops:{" "}
-          {lastPoint.batch / sweepKnee} times the rows add little.
+          {lastPoint.batch / sweepKnee} times the rows add {afterKnee}%.
         </p>
         <p>
-          Two things change there. Attention reads each row&apos;s own keys and values, so its time grows with the rows,
-          and by {halfStep.batch} rows it is <span className="text-warn">{`${about(halfStep.share)}%`}</span> of the step. And the
-          GEMMs of chapter {chapterNumber("gemm")} stop being one read of the weights that every row shares: past the ridge
-          they are compute bound, and their time grows with the rows too. From then on a step with twice the rows takes
-          about twice as long, and a bigger batch buys almost nothing.
+          The GEMMs of chapter {chapterNumber("gemm")} are what changes there. At {sweepKnee} rows they are already{" "}
+          <span className="text-warn">{`${kneeOps.gemmShare}%`}</span> of the step, about one read of the weights that every row
+          shares, and past the ridge they are compute bound, so their time grows with the rows. Attention reads each
+          row&apos;s own keys and values and grows with the rows too, but since the{" "}
+          <Link href="/kernels/grouped-attention" className="link-underline text-accent">
+            grouped kernel
+          </Link>{" "}
+          it stays at most {`${sweepWidest.share}%`} of the step, where v2 reached {`${sweepV2Widest.share}%`}. From then on a
+          bigger batch buys little: {doublings}.
         </p>
       </>
     ),
@@ -338,8 +348,8 @@ const captions = [
   `the token ids, positions and slots are made up; ${stageRequests} requests pad to ${stageRows.length} rows because the buckets at max batch ${graphMaxBatch} are ${list(buckets)} (calculated from the bucket rule); the layout is PagedRunner::stage's`,
   `layer from the two profiles; median gap ${trace.eager.gap_us.p50} µs eager and ${trace.graphs.gap_us.p50} µs with the graph, idle share ${eager.idle_pct}% against ${replay.idle_pct}% with the graph, from results/decode_step*.md; ms per token from engine bench in results.md (TPOT p50, 3 runs), measured with one bucket per power of two; the saving is ${list(saved.map((v) => v.toFixed(2)))} ms at batch 1, 4 and 16, ${savedShare}% of a batch-1 token (calculated); Llama 3 8B on an H100, calculated: ${l3.layers} layers against ${shape.layers}, read floor ${scaleQuantities.readFloor.text(bigSide.readFloorMs)} against ${scaleQuantities.readFloor.text(engineSide.readFloorMs)}; ${scaleSources.big}`,
   `graph sizes calculated with the rule of decode_graph_buckets in src/sched/graph_buckets.cpp, ${padding.steps} per power of two by default; ${padding.rows} requests at max batch ${padding.maxBatch}, 256 output tokens, TPOT p50, median of 5 short and noisy runs, from results.md, Batch size past 16: ${list(padding.runs.map((r) => r.tpot.toFixed(2)))} ms with ${list(padding.runs.map((r) => r.steps))} sizes per power of two; why 8 was slower was not profiled; the capture time and memory of the extra graphs were not measured`,
-  `graph count calculated from the bucket rule and the split rule of attention_splits in src/sched/paged_batch.cpp: ${graphCount} graphs at max batch ${graphMaxBatch}, split counts ${list(splitCounts)}, contexts walked up to ${fmt(walkedTo)} tokens; ${longRun.before.toFixed(1)} ms per token before and ${longRun.after.toFixed(1)} after at the ${longPrompt.prompt}-token prompt, from profiling.md, Split attention in CUDA Graphs (engine bench at max batch 1, where there is one bucket, mean of two runs)`,
-  `engine bench with twice as many requests as the max batch, all submitted at once (an offline workload, not a serving result), 64 prompt and 64 output tokens, median of 3 runs, from results.md, Batch size past 16, measured with one bucket per power of two; ${fmt(kneePoint.graphs)} tok/s at ${sweepKnee} rows; ${sweepKnee} to ${lastPoint.batch} rows add ${afterKnee}% (calculated); attention ${halfStep.share}% of the step at ${halfStep.batch} rows; step shares are medians per op from eager Nsight Systems profiles, so attention and the GEMMs can add up to slightly more than the step; one workload shape on one GPU`,
+  `graph count calculated from the bucket rule, the split rule of attention_splits and the grouped rule of use_grouped_attention in src/sched/paged_batch.cpp: ${graphCount} graphs at max batch ${graphMaxBatch}, split counts ${list(splitCounts)}, grouped graphs for the buckets ${list(groupedGraphs)}, contexts walked up to ${fmt(walkedTo)} tokens; ${longRun.before.toFixed(1)} ms per token before and ${longRun.after.toFixed(1)} after at the ${longPrompt.prompt}-token prompt, from profiling.md, Split attention in CUDA Graphs (engine bench at max batch 1, where there is one bucket, mean of two runs)`,
+  `engine bench with twice as many requests as the max batch, all submitted at once (an offline workload, not a serving result), 64 prompt and 64 output tokens, median of 3 runs, from results.md, Batch size past 16, measured with the grouped attention kernel and ${padding.steps} buckets per power of two; ${fmt(kneePoint.graphs)} tok/s at ${sweepKnee} rows; ${sweepKnee} to ${lastPoint.batch} rows add ${afterKnee}% (calculated); GEMMs ${kneeOps.gemmShare}% of the step at ${sweepKnee} rows (calculated); attention at most ${sweepWidest.share}% of the step, at ${sweepWidest.batch} rows, against ${sweepV2Widest.share}% with v2 at ${sweepV2Widest.batch}; step shares are medians per op from eager Nsight Systems profiles, so attention and the GEMMs can add up to slightly more than the step; one workload shape on one GPU`,
 ];
 
 export const cudaGraphsSteps = steps;

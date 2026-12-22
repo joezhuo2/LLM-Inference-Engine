@@ -11,7 +11,9 @@ namespace engine {
 namespace {
 
 void require(bool ok, const char* what) {
-    if (!ok) throw std::invalid_argument(std::string("gemm: ") + what);
+    if (!ok) {
+        throw std::invalid_argument(std::string("gemm: ") + what);
+    }
 }
 
 }  // namespace
@@ -36,9 +38,11 @@ void gemm(const Blas& blas, const Tensor& y, const Tensor& x, const Tensor& w, c
     const int b = int(x.shape[0]);
     const int in = int(x.shape[1]);
     const int out = int(w.shape[0]);
+
     const float alpha = 1.0f;
     const float beta = bias.data ? 1.0f : 0.0f;
     if (bias.data) naive::broadcast_row(y, bias, blas.stream());
+
     CUBLAS_CHECK(cublasGemmEx(blas.handle(), CUBLAS_OP_T, CUBLAS_OP_N, out, b, in, &alpha, w.data,
                               CUDA_R_16BF, in, x.data, CUDA_R_16BF, in, &beta, y.data, CUDA_R_16BF,
                               out, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT));

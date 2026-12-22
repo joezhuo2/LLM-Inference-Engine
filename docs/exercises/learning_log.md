@@ -2664,3 +2664,28 @@
 - **a cumulative histogram with le buckets** => 
 - **content negotiation with the Accept header** => 
 - **a soak test** => 
+
+## Grouped decode attention (Branch 168)
+
+### One block per KV head
+
+- **one block per (row, KV head) with one warp per query head of the group** =>
+- **a tile of keys and values staged in shared memory so one cache read serves the whole group** =>
+- **block size from the model shape (group size times 32 threads)** =>
+
+### Picking a kernel per step
+
+- **choosing a kernel from the shape of the batch (the sum of the contexts against the longest one)** =>
+- **a skewed batch: one long row sets the time of a grid with few blocks** =>
+- **one CUDA graph per bucket and kernel choice** =>
+
+### Measuring the grouped kernel
+
+- **L2 sector hit rate as a count of re-reads** => 
+- **warps active against the grid size (waves per SM)** => 
+- **an instruction-bound kernel: far below the memory roof** => 
+
+### Which clock a benchmark reads
+
+- **CLOCK_MONOTONIC (slewed by time sync) against CLOCK_MONOTONIC_RAW** => 
+- **a custom std::chrono clock (the Clock requirements)** => 

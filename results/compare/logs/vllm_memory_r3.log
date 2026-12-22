@@ -1,812 +1,806 @@
-(APIServer pid=21656) INFO 12-18 11:24:42 [api_utils.py:347] 
-(APIServer pid=21656) INFO 12-18 11:24:42 [api_utils.py:347]        █     █     █▄   ▄█
-(APIServer pid=21656) INFO 12-18 11:24:42 [api_utils.py:347]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.32.0
-(APIServer pid=21656) INFO 12-18 11:24:42 [api_utils.py:347]   █▄█▀ █     █     █     █  model   models/tinyllama
-(APIServer pid=21656) INFO 12-18 11:24:42 [api_utils.py:347]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
-(APIServer pid=21656) INFO 12-18 11:24:42 [api_utils.py:347] 
-(APIServer pid=21656) INFO 12-18 11:24:42 [api_utils.py:286] non-default args: {'model_tag': 'models/tinyllama', 'host': '127.0.0.1', 'port': 8123, 'model': 'models/tinyllama', 'dtype': 'bfloat16', 'max_model_len': 2048, 'served_model_name': ['default'], 'generation_config': 'vllm', 'gpu_memory_utilization': 0.7, 'max_num_seqs': 256}
-(APIServer pid=21656) INFO 12-18 11:24:42 [model.py:733] Resolved architecture: LlamaForCausalLM
-(APIServer pid=21656) INFO 12-18 11:24:42 [model.py:2152] Using max model len 2048
-(APIServer pid=21656) INFO 12-18 11:24:42 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
-(EngineCore pid=21690) INFO 12-18 11:24:56 [core.py:133] Initializing a V1 LLM engine (v0.32.0) with config: model='models/tinyllama', speculative_config=None, tokenizer='models/tinyllama', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=2048, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=False, aux_output_config=AuxOutputConfig(enable_return_routed_experts=False, max_bytes=None), kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, per_request_spec_decode_metrics='none', kv_cache_metrics=False, kv_cache_metrics_sample=0.01, custom_histogram_buckets=None, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=default, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::qwen4_exp_ple_short_conv', 'vllm::qwen4_exp_qsa_with_output', 'vllm::qwen4_exp_qsa_prepare_with_output', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'cudagraph_decoder_replay': True, 'decoder_replay_cudagraph_capture_sizes': [], 'decoder_replay_trim_threshold': 768, 'compile_sizes': [], 'compile_ranges_endpoints': [2048], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256, 272, 288, 304, 320, 336, 352, 368, 384, 400, 416, 432, 448, 464, 480, 496, 512], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 512, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native']), enable_flashinfer_autotune=True, enable_rocm_segmented_attn_autotune=False, enable_cutedsl_warmup=True, enable_jit_warmup=True, moe_backend='auto', sparse_indexer_topk_backend='auto', linear_backend='auto', linear_backend_per_quant=None)
-(EngineCore pid=21690) INFO 12-18 11:25:00 [parallel_state.py:1906] world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_3cd159b7cedc419db0741d3c15d2792f backend=nccl
-(EngineCore pid=21690) INFO 12-18 11:25:00 [parallel_state.py:2350] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, ETP rank 0, EP rank N/A, EPLB rank N/A
-(EngineCore pid=21690) INFO 12-18 11:25:00 [gpu_worker.py:518] Using V2 Model Runner
-(EngineCore pid=21690) WARNING 12-18 11:25:00 [flashinfer.py:143] FlashInfer's precompiled kernels are missing or do not match flashinfer-python 0.7.0.post1 (flashinfer-cubin not installed, flashinfer-jit-cache not installed). FlashInfer then downloads and compiles kernels at startup, which can take several minutes, or fails to import mismatched ones. Run `vllm download-kernels` in this Python environment to install them.
-(EngineCore pid=21690) WARNING 12-18 11:25:01 [buffer_utils.py:47] Pinned memory is not available on this platform; falling back to device memory for UVA buffers.
-(EngineCore pid=21690) INFO 12-18 11:25:02 [model_runner.py:392] Loading model from scratch...
-(EngineCore pid=21690) INFO 12-18 11:25:05 [cuda.py:506] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
-(EngineCore pid=21690) INFO 12-18 11:25:05 [flash_attn.py:1117] Using FlashAttention version 2
-(EngineCore pid=21690) INFO 12-18 11:25:05 [base_loader.py:82] Initializing model took 3.477041 seconds
-(EngineCore pid=21690) INFO 12-18 11:25:05 [weight_utils.py:1108] Filesystem type for checkpoints: EXT4. Checkpoint size: 2.05 GiB. Available RAM: 19.96 GiB.
-(EngineCore pid=21690) INFO 12-18 11:25:05 [weight_utils.py:1131] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
+(APIServer pid=80914) INFO 12-21 11:24:41 [api_utils.py:347] 
+(APIServer pid=80914) INFO 12-21 11:24:41 [api_utils.py:347]        █     █     █▄   ▄█
+(APIServer pid=80914) INFO 12-21 11:24:41 [api_utils.py:347]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.32.0
+(APIServer pid=80914) INFO 12-21 11:24:41 [api_utils.py:347]   █▄█▀ █     █     █     █  model   models/tinyllama
+(APIServer pid=80914) INFO 12-21 11:24:41 [api_utils.py:347]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=80914) INFO 12-21 11:24:41 [api_utils.py:347] 
+(APIServer pid=80914) INFO 12-21 11:24:41 [api_utils.py:286] non-default args: {'model_tag': 'models/tinyllama', 'host': '127.0.0.1', 'port': 8123, 'model': 'models/tinyllama', 'dtype': 'bfloat16', 'max_model_len': 2048, 'served_model_name': ['default'], 'generation_config': 'vllm', 'gpu_memory_utilization': 0.7, 'max_num_seqs': 256}
+(APIServer pid=80914) INFO 12-21 11:24:41 [model.py:733] Resolved architecture: LlamaForCausalLM
+(APIServer pid=80914) INFO 12-21 11:24:41 [model.py:2152] Using max model len 2048
+(APIServer pid=80914) INFO 12-21 11:24:41 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(EngineCore pid=80955) INFO 12-21 11:24:56 [core.py:133] Initializing a V1 LLM engine (v0.32.0) with config: model='models/tinyllama', speculative_config=None, tokenizer='models/tinyllama', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=2048, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=False, aux_output_config=AuxOutputConfig(enable_return_routed_experts=False, max_bytes=None), kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, per_request_spec_decode_metrics='none', kv_cache_metrics=False, kv_cache_metrics_sample=0.01, custom_histogram_buckets=None, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=default, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::qwen4_exp_ple_short_conv', 'vllm::qwen4_exp_qsa_with_output', 'vllm::qwen4_exp_qsa_prepare_with_output', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'cudagraph_decoder_replay': True, 'decoder_replay_cudagraph_capture_sizes': [], 'decoder_replay_trim_threshold': 768, 'compile_sizes': [], 'compile_ranges_endpoints': [2048], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256, 272, 288, 304, 320, 336, 352, 368, 384, 400, 416, 432, 448, 464, 480, 496, 512], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 512, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native']), enable_flashinfer_autotune=True, enable_rocm_segmented_attn_autotune=False, enable_cutedsl_warmup=True, enable_jit_warmup=True, moe_backend='auto', sparse_indexer_topk_backend='auto', linear_backend='auto', linear_backend_per_quant=None)
+(EngineCore pid=80955) INFO 12-21 11:25:00 [parallel_state.py:1906] world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_c7d07461af054016928966f91999b588 backend=nccl
+(EngineCore pid=80955) INFO 12-21 11:25:00 [parallel_state.py:2350] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, ETP rank 0, EP rank N/A, EPLB rank N/A
+(EngineCore pid=80955) INFO 12-21 11:25:00 [gpu_worker.py:518] Using V2 Model Runner
+(EngineCore pid=80955) WARNING 12-21 11:25:00 [flashinfer.py:143] FlashInfer's precompiled kernels are missing or do not match flashinfer-python 0.7.0.post1 (flashinfer-cubin not installed, flashinfer-jit-cache not installed). FlashInfer then downloads and compiles kernels at startup, which can take several minutes, or fails to import mismatched ones. Run `vllm download-kernels` in this Python environment to install them.
+(EngineCore pid=80955) WARNING 12-21 11:25:02 [buffer_utils.py:47] Pinned memory is not available on this platform; falling back to device memory for UVA buffers.
+(EngineCore pid=80955) INFO 12-21 11:25:03 [model_runner.py:392] Loading model from scratch...
+(EngineCore pid=80955) INFO 12-21 11:25:04 [cuda.py:506] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+(EngineCore pid=80955) INFO 12-21 11:25:04 [flash_attn.py:1117] Using FlashAttention version 2
+(EngineCore pid=80955) INFO 12-21 11:25:05 [base_loader.py:82] Initializing model took 2.338573 seconds
+(EngineCore pid=80955) INFO 12-21 11:25:05 [weight_utils.py:1108] Filesystem type for checkpoints: EXT4. Checkpoint size: 2.05 GiB. Available RAM: 19.86 GiB.
+(EngineCore pid=80955) INFO 12-21 11:25:05 [weight_utils.py:1131] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
 Loading safetensors checkpoint shards:   0% Completed | 0/1 [00:00<?, ?it/s]
-Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00,  3.78it/s]
-Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00,  3.78it/s]
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00,  3.88it/s]
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00,  3.88it/s]
 
-(EngineCore pid=21690) INFO 12-18 11:25:06 [default_loader.py:501] Loading weights took 0.27 seconds
-(EngineCore pid=21690) INFO 12-18 11:25:08 [model_runner.py:424] Model loading took 2.05 GiB memory and 6.356670 seconds
-(EngineCore pid=21690) INFO 12-18 11:25:08 [topk_topp_sampler.py:124] Using FlashInfer for top-p & top-k sampling.
-(EngineCore pid=21690) INFO 12-18 11:25:08 [torch_utils.py:295] Reducing Torch threads from 5 to 1 for serving. Set OMP_NUM_THREADS in the external environment to override.
-(EngineCore pid=21690) INFO 12-18 11:25:08 [utils.py:347] Using LBNHC KV cache layout.
-(EngineCore pid=21690) INFO 12-18 11:25:10 [caching.py:342] reconstructed serializable fn from standalone compile artifacts. num_artifacts=3 num_submods=23
-(EngineCore pid=21690) INFO 12-18 11:25:10 [decorators.py:319] [backbone] Directly load AOT compilation from path /home/crystalflux/.cache/vllm/torch_compile_cache/torch_aot_compile/ab195734d2cdf9de728cce67bd84d6fbf00f1186147f1be741601dc49d111f99/rank_0_0/model
-(EngineCore pid=21690) INFO 12-18 11:25:10 [monitor.py:62] [backbone] torch.compile took 0.36 s in total
-(EngineCore pid=21690) INFO 12-18 11:25:10 [monitor.py:91] [backbone] Initial profiling/warmup run took 0.28 s
-Capturing CUDA graphs (PIECEWISE):   0%|          | 0/51 [00:00<?, ?it/s]Capturing CUDA graphs (PIECEWISE):   2%|▏         | 1/51 [00:00<00:15,  3.20it/s]Capturing CUDA graphs (PIECEWISE):   4%|▍         | 2/51 [00:00<00:11,  4.36it/s]Capturing CUDA graphs (PIECEWISE):   6%|▌         | 3/51 [00:00<00:09,  4.93it/s]Capturing CUDA graphs (PIECEWISE):   8%|▊         | 4/51 [00:00<00:08,  5.25it/s]Capturing CUDA graphs (PIECEWISE):  10%|▉         | 5/51 [00:00<00:08,  5.49it/s]Capturing CUDA graphs (PIECEWISE):  12%|█▏        | 6/51 [00:01<00:08,  5.62it/s]Capturing CUDA graphs (PIECEWISE):  14%|█▎        | 7/51 [00:01<00:07,  5.75it/s]Capturing CUDA graphs (PIECEWISE):  16%|█▌        | 8/51 [00:01<00:07,  5.81it/s]Capturing CUDA graphs (PIECEWISE):  18%|█▊        | 9/51 [00:01<00:07,  5.74it/s]Capturing CUDA graphs (PIECEWISE):  20%|█▉        | 10/51 [00:01<00:07,  5.72it/s]Capturing CUDA graphs (PIECEWISE):  22%|██▏       | 11/51 [00:02<00:06,  5.77it/s]Capturing CUDA graphs (PIECEWISE):  24%|██▎       | 12/51 [00:02<00:06,  5.87it/s]Capturing CUDA graphs (PIECEWISE):  25%|██▌       | 13/51 [00:02<00:06,  5.96it/s]Capturing CUDA graphs (PIECEWISE):  27%|██▋       | 14/51 [00:02<00:06,  6.07it/s]Capturing CUDA graphs (PIECEWISE):  29%|██▉       | 15/51 [00:02<00:05,  6.21it/s]Capturing CUDA graphs (PIECEWISE):  31%|███▏      | 16/51 [00:02<00:05,  6.34it/s]Capturing CUDA graphs (PIECEWISE):  33%|███▎      | 17/51 [00:03<00:06,  5.11it/s]Capturing CUDA graphs (PIECEWISE):  37%|███▋      | 19/51 [00:03<00:04,  6.68it/s]Capturing CUDA graphs (PIECEWISE):  39%|███▉      | 20/51 [00:03<00:04,  7.25it/s]Capturing CUDA graphs (PIECEWISE):  41%|████      | 21/51 [00:03<00:03,  7.77it/s]Capturing CUDA graphs (PIECEWISE):  45%|████▌     | 23/51 [00:03<00:03,  8.66it/s]Capturing CUDA graphs (PIECEWISE):  49%|████▉     | 25/51 [00:03<00:02,  9.26it/s]Capturing CUDA graphs (PIECEWISE):  53%|█████▎    | 27/51 [00:04<00:02,  9.64it/s]Capturing CUDA graphs (PIECEWISE):  57%|█████▋    | 29/51 [00:04<00:02,  9.86it/s]Capturing CUDA graphs (PIECEWISE):  61%|██████    | 31/51 [00:04<00:01, 10.06it/s]Capturing CUDA graphs (PIECEWISE):  65%|██████▍   | 33/51 [00:04<00:01, 10.27it/s]Capturing CUDA graphs (PIECEWISE):  69%|██████▊   | 35/51 [00:04<00:01, 10.35it/s]Capturing CUDA graphs (PIECEWISE):  73%|███████▎  | 37/51 [00:05<00:01, 10.38it/s]Capturing CUDA graphs (PIECEWISE):  76%|███████▋  | 39/51 [00:05<00:01, 10.45it/s]Capturing CUDA graphs (PIECEWISE):  80%|████████  | 41/51 [00:05<00:00, 10.51it/s]Capturing CUDA graphs (PIECEWISE):  84%|████████▍ | 43/51 [00:05<00:00, 10.68it/s]Capturing CUDA graphs (PIECEWISE):  88%|████████▊ | 45/51 [00:05<00:00, 10.72it/s]Capturing CUDA graphs (PIECEWISE):  92%|█████████▏| 47/51 [00:05<00:00, 10.77it/s]Capturing CUDA graphs (PIECEWISE):  96%|█████████▌| 49/51 [00:06<00:00, 10.92it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 51/51 [00:06<00:00, 10.16it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 51/51 [00:06<00:00,  8.03it/s]
-Capturing CUDA graphs (FULL):   0%|          | 0/2 [00:00<?, ?it/s]Capturing CUDA graphs (FULL): 100%|██████████| 2/2 [00:00<00:00, 20.77it/s]
-(EngineCore pid=21690) INFO 12-18 11:25:19 [model_runner.py:1127] Graph capturing finished in 8 secs, took 0.23 GiB
-(EngineCore pid=21690) INFO 12-18 11:25:20 [gpu_worker.py:759] Available KV cache memory: 3.0 GiB
-(EngineCore pid=21690) INFO 12-18 11:25:20 [gpu_worker.py:774] CUDA graph memory profiling is enabled (default since v0.21.0). The current --gpu-memory-utilization=0.7000 is equivalent to --gpu-memory-utilization=0.6664 without CUDA graph memory profiling. To maintain the same effective KV cache size as before, increase --gpu-memory-utilization to 0.7336. To disable, set VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0.
-(EngineCore pid=21690) INFO 12-18 11:25:20 [kv_cache_utils.py:2327] GPU KV cache size: 143,040 tokens, Maximum concurrency for 2,048 tokens per request: 69.84x
-(EngineCore pid=21690) INFO 12-18 11:25:20 [kernel_warmup.py:176] JIT kernel warmup starting.
-(EngineCore pid=21690) INFO 12-18 11:25:20 [kernel_warmup.py:189] JIT kernel warmup finished in 0.00s.
-(EngineCore pid=21690) INFO 12-18 11:25:20 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
-(EngineCore pid=21690) INFO 12-18 11:25:20 [kernel_warmup.py:460] Using FlashInfer autotune cache file: /home/crystalflux/.cache/vllm/flashinfer_autotune_cache/0.7.0.post1/120f/e38c4eec22c9fd2f549acccd6175ec8601bd38e41f5ed0cf6008e91aae35db08/autotune_configs_dp0_rank0.json
-2026-12-18 11:25:20,533 - INFO - autotuner.py:1046 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
-(EngineCore pid=21690) INFO 12-18 11:25:20 [kernel_warmup.py:367] Running FlashInfer autotune with 2048 tokens and token buckets (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 768, 1024, 1280, 1536, 1792, 2048).
-2026-12-18 11:25:20,572 - INFO - autotuner.py:1069 - flashinfer.jit: [Autotuner]: Autotuning process ends
-Capturing CUDA graphs (PIECEWISE):   0%|          | 0/51 [00:00<?, ?it/s]Capturing CUDA graphs (PIECEWISE):   2%|▏         | 1/51 [00:00<00:09,  5.32it/s]Capturing CUDA graphs (PIECEWISE):   4%|▍         | 2/51 [00:00<00:08,  5.59it/s]Capturing CUDA graphs (PIECEWISE):   6%|▌         | 3/51 [00:00<00:08,  5.67it/s]Capturing CUDA graphs (PIECEWISE):   8%|▊         | 4/51 [00:00<00:08,  5.71it/s]Capturing CUDA graphs (PIECEWISE):  10%|▉         | 5/51 [00:00<00:07,  5.76it/s]Capturing CUDA graphs (PIECEWISE):  12%|█▏        | 6/51 [00:01<00:07,  5.76it/s]Capturing CUDA graphs (PIECEWISE):  14%|█▎        | 7/51 [00:01<00:07,  5.80it/s]Capturing CUDA graphs (PIECEWISE):  16%|█▌        | 8/51 [00:01<00:07,  5.80it/s]Capturing CUDA graphs (PIECEWISE):  18%|█▊        | 9/51 [00:01<00:07,  5.88it/s]Capturing CUDA graphs (PIECEWISE):  20%|█▉        | 10/51 [00:01<00:06,  5.96it/s]Capturing CUDA graphs (PIECEWISE):  22%|██▏       | 11/51 [00:01<00:06,  5.98it/s]Capturing CUDA graphs (PIECEWISE):  24%|██▎       | 12/51 [00:02<00:06,  5.99it/s]Capturing CUDA graphs (PIECEWISE):  25%|██▌       | 13/51 [00:02<00:06,  6.08it/s]Capturing CUDA graphs (PIECEWISE):  27%|██▋       | 14/51 [00:02<00:06,  6.11it/s]Capturing CUDA graphs (PIECEWISE):  29%|██▉       | 15/51 [00:02<00:05,  6.16it/s]Capturing CUDA graphs (PIECEWISE):  31%|███▏      | 16/51 [00:02<00:05,  6.20it/s]Capturing CUDA graphs (PIECEWISE):  33%|███▎      | 17/51 [00:02<00:05,  6.53it/s]Capturing CUDA graphs (PIECEWISE):  37%|███▋      | 19/51 [00:03<00:04,  7.82it/s]Capturing CUDA graphs (PIECEWISE):  41%|████      | 21/51 [00:03<00:03,  8.64it/s]Capturing CUDA graphs (PIECEWISE):  45%|████▌     | 23/51 [00:03<00:03,  9.14it/s]Capturing CUDA graphs (PIECEWISE):  47%|████▋     | 24/51 [00:03<00:02,  9.27it/s]Capturing CUDA graphs (PIECEWISE):  51%|█████     | 26/51 [00:03<00:02,  9.60it/s]Capturing CUDA graphs (PIECEWISE):  55%|█████▍    | 28/51 [00:03<00:02,  9.96it/s]Capturing CUDA graphs (PIECEWISE):  59%|█████▉    | 30/51 [00:04<00:02, 10.32it/s]Capturing CUDA graphs (PIECEWISE):  63%|██████▎   | 32/51 [00:04<00:01, 10.62it/s]Capturing CUDA graphs (PIECEWISE):  67%|██████▋   | 34/51 [00:04<00:01, 10.78it/s]Capturing CUDA graphs (PIECEWISE):  71%|███████   | 36/51 [00:04<00:01, 10.86it/s]Capturing CUDA graphs (PIECEWISE):  75%|███████▍  | 38/51 [00:04<00:01, 10.93it/s]Capturing CUDA graphs (PIECEWISE):  78%|███████▊  | 40/51 [00:04<00:00, 11.00it/s]Capturing CUDA graphs (PIECEWISE):  82%|████████▏ | 42/51 [00:05<00:00, 10.99it/s]Capturing CUDA graphs (PIECEWISE):  86%|████████▋ | 44/51 [00:05<00:00, 11.17it/s]Capturing CUDA graphs (PIECEWISE):  90%|█████████ | 46/51 [00:05<00:00, 11.33it/s]Capturing CUDA graphs (PIECEWISE):  94%|█████████▍| 48/51 [00:05<00:00, 11.32it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 51/51 [00:04<00:00, 10.25it/s]
-Capturing CUDA graphs (FULL):   0%|          | 0/35 [00:00<?, ?it/s]Capturing CUDA graphs (FULL):   9%|▊         | 3/35 [00:00<00:01, 22.02it/s]Capturing CUDA graphs (FULL):  17%|█▋        | 6/35 [00:00<00:01, 21.24it/s]Capturing CUDA graphs (FULL):  26%|██▌       | 9/35 [00:00<00:01, 21.18it/s]Capturing CUDA graphs (FULL):  34%|███▍      | 12/35 [00:00<00:01, 22.29it/s]Capturing CUDA graphs (FULL):  43%|████▎     | 15/35 [00:00<00:00, 23.03it/s]Capturing CUDA graphs (FULL):  51%|█████▏    | 18/35 [00:00<00:00, 23.81it/s]Capturing CUDA graphs (FULL):  60%|██████    | 21/35 [00:00<00:00, 23.96it/s]Capturing CUDA graphs (FULL):  69%|██████▊   | 24/35 [00:01<00:00, 24.53it/s]Capturing CUDA graphs (FULL):  77%|███████▋  | 27/35 [00:01<00:00, 25.43it/s]Capturing CUDA graphs (FULL):  86%|████████▌ | 30/35 [00:01<00:00, 25.88it/s]Capturing CUDA graphs (FULL):  94%|█████████▍| 33/35 [00:01<00:00, 15.46it/s]Capturing CUDA graphs (FULL): 100%|██████████| 35/35 [00:01<00:00, 20.83it/s]
-(EngineCore pid=21690) INFO 12-18 11:25:29 [model_runner.py:1127] Graph capturing finished in 9 secs, took 0.13 GiB
-(EngineCore pid=21690) INFO 12-18 11:25:29 [gpu_worker.py:971] CUDA graph pool memory: 0.13 GiB (actual), 0.27 GiB (estimated), difference: 0.14 GiB (110.8%).
-(EngineCore pid=21690) INFO 12-18 11:25:29 [gpu_worker.py:1034] Free memory on device (6.87/7.96 GiB) on startup. Desired GPU memory utilization is (0.7, 5.57 GiB). Actual usage is 2.21 GiB for consumed memory (weights + non-torch), 0.36 GiB for peak activation, and 0.13 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=2929080013` (2.73 GiB) to fit into requested memory, or `--kv-cache-memory=4321176064` (4.02 GiB) to fully utilize gpu memory. Current kv cache memory in use is 3.0 GiB.
-(EngineCore pid=21690) INFO 12-18 11:25:30 [jit_monitor.py:84] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
-(EngineCore pid=21690) INFO 12-18 11:25:31 [core.py:395] init engine (profile, create kv cache, warmup model) took 22.92 s (compilation: 0.36 s)
-(EngineCore pid=21690) INFO 12-18 11:25:31 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
-(APIServer pid=21656) INFO 12-18 11:25:31 [entry.py:136] Supported tasks: ['generate']
-(APIServer pid=21656) INFO 12-18 11:25:31 [factories.py:89] Scale-out endpoints are disabled. Restart vllm serve with --enable-scale-out to enable them.
-(APIServer pid=21656) INFO 12-18 11:25:31 [hf.py:648] Detected the chat template content format to be 'string'. You can set `--chat-template-content-format` to override this.
-(APIServer pid=21656) WARNING 12-18 11:25:31 [serving.py:262] The chat template requires system-first ordering, so inline system messages in /v1/messages requests (e.g. Claude Code's per-turn reminders) are merged into the leading system prompt. Each new one changes the prompt prefix, so the rest of the conversation misses the prefix cache. Pass a --chat-template that accepts non-leading system messages to avoid this.
-(APIServer pid=21656) INFO 12-18 11:25:31 [entry.py:140] Starting vLLM server on http://127.0.0.1:8123
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:186] Available routes are:
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /openapi.json, Methods: HEAD, GET
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /docs, Methods: HEAD, GET
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /docs/oauth2-redirect, Methods: HEAD, GET
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /redoc, Methods: HEAD, GET
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /load, Methods: GET
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /version, Methods: GET
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /kv_event_sources, Methods: GET
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /health, Methods: GET
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /metrics, Methods: GET
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /tokenize, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /detokenize, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/models, Methods: GET
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/systemone, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /ping, Methods: GET
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /ping, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /invocations, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/chat/completions, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/chat/completions/batch, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/responses, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/responses/{response_id}, Methods: GET
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/responses/{response_id}/cancel, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/completions, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/messages, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/messages/count_tokens, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /generative_scoring, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /scale_elastic_ep, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /is_scaling_elastic_ep, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/chat/completions/render, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/messages/render, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/completions/render, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/responses/render, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/chat/completions/derender, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /v1/completions/derender, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /inference/v1/generate, Methods: POST
-(APIServer pid=21656) INFO 12-18 11:25:31 [launcher.py:195] Route: /inference/v1/abort_requests, Methods: POST
-INFO:     Started server process [21656]
+(EngineCore pid=80955) INFO 12-21 11:25:05 [default_loader.py:501] Loading weights took 0.26 seconds
+(EngineCore pid=80955) INFO 12-21 11:25:07 [model_runner.py:424] Model loading took 2.05 GiB memory and 5.194160 seconds
+(EngineCore pid=80955) INFO 12-21 11:25:07 [topk_topp_sampler.py:124] Using FlashInfer for top-p & top-k sampling.
+(EngineCore pid=80955) INFO 12-21 11:25:07 [torch_utils.py:295] Reducing Torch threads from 5 to 1 for serving. Set OMP_NUM_THREADS in the external environment to override.
+(EngineCore pid=80955) INFO 12-21 11:25:07 [utils.py:347] Using LBNHC KV cache layout.
+(EngineCore pid=80955) INFO 12-21 11:25:09 [caching.py:342] reconstructed serializable fn from standalone compile artifacts. num_artifacts=3 num_submods=23
+(EngineCore pid=80955) INFO 12-21 11:25:09 [decorators.py:319] [backbone] Directly load AOT compilation from path /home/crystalflux/.cache/vllm/torch_compile_cache/torch_aot_compile/ab195734d2cdf9de728cce67bd84d6fbf00f1186147f1be741601dc49d111f99/rank_0_0/model
+(EngineCore pid=80955) INFO 12-21 11:25:09 [monitor.py:62] [backbone] torch.compile took 0.48 s in total
+(EngineCore pid=80955) INFO 12-21 11:25:10 [monitor.py:91] [backbone] Initial profiling/warmup run took 0.28 s
+Capturing CUDA graphs (PIECEWISE):   0%|          | 0/51 [00:00<?, ?it/s]Capturing CUDA graphs (PIECEWISE):   2%|▏         | 1/51 [00:00<00:14,  3.52it/s]Capturing CUDA graphs (PIECEWISE):   4%|▍         | 2/51 [00:00<00:10,  4.61it/s]Capturing CUDA graphs (PIECEWISE):   6%|▌         | 3/51 [00:00<00:09,  5.17it/s]Capturing CUDA graphs (PIECEWISE):   8%|▊         | 4/51 [00:00<00:08,  5.48it/s]Capturing CUDA graphs (PIECEWISE):  10%|▉         | 5/51 [00:00<00:08,  5.74it/s]Capturing CUDA graphs (PIECEWISE):  12%|█▏        | 6/51 [00:01<00:07,  5.87it/s]Capturing CUDA graphs (PIECEWISE):  14%|█▎        | 7/51 [00:01<00:07,  5.97it/s]Capturing CUDA graphs (PIECEWISE):  16%|█▌        | 8/51 [00:01<00:07,  6.06it/s]Capturing CUDA graphs (PIECEWISE):  18%|█▊        | 9/51 [00:01<00:06,  6.22it/s]Capturing CUDA graphs (PIECEWISE):  20%|█▉        | 10/51 [00:01<00:06,  6.30it/s]Capturing CUDA graphs (PIECEWISE):  22%|██▏       | 11/51 [00:01<00:06,  6.36it/s]Capturing CUDA graphs (PIECEWISE):  24%|██▎       | 12/51 [00:02<00:06,  6.44it/s]Capturing CUDA graphs (PIECEWISE):  25%|██▌       | 13/51 [00:02<00:05,  6.55it/s]Capturing CUDA graphs (PIECEWISE):  27%|██▋       | 14/51 [00:02<00:05,  6.62it/s]Capturing CUDA graphs (PIECEWISE):  29%|██▉       | 15/51 [00:02<00:05,  6.41it/s]Capturing CUDA graphs (PIECEWISE):  31%|███▏      | 16/51 [00:02<00:05,  6.54it/s]Capturing CUDA graphs (PIECEWISE):  33%|███▎      | 17/51 [00:02<00:06,  5.66it/s]Capturing CUDA graphs (PIECEWISE):  37%|███▋      | 19/51 [00:03<00:04,  7.29it/s]Capturing CUDA graphs (PIECEWISE):  41%|████      | 21/51 [00:03<00:03,  8.35it/s]Capturing CUDA graphs (PIECEWISE):  45%|████▌     | 23/51 [00:03<00:03,  9.04it/s]Capturing CUDA graphs (PIECEWISE):  49%|████▉     | 25/51 [00:03<00:02,  9.60it/s]Capturing CUDA graphs (PIECEWISE):  53%|█████▎    | 27/51 [00:03<00:02, 10.13it/s]Capturing CUDA graphs (PIECEWISE):  57%|█████▋    | 29/51 [00:03<00:02, 10.75it/s]Capturing CUDA graphs (PIECEWISE):  61%|██████    | 31/51 [00:04<00:01, 11.22it/s]Capturing CUDA graphs (PIECEWISE):  65%|██████▍   | 33/51 [00:04<00:01, 11.69it/s]Capturing CUDA graphs (PIECEWISE):  69%|██████▊   | 35/51 [00:04<00:01, 11.93it/s]Capturing CUDA graphs (PIECEWISE):  73%|███████▎  | 37/51 [00:04<00:01, 12.03it/s]Capturing CUDA graphs (PIECEWISE):  76%|███████▋  | 39/51 [00:04<00:00, 12.03it/s]Capturing CUDA graphs (PIECEWISE):  80%|████████  | 41/51 [00:04<00:00, 11.95it/s]Capturing CUDA graphs (PIECEWISE):  84%|████████▍ | 43/51 [00:05<00:00, 12.05it/s]Capturing CUDA graphs (PIECEWISE):  88%|████████▊ | 45/51 [00:05<00:00, 12.11it/s]Capturing CUDA graphs (PIECEWISE):  92%|█████████▏| 47/51 [00:05<00:00, 12.32it/s]Capturing CUDA graphs (PIECEWISE):  96%|█████████▌| 49/51 [00:05<00:00, 12.24it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 51/51 [00:05<00:00, 11.77it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 51/51 [00:05<00:00,  8.85it/s]
+Capturing CUDA graphs (FULL):   0%|          | 0/2 [00:00<?, ?it/s]Capturing CUDA graphs (FULL): 100%|██████████| 2/2 [00:00<00:00, 22.35it/s]
+(EngineCore pid=80955) INFO 12-21 11:25:18 [model_runner.py:1127] Graph capturing finished in 7 secs, took 0.23 GiB
+(EngineCore pid=80955) INFO 12-21 11:25:19 [gpu_worker.py:759] Available KV cache memory: 3.0 GiB
+(EngineCore pid=80955) INFO 12-21 11:25:19 [gpu_worker.py:774] CUDA graph memory profiling is enabled (default since v0.21.0). The current --gpu-memory-utilization=0.7000 is equivalent to --gpu-memory-utilization=0.6664 without CUDA graph memory profiling. To maintain the same effective KV cache size as before, increase --gpu-memory-utilization to 0.7336. To disable, set VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0.
+(EngineCore pid=80955) INFO 12-21 11:25:19 [kv_cache_utils.py:2327] GPU KV cache size: 143,040 tokens, Maximum concurrency for 2,048 tokens per request: 69.84x
+(EngineCore pid=80955) INFO 12-21 11:25:19 [kernel_warmup.py:176] JIT kernel warmup starting.
+(EngineCore pid=80955) INFO 12-21 11:25:19 [kernel_warmup.py:189] JIT kernel warmup finished in 0.00s.
+(EngineCore pid=80955) INFO 12-21 11:25:19 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(EngineCore pid=80955) INFO 12-21 11:25:19 [kernel_warmup.py:460] Using FlashInfer autotune cache file: /home/crystalflux/.cache/vllm/flashinfer_autotune_cache/0.7.0.post1/120f/e38c4eec22c9fd2f549acccd6175ec8601bd38e41f5ed0cf6008e91aae35db08/autotune_configs_dp0_rank0.json
+2026-12-21 11:25:19,654 - INFO - autotuner.py:1046 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+(EngineCore pid=80955) INFO 12-21 11:25:19 [kernel_warmup.py:367] Running FlashInfer autotune with 2048 tokens and token buckets (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 768, 1024, 1280, 1536, 1792, 2048).
+2026-12-21 11:25:19,690 - INFO - autotuner.py:1069 - flashinfer.jit: [Autotuner]: Autotuning process ends
+Capturing CUDA graphs (PIECEWISE):   0%|          | 0/51 [00:00<?, ?it/s]Capturing CUDA graphs (PIECEWISE):   2%|▏         | 1/51 [00:00<00:09,  5.39it/s]Capturing CUDA graphs (PIECEWISE):   4%|▍         | 2/51 [00:00<00:08,  5.66it/s]Capturing CUDA graphs (PIECEWISE):   6%|▌         | 3/51 [00:00<00:08,  5.85it/s]Capturing CUDA graphs (PIECEWISE):   8%|▊         | 4/51 [00:00<00:07,  5.89it/s]Capturing CUDA graphs (PIECEWISE):  10%|▉         | 5/51 [00:00<00:07,  6.01it/s]Capturing CUDA graphs (PIECEWISE):  12%|█▏        | 6/51 [00:01<00:07,  6.04it/s]Capturing CUDA graphs (PIECEWISE):  14%|█▎        | 7/51 [00:01<00:07,  6.11it/s]Capturing CUDA graphs (PIECEWISE):  16%|█▌        | 8/51 [00:01<00:06,  6.16it/s]Capturing CUDA graphs (PIECEWISE):  18%|█▊        | 9/51 [00:01<00:06,  6.24it/s]Capturing CUDA graphs (PIECEWISE):  20%|█▉        | 10/51 [00:01<00:06,  6.29it/s]Capturing CUDA graphs (PIECEWISE):  22%|██▏       | 11/51 [00:01<00:06,  6.30it/s]Capturing CUDA graphs (PIECEWISE):  24%|██▎       | 12/51 [00:01<00:06,  6.31it/s]Capturing CUDA graphs (PIECEWISE):  25%|██▌       | 13/51 [00:02<00:05,  6.34it/s]Capturing CUDA graphs (PIECEWISE):  27%|██▋       | 14/51 [00:02<00:05,  6.43it/s]Capturing CUDA graphs (PIECEWISE):  29%|██▉       | 15/51 [00:02<00:05,  6.48it/s]Capturing CUDA graphs (PIECEWISE):  31%|███▏      | 16/51 [00:02<00:05,  6.55it/s]Capturing CUDA graphs (PIECEWISE):  33%|███▎      | 17/51 [00:02<00:04,  6.90it/s]Capturing CUDA graphs (PIECEWISE):  37%|███▋      | 19/51 [00:02<00:03,  8.37it/s]Capturing CUDA graphs (PIECEWISE):  41%|████      | 21/51 [00:03<00:03,  9.30it/s]Capturing CUDA graphs (PIECEWISE):  45%|████▌     | 23/51 [00:03<00:02,  9.87it/s]Capturing CUDA graphs (PIECEWISE):  49%|████▉     | 25/51 [00:03<00:02, 10.23it/s]Capturing CUDA graphs (PIECEWISE):  53%|█████▎    | 27/51 [00:03<00:02, 10.56it/s]Capturing CUDA graphs (PIECEWISE):  57%|█████▋    | 29/51 [00:03<00:02, 10.90it/s]Capturing CUDA graphs (PIECEWISE):  61%|██████    | 31/51 [00:03<00:01, 11.11it/s]Capturing CUDA graphs (PIECEWISE):  65%|██████▍   | 33/51 [00:04<00:01, 11.36it/s]Capturing CUDA graphs (PIECEWISE):  69%|██████▊   | 35/51 [00:04<00:01, 11.47it/s]Capturing CUDA graphs (PIECEWISE):  73%|███████▎  | 37/51 [00:04<00:01, 11.60it/s]Capturing CUDA graphs (PIECEWISE):  76%|███████▋  | 39/51 [00:04<00:01, 11.68it/s]Capturing CUDA graphs (PIECEWISE):  80%|████████  | 41/51 [00:04<00:00, 11.99it/s]Capturing CUDA graphs (PIECEWISE):  84%|████████▍ | 43/51 [00:04<00:00, 12.21it/s]Capturing CUDA graphs (PIECEWISE):  88%|████████▊ | 45/51 [00:05<00:00, 12.11it/s]Capturing CUDA graphs (PIECEWISE):  92%|█████████▏| 47/51 [00:05<00:00, 12.11it/s]Capturing CUDA graphs (PIECEWISE):  96%|█████████▌| 49/51 [00:05<00:00, 12.35it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 51/51 [00:05<00:00, 12.53it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 51/51 [00:05<00:00,  9.16it/s]
+Capturing CUDA graphs (FULL):   0%|          | 0/35 [00:00<?, ?it/s]Capturing CUDA graphs (FULL):   9%|▊         | 3/35 [00:00<00:01, 25.25it/s]Capturing CUDA graphs (FULL):  17%|█▋        | 6/35 [00:00<00:01, 24.23it/s]Capturing CUDA graphs (FULL):  26%|██▌       | 9/35 [00:00<00:01, 24.22it/s]Capturing CUDA graphs (FULL):  34%|███▍      | 12/35 [00:00<00:00, 25.08it/s]Capturing CUDA graphs (FULL):  43%|████▎     | 15/35 [00:00<00:00, 25.97it/s]Capturing CUDA graphs (FULL):  51%|█████▏    | 18/35 [00:00<00:00, 26.30it/s]Capturing CUDA graphs (FULL):  60%|██████    | 21/35 [00:00<00:00, 27.03it/s]Capturing CUDA graphs (FULL):  69%|██████▊   | 24/35 [00:00<00:00, 27.24it/s]Capturing CUDA graphs (FULL):  80%|████████  | 28/35 [00:01<00:00, 28.31it/s]Capturing CUDA graphs (FULL):  91%|█████████▏| 32/35 [00:01<00:00, 18.97it/s]Capturing CUDA graphs (FULL): 100%|██████████| 35/35 [00:01<00:00, 23.62it/s]
+(EngineCore pid=80955) INFO 12-21 11:25:28 [model_runner.py:1127] Graph capturing finished in 8 secs, took 0.13 GiB
+(EngineCore pid=80955) INFO 12-21 11:25:28 [gpu_worker.py:971] CUDA graph pool memory: 0.13 GiB (actual), 0.27 GiB (estimated), difference: 0.14 GiB (110.8%).
+(EngineCore pid=80955) INFO 12-21 11:25:28 [gpu_worker.py:1034] Free memory on device (6.87/7.96 GiB) on startup. Desired GPU memory utilization is (0.7, 5.57 GiB). Actual usage is 2.21 GiB for consumed memory (weights + non-torch), 0.36 GiB for peak activation, and 0.13 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=2929080013` (2.73 GiB) to fit into requested memory, or `--kv-cache-memory=4321176064` (4.02 GiB) to fully utilize gpu memory. Current kv cache memory in use is 3.0 GiB.
+(EngineCore pid=80955) INFO 12-21 11:25:29 [jit_monitor.py:84] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(EngineCore pid=80955) INFO 12-21 11:25:30 [core.py:395] init engine (profile, create kv cache, warmup model) took 22.52 s (compilation: 0.48 s)
+(EngineCore pid=80955) INFO 12-21 11:25:30 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(APIServer pid=80914) INFO 12-21 11:25:30 [entry.py:136] Supported tasks: ['generate']
+(APIServer pid=80914) INFO 12-21 11:25:30 [factories.py:89] Scale-out endpoints are disabled. Restart vllm serve with --enable-scale-out to enable them.
+(APIServer pid=80914) INFO 12-21 11:25:31 [hf.py:648] Detected the chat template content format to be 'string'. You can set `--chat-template-content-format` to override this.
+(APIServer pid=80914) WARNING 12-21 11:25:31 [serving.py:262] The chat template requires system-first ordering, so inline system messages in /v1/messages requests (e.g. Claude Code's per-turn reminders) are merged into the leading system prompt. Each new one changes the prompt prefix, so the rest of the conversation misses the prefix cache. Pass a --chat-template that accepts non-leading system messages to avoid this.
+(APIServer pid=80914) INFO 12-21 11:25:31 [entry.py:140] Starting vLLM server on http://127.0.0.1:8123
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:186] Available routes are:
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /openapi.json, Methods: HEAD, GET
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /docs, Methods: HEAD, GET
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /docs/oauth2-redirect, Methods: HEAD, GET
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /redoc, Methods: HEAD, GET
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /load, Methods: GET
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /version, Methods: GET
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /kv_event_sources, Methods: GET
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /health, Methods: GET
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /metrics, Methods: GET
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /tokenize, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /detokenize, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/models, Methods: GET
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/systemone, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /ping, Methods: GET
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /ping, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /invocations, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/chat/completions, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/chat/completions/batch, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/responses, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/responses/{response_id}, Methods: GET
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/responses/{response_id}/cancel, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/completions, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/messages, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/messages/count_tokens, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /generative_scoring, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /scale_elastic_ep, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /is_scaling_elastic_ep, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/chat/completions/render, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/messages/render, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/completions/render, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/responses/render, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/chat/completions/derender, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /v1/completions/derender, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /inference/v1/generate, Methods: POST
+(APIServer pid=80914) INFO 12-21 11:25:31 [launcher.py:195] Route: /inference/v1/abort_requests, Methods: POST
+INFO:     Started server process [80914]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-INFO:     127.0.0.1:44565 - "GET /health HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44577 - "POST /v1/completions HTTP/1.1" 200 OK
-(EngineCore pid=21690) WARNING 12-18 11:25:32 [jit_monitor.py:140] Triton kernel JIT compilation during inference: _gumbel_sample_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
-INFO:     127.0.0.1:44595 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44585 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44607 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42623 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42633 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42719 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42705 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42727 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42689 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42713 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42723 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42707 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42655 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42649 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42755 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42683 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42667 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42743 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42765 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42779 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42787 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42817 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42801 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42813 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42819 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42823 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42829 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42843 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42847 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42863 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42879 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42889 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42897 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42893 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42901 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42913 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42929 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42945 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42953 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42957 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42973 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42975 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42979 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42987 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42983 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43009 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42995 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43017 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43031 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43039 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43041 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43057 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43059 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43063 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43069 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43083 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43079 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43093 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43105 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43121 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43135 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43151 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43163 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43173 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43177 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43185 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43193 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43205 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43207 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43215 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43223 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43245 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43237 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43255 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43259 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43263 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43281 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43293 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43269 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43301 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43317 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43307 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43327 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43319 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43329 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43331 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43333 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43345 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43361 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43367 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43351 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43381 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43373 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43395 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43401 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43425 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43415 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43439 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43441 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43449 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43451 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43475 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43485 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43467 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43493 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43503 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43515 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43531 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43529 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43533 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43543 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43555 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43565 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43569 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43583 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43599 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43609 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43615 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43617 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43631 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43671 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43661 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43677 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43647 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43707 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43691 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43723 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43747 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43739 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43757 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43759 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43775 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43675 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43685 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=80955) WARNING 12-21 11:25:31 [jit_monitor.py:140] Triton kernel JIT compilation during inference: _gumbel_sample_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+INFO:     127.0.0.1:43701 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43721 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43713 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43725 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43749 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43735 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43823 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43815 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43791 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43783 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43761 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43849 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43771 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43807 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43831 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43847 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43867 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43855 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43885 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43875 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43901 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43913 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43789 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43873 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43835 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43809 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43865 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43751 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43787 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43759 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43799 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43871 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43883 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43893 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43907 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43927 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43919 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43911 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43949 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43943 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43953 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43931 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43939 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43969 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43991 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43981 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43965 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43989 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43995 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43993 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43997 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44007 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44013 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44025 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44009 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44021 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44029 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44037 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44049 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44051 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44053 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44061 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44083 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44075 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44099 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44103 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44115 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44123 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44129 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44101 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44093 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44083 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44145 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44153 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44113 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44129 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44159 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44167 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44173 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44177 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44191 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44193 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44199 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44181 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44201 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44213 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44195 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44247 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44223 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44211 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44239 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44271 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44231 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44243 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44269 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44257 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44281 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44295 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44299 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44303 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44315 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44329 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44345 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44349 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44351 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44255 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44283 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44297 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44313 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44327 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44339 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44355 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44367 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44369 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44363 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44371 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44387 - "POST /v1/completions HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44379 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44393 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44381 - "POST /v1/completions HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44397 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44409 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44425 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44435 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44451 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44457 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44459 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44473 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44481 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44497 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44509 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44521 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44529 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44541 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44545 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44561 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44567 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44575 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44577 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44591 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44601 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44611 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44619 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40537 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40553 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40559 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40575 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40583 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40589 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40605 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40621 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40625 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40631 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40643 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40653 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40657 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40661 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40677 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40681 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40687 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40693 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40707 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40723 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40731 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40741 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40755 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40765 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40779 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40781 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40791 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40805 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40821 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40835 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40843 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40847 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40861 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40865 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40877 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40893 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40899 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40909 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40915 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40923 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40937 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40951 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40967 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40979 - "GET /metrics HTTP/1.1" 200 OK
-(APIServer pid=21656) INFO 12-18 11:25:42 [loggers.py:335] Engine 000: Avg prompt throughput: 6658.1 tokens/s, Avg generation throughput: 82.4 tokens/s, Running: 49 reqs, Waiting: 143 reqs, GPU KV cache usage: 52.9%, Prefix cache hit rate: 0.0%
-INFO:     127.0.0.1:40991 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40995 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41009 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41025 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41029 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41039 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41049 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41051 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41055 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41063 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41077 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41085 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41095 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41099 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44619 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40529 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40535 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40541 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40555 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40569 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40581 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40597 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40599 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40613 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40621 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40625 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40639 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40647 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40649 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40657 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40671 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40683 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40685 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40699 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40715 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40719 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40727 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40737 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40743 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40751 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40767 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40777 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40785 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40801 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40813 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40829 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40841 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40851 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40863 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40867 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40881 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40897 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40905 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40907 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40923 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40935 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40939 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40943 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40953 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40959 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40971 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40987 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40995 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40997 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41007 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41019 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41035 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41041 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41047 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41051 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41063 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41075 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41089 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41105 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41109 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41125 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41135 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41137 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41141 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41147 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41161 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41169 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41179 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41191 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41197 - "GET /metrics HTTP/1.1" 200 OK
-(APIServer pid=21656) INFO 12-18 11:25:52 [loggers.py:335] Engine 000: Avg prompt throughput: 6599.1 tokens/s, Avg generation throughput: 635.0 tokens/s, Running: 88 reqs, Waiting: 104 reqs, GPU KV cache usage: 100.0%, Prefix cache hit rate: 0.0%
-INFO:     127.0.0.1:41209 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41225 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41229 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41233 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41249 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41253 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41269 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41283 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41287 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41295 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41297 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41309 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41321 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42561 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42563 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42579 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42589 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42605 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42613 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42625 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42627 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42639 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42657 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42665 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42669 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42677 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42687 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42703 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42721 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42725 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42731 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42735 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42749 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42753 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42767 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42771 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42781 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42791 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42803 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42815 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42821 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42831 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42839 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42841 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42845 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42853 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42861 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42865 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42873 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42881 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42895 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42899 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42905 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42917 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42925 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42933 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42947 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42961 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42971 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42981 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42985 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:42997 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43001 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43013 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43023 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43033 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43043 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43045 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43061 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43077 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43089 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43099 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43101 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43109 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43125 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43127 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43143 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43157 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43159 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43169 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43175 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43187 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43199 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43209 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43217 - "GET /metrics HTTP/1.1" 200 OK
-(APIServer pid=21656) INFO 12-18 11:26:01 [loggers.py:335] Engine 000: Avg prompt throughput: 2764.7 tokens/s, Avg generation throughput: 1368.5 tokens/s, Running: 78 reqs, Waiting: 82 reqs, GPU KV cache usage: 92.5%, Prefix cache hit rate: 0.0%
-INFO:     127.0.0.1:43225 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43239 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43243 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43249 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43257 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43261 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43265 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43279 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43295 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43297 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43313 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43323 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43335 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40765 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40775 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40789 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40791 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40793 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40807 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40813 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40823 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40837 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40851 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40853 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40859 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40865 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40873 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40883 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40885 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40897 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40909 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40917 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40929 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40935 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40943 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40949 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40951 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40955 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40967 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40979 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:40993 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41005 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41017 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41027 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41033 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41049 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41061 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41077 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41089 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41099 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41111 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41117 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41131 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41135 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41137 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41153 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41159 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41171 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41173 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41179 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41187 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41203 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41209 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41213 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41217 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41227 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41243 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41251 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41261 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41275 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41291 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41293 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41299 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41301 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41313 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41317 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41333 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41337 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41351 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41355 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41371 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41387 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41389 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41397 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41405 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41411 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44405 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44421 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44403 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44427 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44431 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44445 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44475 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44459 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44489 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44503 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44499 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44511 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44531 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44523 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44543 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44547 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44551 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44567 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44579 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44591 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44601 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44595 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40533 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40543 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44615 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40527 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40551 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40561 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40553 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40571 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40573 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40579 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40581 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40595 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40605 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40619 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40625 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40631 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40633 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40649 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40665 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40671 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40701 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40685 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40703 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40727 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40733 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40711 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40749 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40753 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40767 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40741 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40779 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40787 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40789 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40801 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40803 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40799 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40819 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40831 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40863 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40869 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40847 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40883 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40893 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40897 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40913 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40927 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40933 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40961 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40945 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40977 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40987 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40979 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40991 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40995 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41007 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41011 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41027 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41037 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41067 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41053 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41083 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41103 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41099 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41105 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41111 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41125 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41141 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41165 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41179 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41157 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41185 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41187 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41199 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41215 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41207 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41231 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41229 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41239 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41245 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41241 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41261 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41257 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41267 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41255 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41283 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41289 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41303 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41293 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41307 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41313 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41327 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41331 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41337 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41357 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41349 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41361 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41365 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41369 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41373 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41379 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41383 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41393 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41409 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41417 - "GET /metrics HTTP/1.1" 200 OK
-(APIServer pid=21656) INFO 12-18 11:26:11 [loggers.py:335] Engine 000: Avg prompt throughput: 6910.5 tokens/s, Avg generation throughput: 267.2 tokens/s, Running: 77 reqs, Waiting: 37 reqs, GPU KV cache usage: 85.0%, Prefix cache hit rate: 0.0%
-INFO:     127.0.0.1:41423 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41429 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41445 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41455 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41457 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41425 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41441 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41451 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41463 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41467 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41475 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41479 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41483 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41495 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41503 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41519 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41529 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43735 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43737 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41469 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41485 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41497 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41507 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41523 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41537 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41541 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41555 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41571 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41585 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41601 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41603 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41615 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41621 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41633 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41637 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41643 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41645 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41657 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41663 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41673 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41689 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41691 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41695 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41701 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41709 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41717 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41721 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41729 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41743 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41747 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41755 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41767 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41783 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41785 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41795 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41803 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41815 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41821 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41823 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41827 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41829 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41841 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41849 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41855 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41867 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41883 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41889 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41905 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41919 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41921 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41935 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41949 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41957 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41963 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41977 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41979 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43493 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43497 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43509 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=80914) INFO 12-21 11:25:41 [loggers.py:335] Engine 000: Avg prompt throughput: 6808.4 tokens/s, Avg generation throughput: 86.9 tokens/s, Running: 50 reqs, Waiting: 142 reqs, GPU KV cache usage: 54.3%, Prefix cache hit rate: 0.0%
+INFO:     127.0.0.1:43521 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43533 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43545 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43561 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43565 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43577 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43591 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43597 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43613 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43627 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43629 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43637 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43653 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43659 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43669 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43685 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43693 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43707 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43709 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43713 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43717 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43723 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43739 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43741 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43753 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43769 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43771 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43781 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43797 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43813 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43763 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43773 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43791 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43793 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43811 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43825 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43827 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43829 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43837 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43841 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43831 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43845 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43861 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43865 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43871 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43873 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43881 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43895 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43903 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43921 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43925 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43877 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43879 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43889 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43905 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43913 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43929 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43933 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43945 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43947 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43955 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43951 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43959 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43963 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43971 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43973 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43999 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44001 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44015 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44027 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44031 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44033 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44047 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44055 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44057 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44067 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44077 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44081 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44095 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44099 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44103 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44111 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44117 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44133 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44147 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44153 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44161 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44163 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44175 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44187 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44203 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44211 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44225 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44235 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44239 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44249 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44263 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44275 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44285 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44291 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44301 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44315 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44481 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44493 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=80914) INFO 12-21 11:25:51 [loggers.py:335] Engine 000: Avg prompt throughput: 6450.4 tokens/s, Avg generation throughput: 839.0 tokens/s, Running: 86 reqs, Waiting: 106 reqs, GPU KV cache usage: 99.2%, Prefix cache hit rate: 0.0%
+INFO:     127.0.0.1:44501 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44515 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44529 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44533 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44537 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44545 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44549 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44559 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44565 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44575 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44583 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44585 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44599 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44611 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44617 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44619 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40539 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40549 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40563 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40567 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40577 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40583 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40587 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40599 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40609 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40621 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40635 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40643 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40651 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40657 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40661 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40667 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40669 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40681 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40687 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40695 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40705 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40707 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40713 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40723 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40729 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40743 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40755 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40763 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40765 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40769 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40773 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40785 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40797 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40805 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40815 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40821 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40833 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40835 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40839 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40841 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40849 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40859 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40871 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40875 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40879 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40885 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40887 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40903 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40905 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40915 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40929 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40947 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40949 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40965 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40981 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40985 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40997 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41009 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41013 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41029 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41039 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41041 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41055 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41059 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41075 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41081 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41085 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41087 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43311 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43323 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=80914) INFO 12-21 11:26:01 [loggers.py:335] Engine 000: Avg prompt throughput: 3378.5 tokens/s, Avg generation throughput: 1182.9 tokens/s, Running: 78 reqs, Waiting: 78 reqs, GPU KV cache usage: 91.7%, Prefix cache hit rate: 0.0%
+INFO:     127.0.0.1:43327 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43335 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43349 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43359 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43365 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43375 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43387 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43389 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43395 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43401 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43411 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43425 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43437 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43441 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43453 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43467 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43473 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43475 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43489 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43497 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43503 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43509 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43515 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43531 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43535 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43537 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43541 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43555 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43565 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43575 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43583 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43585 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43595 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43603 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43613 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43619 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43633 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43641 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43645 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43657 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43663 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43669 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43677 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43689 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43693 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43705 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43719 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43735 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43749 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43751 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43761 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43777 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43785 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43797 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43801 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43811 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43823 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43827 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43839 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43851 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43867 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43883 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43889 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43895 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43897 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43905 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43911 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43919 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43933 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43937 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43945 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43957 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43967 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43983 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43987 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:43991 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:43999 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44005 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44019 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44009 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44013 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44023 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:44033 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44045 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44053 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44055 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44063 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44065 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44077 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44079 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44095 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44101 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44109 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44113 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44127 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44131 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44147 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44157 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44163 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44169 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44183 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44195 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44207 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44219 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44233 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44235 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44241 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44249 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44261 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44263 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44271 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44279 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44283 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44285 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44301 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44307 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44317 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44321 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44325 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44335 - "GET /metrics HTTP/1.1" 200 OK
-(APIServer pid=21656) INFO 12-18 11:26:21 [loggers.py:335] Engine 000: Avg prompt throughput: 2762.5 tokens/s, Avg generation throughput: 1574.2 tokens/s, Running: 81 reqs, Waiting: 22 reqs, GPU KV cache usage: 99.0%, Prefix cache hit rate: 0.0%
-INFO:     127.0.0.1:44353 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44365 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44373 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44383 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44387 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44395 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44411 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44417 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44429 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44445 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44453 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44461 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:44477 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41397 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41401 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41415 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41427 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44035 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44051 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44067 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44069 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41433 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41441 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41457 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=80914) INFO 12-21 11:26:11 [loggers.py:335] Engine 000: Avg prompt throughput: 7065.0 tokens/s, Avg generation throughput: 274.9 tokens/s, Running: 80 reqs, Waiting: 32 reqs, GPU KV cache usage: 88.2%, Prefix cache hit rate: 0.0%
+INFO:     127.0.0.1:41459 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41471 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41487 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41493 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41497 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41507 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41511 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41475 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41485 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41491 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41501 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41517 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41521 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41523 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41529 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41525 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41541 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41545 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41549 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41551 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41565 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41581 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41595 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41547 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41553 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41557 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41567 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41577 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41585 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41599 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41603 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41615 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41617 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41605 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41609 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41623 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41637 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41643 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41625 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41627 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41633 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41641 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41645 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41647 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41653 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41659 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41675 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41679 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41685 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41699 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41705 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41651 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41665 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41667 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41683 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41687 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41703 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41707 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41713 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41723 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41739 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41755 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41721 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41737 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41743 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41751 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41761 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41773 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41781 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41795 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41801 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41813 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41825 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41829 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41837 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41851 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41853 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41789 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41797 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41799 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41811 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41817 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41821 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41827 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41839 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41847 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41857 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41873 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41883 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41897 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41861 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41875 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41881 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41895 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41907 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41921 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41927 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41923 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41931 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41937 - "GET /metrics HTTP/1.1" 200 OK
 INFO:     127.0.0.1:41943 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41949 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41955 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41971 - "GET /metrics HTTP/1.1" 200 OK
-INFO:     127.0.0.1:41979 - "GET /metrics HTTP/1.1" 200 OK
-(EngineCore pid=21690) INFO 12-18 11:26:29 [core.py:1454] [shutdown] EngineCore: trigger received signal=SIGTERM
-(APIServer pid=21656) INFO 12-18 11:26:29 [launcher.py:254] [shutdown] API server: shutdown triggered
-(APIServer pid=21656) INFO 12-18 11:26:29 [launcher.py:270] [shutdown] API server: stopping engine client mode=abort timeout=0s
-(EngineCore pid=21690) INFO 12-18 11:26:29 [core.py:1635] [shutdown] EngineCore: start mode=abort timeout=0s
-(EngineCore pid=21690) INFO 12-18 11:26:29 [core.py:1666] [shutdown] EngineCore: request processing complete; starting resource teardown
-(EngineCore pid=21690) INFO 12-18 11:26:29 [core.py:1499] [shutdown] EngineCore: exiting busy loop
-(APIServer pid=21656) INFO 12-18 11:26:29 [core_client.py:770] [shutdown] MPClient: start timeout=0s
-(APIServer pid=21656) INFO 12-18 11:26:29 [core_client.py:772] [shutdown] MPClient: stopping engine manager
-(APIServer pid=21656) INFO 12-18 11:26:29 [utils.py:628] [shutdown] Process manager: send sigterm to process EngineCore
-(APIServer pid=21656) WARNING 12-18 11:26:29 [utils.py:648] [shutdown] Process manager: force killing remaining processes count=1
-(APIServer pid=21656) WARNING 12-18 11:26:29 [utils.py:653] [shutdown] Process manager: force killing remaining process EngineCore pid 21690
-(APIServer pid=21656) INFO 12-18 11:26:29 [core_client.py:774] [shutdown] MPClient: engine manager stopped
-(APIServer pid=21656) INFO 12-18 11:26:29 [core_client.py:775] [shutdown] MPClient: cleaning up background resources
-(APIServer pid=21656) INFO 12-18 11:26:29 [core_client.py:777] [shutdown] MPClient: complete
-(APIServer pid=21656) INFO 12-18 11:26:29 [launcher.py:279] [shutdown] API server: engine client stopped
-(APIServer pid=21656) INFO 12-18 11:26:29 [launcher.py:282] [shutdown] API server: signalling HTTP server shutdown
-(APIServer pid=21656) INFO 12-18 11:26:29 [launcher.py:304] [shutdown] API server: shutting down FastAPI HTTP server
+INFO:     127.0.0.1:41947 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41963 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41977 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41989 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41993 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42005 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42011 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42021 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42031 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42041 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42055 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42061 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42075 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42085 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42097 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42099 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42107 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42123 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42131 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42139 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42151 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42153 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42155 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43841 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43847 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43853 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=80914) INFO 12-21 11:26:21 [loggers.py:335] Engine 000: Avg prompt throughput: 2303.7 tokens/s, Avg generation throughput: 1746.6 tokens/s, Running: 80 reqs, Waiting: 17 reqs, GPU KV cache usage: 97.5%, Prefix cache hit rate: 0.0%
+INFO:     127.0.0.1:43869 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43871 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43877 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43887 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43903 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43911 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43921 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43931 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43941 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43957 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43967 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43973 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43977 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43979 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43995 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44005 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44009 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44023 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44025 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44027 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44039 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44049 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44065 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44079 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44087 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44091 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44103 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44115 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44125 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44129 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44133 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44149 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44161 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44167 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44173 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44183 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44197 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44199 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44209 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44223 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44237 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44243 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44259 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44271 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44277 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44291 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44293 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44309 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44321 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44327 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44333 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44343 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44351 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44365 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44367 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44371 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44379 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44387 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44399 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44415 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44423 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44431 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44441 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44449 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44461 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44473 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44483 - "GET /metrics HTTP/1.1" 200 OK
+(EngineCore pid=80955) INFO 12-21 11:26:29 [core.py:1454] [shutdown] EngineCore: trigger received signal=SIGTERM
+(APIServer pid=80914) INFO 12-21 11:26:29 [launcher.py:254] [shutdown] API server: shutdown triggered
+(APIServer pid=80914) INFO 12-21 11:26:29 [launcher.py:270] [shutdown] API server: stopping engine client mode=abort timeout=0s
+(EngineCore pid=80955) INFO 12-21 11:26:29 [core.py:1635] [shutdown] EngineCore: start mode=abort timeout=0s
+(EngineCore pid=80955) INFO 12-21 11:26:29 [core.py:1666] [shutdown] EngineCore: request processing complete; starting resource teardown
+(EngineCore pid=80955) INFO 12-21 11:26:29 [core.py:1499] [shutdown] EngineCore: exiting busy loop
+(APIServer pid=80914) INFO 12-21 11:26:29 [core_client.py:770] [shutdown] MPClient: start timeout=0s
+(APIServer pid=80914) INFO 12-21 11:26:29 [core_client.py:772] [shutdown] MPClient: stopping engine manager
+(APIServer pid=80914) INFO 12-21 11:26:29 [utils.py:628] [shutdown] Process manager: send sigterm to process EngineCore
+(APIServer pid=80914) WARNING 12-21 11:26:29 [utils.py:648] [shutdown] Process manager: force killing remaining processes count=1
+(APIServer pid=80914) WARNING 12-21 11:26:29 [utils.py:653] [shutdown] Process manager: force killing remaining process EngineCore pid 80955
+(APIServer pid=80914) INFO 12-21 11:26:29 [core_client.py:774] [shutdown] MPClient: engine manager stopped
+(APIServer pid=80914) INFO 12-21 11:26:29 [core_client.py:775] [shutdown] MPClient: cleaning up background resources
+(APIServer pid=80914) INFO 12-21 11:26:29 [core_client.py:777] [shutdown] MPClient: complete
+(APIServer pid=80914) INFO 12-21 11:26:29 [launcher.py:279] [shutdown] API server: engine client stopped
+(APIServer pid=80914) INFO 12-21 11:26:29 [launcher.py:282] [shutdown] API server: signalling HTTP server shutdown
+(APIServer pid=80914) INFO 12-21 11:26:29 [launcher.py:304] [shutdown] API server: shutting down FastAPI HTTP server
 INFO:     Shutting down
 INFO:     Waiting for application shutdown.
 INFO:     Application shutdown complete.

@@ -1,0 +1,14 @@
+`swiglu` (Swish Gated Linear Unit) - feed forward step in each transformer layer 
+- decides which features inside a token pass through the gate
+- `row_idx` - token index 
+  - which token is being worked on
+- `col_idx` - feature index 
+  - what feature of the token is being worked on
+- `gate_val` - the gate value in `gate_up`
+  - whether the feature of the token should be active depending on the context
+- `up_val` - the up value in the same row as the `gate_val`
+  - how strong the correlation is between the feature and the context
+- `silu` - (Sigmoid Linear Unit) computes SiLU activation
+  - changes `gate_val` based on whether it should be an active feature
+- returns the final correlation strength of the feature given the context 
+  - considers `silu` and `up_val` by multiplying them

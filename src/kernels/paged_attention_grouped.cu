@@ -1,39 +1,230 @@
-#include <stdexcept>
+#include <cuda_bf16.h>
+#include <cuda_runtime.h>
 
+#include <cmath>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+#include "cuda_check.h"
 #include "engine/kernels/paged_attention_grouped.h"
+#include "helpers.cuh"
 
 namespace engine {
 
-/*
-TODO(JOE): decode attention with one block per sequence and KV head (paged_attention_decode_grouped)
+namespace {
 
-Purpose. Issue #94. At batch 16 attention is about half the step and runs at 7% of its bandwidth roof (results.md, Batch size past 16). paged_attention_decode_v2 launches one block per row and query head, 32 per row for TinyLlama. The 8 query heads of a group share one KV head, so 8 blocks each load the same keys and values from DRAM, the key loads are scalar 2-byte reads, and every 256-token chunk runs two tree reductions through shared memory with 8 __syncthreads each. This kernel launches one block per (row, KV head). The block loads each key and value of its head once and serves all the query heads of the group from that one copy. It is a decode kernel: one query position per row, like v2, and it must give the same answers as v2 on every input both accept.
+constexpr int kTileTokens = 16;
+constexpr int kMaxElemsPerLane = 4;
 
-Before you write it. Nobody has measured how much each of the three costs above is worth. Profile v2 at batch 16 with Nsight Compute first (profiling.md has the recipe and scripts/paged_attention_bench.cu is the benchmark) and write down: DRAM bytes per launch against the bytes of K and V the rows reach once, the share of time in the reductions, and occupancy. Then you know which of the ideas below pays, and the profile of your kernel has something to be compared with.
+constexpr std::string_view kName = "paged_attention_decode_grouped";
 
-Interface. Declared in include/engine/kernels/paged_attention_grouped.h. The arguments are those of paged_attention_decode_v2, with the same meaning: out BF16 [B, heads * head_dim], qkv BF16 [B, (heads + 2 * kv_heads) * head_dim] (query, key and value columns in that order; only the query columns are read, the step's own key and value are already in the cache), k_cache and v_cache BF16 [num_blocks, kv_heads, block_size, head_dim], block_tables I32 [B, W], context_lens I32 [B] with 0 for a padding row. It runs on stream and does not wait for it. No scratch tensor: if you need one, change the signature and tell Claude, the tests take the kernel as a std::function.
+__global__ void paged_attention_decode_grouped_kernel(
+    __nv_bfloat16* __restrict__ out, const __nv_bfloat16* __restrict__ qkv,
+    const __nv_bfloat16* __restrict__ k_cache, const __nv_bfloat16* __restrict__ v_cache,
+    const int32_t* __restrict__ block_tables, const int32_t* __restrict__ context_lens, int heads,
+    int kv_heads, int group_size, int block_size, int head_dim, int max_blocks_per_seq,
+    int qkv_stride, float scale) {
+    const int kv_head = blockIdx.x;
+    const int row = blockIdx.y;
 
-Semantics. For row r and query head h with KV head g = h / (heads / kv_heads): s_j = (Q_h . K_j) * 1 / sqrt(head_dim) in FP32 for the context_lens[r] tokens j that block_tables[r] reaches, p = softmax(s), out[r][h] = bf16(sum_j p_j * V_j). Position j is in block block_tables[r][j / block_size] at offset j % block_size. A row with context_lens[r] = 0 writes nothing. Table entries past the last used block can hold anything, including -1.
+    const int ctx_len = context_lens[row];
 
-Ideas from the issue, none of them required by the tests. (1) Q K^T through mma.sync: the group's queries are the rows of one operand ([8, 64] for TinyLlama, padded to 16 rows) and a tile of 8 or 16 keys is the other, with FP32 accumulators, the way flash_prefill.cu does it. (2) 16-byte loads of K and V, which the cache layout allows because head_dim is a multiple of 16 here and a token's head is contiguous. (3) The running maximum and sum per query head kept in registers and combined with warp shuffles in place of shared-memory trees. (4) The value sum for all query heads of the group from one load of each V tile, which is a second matrix product, P V. CI compiles for sm_120, sm_89 and sm_75, and BF16 mma needs sm_80: keep a path that compiles on sm_75, like the ENGINE_FLASH_EMULATE_MMA switch in flash_prefill.cu.
+    if (ctx_len <= 0) {
+        return;
+    }
 
-Numerics. Keep each score in FP32, as the naive kernel, v2, split and flash do: the dot product accumulated in FP32 (mma with FP32 accumulators does that; the order inside it is the hardware's), multiplied by the scale in FP32, never rounded to BF16. Rounding the scores costs Qwen2.5 about 4 points of argmax agreement with FP32, because some of its scores are in the thousands, where one BF16 step is 16 or more. Keep the running maximum, the running sum and the output accumulator in FP32 and round the output once. The tests allow 1/64 of (sum_j p_j |V_j[d]| + |naive output|) per element against naive::attention, and against Hugging Face's attn output of every traced layer the bound the other paged kernels meet (outside_value_scale in the harness).
+    extern __shared__ __nv_bfloat16 smem[];
 
-Determinism. The output of a row depends only on its own query, its context length, the table entries it uses and the cache cells they reach. It is bit-identical whether the row runs alone or in a batch of 16 and two identical calls give identical bytes, so the order of the additions may depend on the context length but not on the rest of the batch or on timing. NaN or huge values in cells no row reaches, and in the K and V columns of qkv, must not reach the output: a tile that runs past the context must mask the extra keys before the maximum, not multiply them by zero afterwards.
+    __nv_bfloat16* smem_k = smem;
+    __nv_bfloat16* smem_v = smem + (kTileTokens * head_dim);
 
-Errors and preconditions. Before launching anything, throw std::invalid_argument with a message starting with [paged_attention_decode_grouped] for everything v2 rejects (dtypes, numbers of dimensions, cache shapes that differ, a qkv width that does not match heads and kv_heads, heads not a multiple of kv_heads, rows that differ between out, qkv, block_tables and context_lens, a block table with no columns), and also when head_dim is not a multiple of 16 or is above 128. Table entries and context lengths on the device are the caller's promise.
+    const int tid = threadIdx.x;
+    const int warp_id = tid / 32;
+    const int lane_id = tid % 32;
 
-Edge cases. B = 0 launches nothing (its tensors may have null data). Contexts of 1 token, around block boundaries, around your tile size (the tests use 7 to 9, 16, 17, 64, 127 to 129), 2,048 and 8,192. A batch where every row is a padding row. Groups of 1 to 12 query heads per KV head, head_dim 16, 32, 48, 64, 96 and 128, block_size 1 to 32. Scores large enough that exp of the unshifted score would overflow. One long row beside 15 short ones: a block per (row, KV head) means 4 blocks do all the work of the long row, so decide whether the split kernel still takes that case (see What is not here).
+    const int q_head = kv_head * group_size + warp_id;
 
-What to compare against. naive::attention on a contiguous copy of each row's context, and the reference dump. For speed: v2 at batch 16 in the same Nsight Compute session, time per launch and DRAM bytes, with contexts of 128, 512 and 2,048, and the batch sweep of results.md (Batch size past 16) rerun once the kernel is wired in.
+    float q_reg[kMaxElemsPerLane];
+    float acc[kMaxElemsPerLane];
 
-What is not here. Wiring is a separate Part B branch once the tests pass: PagedRunner picks this kernel from the batch size and the longest context the way it picks between v2 and split today, the graphs are captured again, and profiling.md and results.md get the numbers. Splitting a long context across blocks (what paged_attention_decode_split does for batch 1) is not part of this stub. An FP8 cache reader (#126) comes after both.
+    const __nv_bfloat16* q_ptr =
+        qkv + static_cast<size_t>(row) * qkv_stride + static_cast<size_t>(q_head) * head_dim;
 
-Tests that prove it. tests/todo/gpu/test_paged_attention_grouped.cpp (target todo_gpu_tests, labels todo_joe and gpu), PagedAttentionDecodeGrouped.* and LayoutsGrouped: the tests v2 passes, with layouts whose head_dim is a multiple of 16, the two head_dim rejections, and 16 rows of one length around tile edges. Run them with ctest --preset debug -L todo_joe -R Grouped. When all pass, move the file to tests/gpu/ and add it to gpu_tests.
-*/
-void paged_attention_decode_grouped(const Tensor&, const Tensor&, const Tensor&, const Tensor&,
-                                    const Tensor&, const Tensor&, Stream) {
-    throw std::logic_error("unimplemented: paged_attention_decode_grouped");
+#pragma unroll
+    for (int i = 0; i < kMaxElemsPerLane; ++i) {
+        const int dim_idx = lane_id + (i * 32);
+
+        q_reg[i] = (dim_idx < head_dim) ? __bfloat162float(q_ptr[dim_idx]) : 0.0f;
+
+        acc[i] = 0.0f;
+    }
+
+    float running_max = -INFINITY;
+    float running_sum = 0.0f;
+
+    const int32_t* row_block_table = block_tables + static_cast<size_t>(row) * max_blocks_per_seq;
+    const int vecs_per_tok = head_dim / 8;
+
+    for (int t_start = 0; t_start < ctx_len; t_start += kTileTokens) {
+        const int valid_toks =
+            (t_start + kTileTokens <= ctx_len) ? kTileTokens : (ctx_len - t_start);
+        const int total_vecs = valid_toks * vecs_per_tok;
+
+        for (int idx = tid; idx < total_vecs; idx += blockDim.x) {
+            const int t = idx / vecs_per_tok;
+            const int v = idx % vecs_per_tok;
+
+            const int tok_pos = t_start + t;
+
+            const int block_id = row_block_table[tok_pos / block_size];
+            const int block_os = tok_pos % block_size;
+
+            const size_t cache_tok_idx =
+                (((static_cast<size_t>(block_id) * kv_heads) + kv_head) * block_size) + block_os;
+
+            const uint4* k_src =
+                reinterpret_cast<const uint4*>(k_cache + (cache_tok_idx * head_dim));
+            const uint4* v_src =
+                reinterpret_cast<const uint4*>(v_cache + (cache_tok_idx * head_dim));
+
+            reinterpret_cast<uint4*>(smem_k + (t * head_dim))[v] = k_src[v];
+            reinterpret_cast<uint4*>(smem_v + (t * head_dim))[v] = v_src[v];
+        }
+
+        __syncthreads();
+
+        for (int tok = 0; tok < valid_toks; ++tok) {
+            const __nv_bfloat16* k_tok = smem_k + (tok * head_dim);
+            const __nv_bfloat16* v_tok = smem_v + (tok * head_dim);
+
+            float dot = 0.0f;
+
+#pragma unroll
+            for (int i = 0; i < kMaxElemsPerLane; ++i) {
+                const int dim_idx = lane_id + (i * 32);
+
+                if (dim_idx < head_dim) {
+                    dot += q_reg[i] * __bfloat162float(k_tok[dim_idx]);
+                }
+            }
+
+            dot = fast::warpAllReduceSum(dot);
+            float score = dot * scale;
+
+            const float new_max = fmaxf(running_max, score);
+            const float alpha = (running_max == -INFINITY) ? 0.0f : expf(running_max - new_max);
+            const float unnormalized_weight = expf(score - new_max);
+
+            running_sum = (running_sum * alpha) + unnormalized_weight;
+            running_max = new_max;
+
+#pragma unroll
+            for (int i = 0; i < kMaxElemsPerLane; ++i) {
+                const int dim_idx = lane_id + (i * 32);
+
+                if (dim_idx < head_dim) {
+                    acc[i] =
+                        (acc[i] * alpha) + (unnormalized_weight * __bfloat162float(v_tok[dim_idx]));
+                }
+            }
+        }
+
+        __syncthreads();
+    }
+
+    const float inv_sum = 1.0f / running_sum;
+
+    __nv_bfloat16* out_ptr =
+        out + ((static_cast<size_t>(row) * heads) + static_cast<size_t>(q_head)) * head_dim;
+
+#pragma unroll
+    for (int i = 0; i < kMaxElemsPerLane; ++i) {
+        const int dim_idx = lane_id + (i * 32);
+
+        if (dim_idx < head_dim) {
+            out_ptr[dim_idx] = __float2bfloat16(acc[i] * inv_sum);
+        }
+    }
+}
+
+}  // namespace
+
+void paged_attention_decode_grouped(const Tensor& out, const Tensor& qkv, const Tensor& k_cache,
+                                    const Tensor& v_cache, const Tensor& block_tables,
+                                    const Tensor& context_lens, Stream stream) {
+    check(out.dtype == DType::BF16 && qkv.dtype == DType::BF16 && k_cache.dtype == DType::BF16 &&
+              v_cache.dtype == DType::BF16,
+          kName, "out, qkv, k_cache, and v_cache must be BF16");
+
+    check(block_tables.dtype == DType::I32 && context_lens.dtype == DType::I32, kName,
+          "block_tables and context_lens must be I32");
+
+    check(out.ndim == 2 && qkv.ndim == 2 && k_cache.ndim == 4 && v_cache.ndim == 4 &&
+              block_tables.ndim == 2 && context_lens.ndim == 1,
+          kName, "invalid tensor ranks");
+
+    for (int i = 0; i < 4; ++i) {
+        check(k_cache.shape[i] == v_cache.shape[i], kName, "k_cache and v_cache shapes must match");
+    }
+
+    const int64_t batch_size = out.shape[0];
+
+    check(qkv.shape[0] == batch_size && block_tables.shape[0] == batch_size &&
+              context_lens.shape[0] == batch_size,
+          kName, "batch size mismatch across out, qkv, block_tables, and context_lens");
+
+    const int64_t num_blocks = k_cache.shape[0];
+    const int64_t kv_heads = k_cache.shape[1];
+    const int64_t block_size = k_cache.shape[2];
+    const int64_t head_dim = k_cache.shape[3];
+    const int64_t max_blocks_per_seq = block_tables.shape[1];
+
+    check(max_blocks_per_seq > 0, kName, "block_tables must have at least 1 column");
+
+    check(num_blocks > 0 && kv_heads > 0 && block_size > 0, kName,
+          "cache dimensions must be positive");
+
+    check(head_dim > 0 && head_dim <= 128 && (head_dim % 16) == 0, kName,
+          "head_dim must be a multiple of 16 and <= 128");
+
+    check(out.shape[1] > 0 && (out.shape[1] % head_dim) == 0, kName,
+          "out width must be a positive multiple of head_dim");
+
+    const int64_t heads = out.shape[1] / head_dim;
+    check((heads % kv_heads) == 0, kName, "heads must be a multiple of kv_heads");
+
+    const int64_t group_size = heads / kv_heads;
+    check(group_size <= 32, kName, "group_size (heads / kv_heads) must be <= 32");
+
+    const int64_t expected_qkv_width = (heads + (2 * kv_heads)) * head_dim;
+    check(qkv.shape[1] == expected_qkv_width, kName,
+          "qkv width does not match (heads + (2 * kv_heads)) * head_dim");
+
+    if (batch_size == 0) return;
+
+    check(fast::aligned16(k_cache.data) && fast::aligned16(v_cache.data), kName,
+          "k_cache and v_cache must be 16-byte aligned");
+
+    const dim3 grid(static_cast<unsigned int>(kv_heads), static_cast<unsigned int>(batch_size));
+    const dim3 block(static_cast<unsigned int>(group_size * 32));
+
+    const size_t smem_bytes =
+        static_cast<size_t>(2 * kTileTokens * head_dim) * sizeof(__nv_bfloat16);
+    const float scale = 1.0f / std::sqrt(static_cast<float>(head_dim));
+
+    paged_attention_decode_grouped_kernel<<<grid, block, smem_bytes, stream>>>(
+        static_cast<__nv_bfloat16*>(out.data), static_cast<const __nv_bfloat16*>(qkv.data),
+        static_cast<const __nv_bfloat16*>(k_cache.data),
+        static_cast<const __nv_bfloat16*>(v_cache.data),
+        static_cast<const int32_t*>(block_tables.data),
+        static_cast<const int32_t*>(context_lens.data), static_cast<int>(heads),
+        static_cast<int>(kv_heads), static_cast<int>(group_size), static_cast<int>(block_size),
+        static_cast<int>(head_dim), static_cast<int>(max_blocks_per_seq),
+        static_cast<int>(expected_qkv_width), scale);
+
+    KERNEL_CHECK(stream);
 }
 
 }  // namespace engine

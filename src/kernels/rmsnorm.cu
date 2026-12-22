@@ -12,23 +12,32 @@ namespace {
 
 constexpr int kThreads = 256;
 
-__global__ void rmsnorm_kernel(__nv_bfloat16* out, const __nv_bfloat16* x,
+__global__ void rmsnorm_kernel(__nv_bfloat16* out, const __nv_bfloat16* in,
                                const __nv_bfloat16* weight, int hidden, float eps) {
     __shared__ float partial[kThreads];
-    const __nv_bfloat16* src = x + int64_t(blockIdx.x) * hidden;
+
+    const __nv_bfloat16* src = in + int64_t(blockIdx.x) * hidden;
     __nv_bfloat16* dst = out + int64_t(blockIdx.x) * hidden;
 
     float sum = 0.0f;
+
     for (int i = threadIdx.x; i < hidden; i += kThreads) {
         const float v = __bfloat162float(src[i]);
         sum += v * v;
     }
+
     partial[threadIdx.x] = sum;
+
     __syncthreads();
+
     for (int stride = kThreads / 2; stride > 0; stride /= 2) {
-        if (threadIdx.x < stride) partial[threadIdx.x] += partial[threadIdx.x + stride];
+        if (threadIdx.x < stride) {
+            partial[threadIdx.x] += partial[threadIdx.x + stride];
+        }
+
         __syncthreads();
     }
+
     const float rstd = rsqrtf(partial[0] / float(hidden) + eps);
 
     for (int i = threadIdx.x; i < hidden; i += kThreads) {

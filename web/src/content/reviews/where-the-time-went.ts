@@ -31,9 +31,9 @@ export const review: ChapterReview = {
       why: `Foundations gave the floor: ${fmt(token.weightGb, 2)} GB at ${token.peakGbs} GB/s is ${fmt(token.floorMs, 2)} ms whatever the arithmetic costs. A kernel that is not on that path can only win back its own slice.`,
     },
     {
-      question: `Which of the three next steps could change a batch-1 token, and by how much at most?`,
+      question: `Of the three next steps, which leaves the floor where it is and still shortens a batch-1 token, and by how much at most?`,
       answer: `Preparing the next step while this one runs: ${fmt(next.hostMs, 2)} ms, ${fmt(next.hostPct)}% of the token (calculated).`,
-      why: `The other two act on steps with many rows or on prompts. At batch 1 attention is a few percent of the step and the load limit does not apply, so what is left above the floor is mostly the time between steps.`,
+      why: `Serving more rows acts on wide steps and the load limit, and fewer weight bytes lowers the floor itself. Above the floor, a batch-1 token has little kernel time left and some launch gaps, so what is left is mostly the time between steps.`,
     },
     {
       question: `${bigSide.model} reads ${fmt(bigSide.readBytes)} bytes per decode step and an ${bigSide.gpu} delivers ${published.h100.bandwidthTBs} TB/s. What is the floor per token, and what share of a token would it be if the ${fmt(above, 2)} ms above the floor measured here stayed the same?`,

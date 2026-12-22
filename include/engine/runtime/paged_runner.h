@@ -17,6 +17,11 @@ struct CUevent_st;
 
 namespace engine {
 
+struct AttentionPlan {
+    int64_t splits = 1;
+    bool grouped = false;
+};
+
 class PagedRunner {
 public:
     PagedRunner(const ModelConfig& config, const ModelWeights& weights, KvCache& cache,
@@ -32,6 +37,8 @@ public:
     Tensor run_staged(int64_t tokens, int64_t seqs, std::span<const int32_t> logit_rows = {});
 
     Tensor logits(int64_t rows);
+
+    AttentionPlan attention_plan(std::span<const int32_t> decode_context_lens) const;
 
     void set_flash_prefill(bool on) { flash_prefill_ = on; }
     bool flash_prefill() const { return flash_prefill_; }
@@ -51,7 +58,8 @@ private:
     int64_t max_seqs_;
     int64_t max_blocks_;
     int64_t max_context_;
-    int64_t longest_context_ = 0;
+    AttentionPlan plan_;
+    bool grouped_kernel_;
     int64_t chunks_ = 0;
     int64_t decode_rows_ = 0;
     bool flash_prefill_ = true;

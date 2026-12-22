@@ -103,3 +103,11 @@ Joe asked for five more story pages and answered the design questions:
 | Attention v1 to v2 | Own short page `/kernels/attention-v2` (883 to 272 us, shared-memory cap hit and removed). Paged attention trimmed to one short linking step. |
 | Dead ends | `/kernels/dead-ends`, last card on the index, each entry linking back to its kernel page. Sources: docs/profiling.md AND git history / branch summaries (entries without numbers allowed, marked). |
 | Branches | One per page, each from origin/main, stop for review after each: tools/sample-bench, web/kernel-split-attention, web/kernel-attention-v2, web/layer-map-embedding, web/kernel-sampling, web/dead-ends. |
+
+## Grouped decode attention (drafted with Claude, 2026-12-21, for Joe's review)
+
+| Topic | Decision |
+| --- | --- |
+| Page | `/kernels/grouped-attention` for #94 (PR 256); attention, split attention and the CUDA Graphs page link to it, and the paged attention timeline gets its entry. |
+| Old sweep | `results.md`, Batch size past 16 was measured again with the grouped kernel. Entries about the Nov 10 sweep now read the v2 columns of the side-by-side tables (4 and 5), so they still describe v2. |
+| Next steps | Where the time went no longer names #94: attention is at most 30% of a step, the GEMMs are 76% of a 64-row step and near the weight-read floor, so its three next steps are more rows at once, fewer weight bytes (FP8) and host work between steps. |

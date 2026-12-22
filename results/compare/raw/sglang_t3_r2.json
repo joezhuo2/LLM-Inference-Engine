@@ -3,15 +3,15 @@
  "config": "default",
  "run": 2,
  "startup": {
-  "health_s": 61.7482362110004,
-  "ready_s": 61.97491310100031,
+  "health_s": 87.244937166,
+  "ready_s": 87.51990133499976,
   "footprint_mib": 5982.0,
   "kv_tokens": 127678.0,
-  "load_s": 0.72,
-  "graphs_prefill_s": 8.99,
-  "graphs_decode_s": 1.98,
+  "load_s": 1.83,
+  "graphs_prefill_s": 15.44,
+  "graphs_decode_s": 3.57,
   "attention": "flashinfer",
-  "graphs_s": 10.97
+  "graphs_s": 19.009999999999998
  },
  "command": [
   "/home/crystalflux/.venvs/llmie-sglang/bin/python",
@@ -40,12 +40,12 @@
  "result": {
   "prompt_tokens": 2040,
   "ttft_s": [
-   0.19253815399952146,
-   0.19669433500075684,
-   0.2031354040000224,
-   0.19286638200082962,
-   0.19010803199944348
+   0.19459335100009412,
+   0.19507124000028853,
+   0.20989971099970717,
+   0.19135026200001448,
+   0.1934814500000357
   ],
-  "ttft_s_median": 0.19286638200082962
+  "ttft_s_median": 0.19459335100009412
  }
 }

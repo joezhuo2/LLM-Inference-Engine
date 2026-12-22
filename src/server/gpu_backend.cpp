@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "engine/core/clock.h"
 #include "engine/kv/cache_size.h"
 #include "engine/runtime/decode_graphs.h"
 #include "engine/runtime/device_buffer.h"
@@ -76,12 +77,11 @@ public:
           next_(size_t(o.max_batch) * sizeof(int32_t)),
           token_budget_(o.token_budget) {
         if (!o.graphs) return;
-        const auto start = std::chrono::steady_clock::now();
+        const auto start = Clock::now();
         const auto buckets = decode_graph_buckets(o.max_batch, o.graph_steps);
         graphs_.emplace(runner_, buckets);
-        std::fprintf(
-            stderr, "captured CUDA Graphs for %zu batch sizes in %.2f s\n", buckets.size(),
-            std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
+        std::fprintf(stderr, "captured CUDA Graphs for %zu batch sizes in %.2f s\n", buckets.size(),
+                     std::chrono::duration<double>(Clock::now() - start).count());
     }
 
     Scheduler& scheduler() override { return scheduler_; }

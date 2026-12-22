@@ -98,6 +98,7 @@ echo "== environment"
     echo "build=Release"
     echo "peak_gb_s=$peak"
     echo "peak_tflops=$peak_tflops"
+    echo "monotonic_over_raw=$(python3 scripts/clock_rate.py)"
     echo "workload=$requests requests, $prompt prompt tokens, $output output tokens, greedy, seed 0, median of $repeats run(s)"
 } > "$out/environment.txt"
 cat "$out/environment.txt"
@@ -112,7 +113,7 @@ if [ "$skip_tests" = 0 ]; then
 fi
 
 echo "== correctness against HuggingFace"
-build/release/bin/gpu_tests --gtest_filter='*ForwardGolden.*:*GenerateGolden.*' | tee "$out/correctness.txt"
+build/release/bin/gpu_tests --gtest_filter='*Golden.*/TinyLlama' | tee "$out/correctness.txt"
 
 quiet() {
     local log
@@ -231,7 +232,7 @@ if command -v nsys > /dev/null; then
     MODEL=$model PEAK_GB_S=$peak scripts/profile.sh nsys decode_step_graphs --max-batch 1 --graphs \
         --num-requests 4 --prompt-len "$prompt" --output-len "$output" > /dev/null
     cp results/profile/decode_step_graphs.md "$out/decode_step_graphs.md"
-    MODEL=$model PEAK_GB_S=$peak scripts/profile.sh nsys decode_step_b16 --max-batch 16 \
+    MODEL=$model PEAK_GB_S=$peak scripts/profile.sh nsys decode_step_b16 --max-batch 16 --token-budget 0 \
         --num-requests 16 --prompt-len "$prompt" --output-len "$output" > /dev/null
     cp results/profile/decode_step_b16.md "$out/decode_step_b16.md"
 fi
