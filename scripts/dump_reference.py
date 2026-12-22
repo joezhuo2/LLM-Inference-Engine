@@ -59,6 +59,11 @@ def capture(model, trace: bool):
             attn.o_proj.register_forward_hook(keep(p + "attn", use_input=True)),
             attn.o_proj.register_forward_hook(keep(p + "o")),
             layer.post_attention_layernorm.register_forward_hook(keep(p + "ln2")),
+        ]
+        if not hasattr(mlp, "gate_proj"):
+            hooks.append(mlp.register_forward_hook(keep(p + "down")))
+            continue
+        hooks += [
             mlp.gate_proj.register_forward_hook(keep(p + "gate")),
             mlp.up_proj.register_forward_hook(keep(p + "up")),
             mlp.down_proj.register_forward_hook(keep(p + "act", use_input=True)),

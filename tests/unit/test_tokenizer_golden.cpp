@@ -22,5 +22,6 @@ TEST_P(TokenizerGolden, MatchesHuggingFace) {
 
 INSTANTIATE_TEST_SUITE_P(Models, TokenizerGolden,
                          ::testing::Values(engine::test::tinyllama_model(),
-                                           engine::test::qwen_model()),
+                                           engine::test::qwen_model(),
+                                           engine::test::tiny_olmoe_model()),
                          [](const auto& info) { return std::string(info.param.name); });

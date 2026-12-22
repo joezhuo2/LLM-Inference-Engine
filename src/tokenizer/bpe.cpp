@@ -22,10 +22,12 @@ using nlohmann::json;
 constexpr std::string_view kSplitPattern =
     R"((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+)";
 constexpr std::string_view kEndOfTurn = "<|im_end|>";
+constexpr std::string_view kOlmoeEnd = "|||IP_ADDRESS|||";
 constexpr int32_t kMaxId = 1 << 24;
 constexpr int64_t kGgufNormal = 1;
 constexpr int64_t kGgufControl = 3;
 constexpr int64_t kGgufUserDefined = 4;
+constexpr int64_t kGgufUnused = 5;
 
 [[noreturn]] void fail(const std::string& what) {
     throw std::runtime_error("tokenizer: " + what);
@@ -190,6 +192,34 @@ std::vector<size_t> deepseek_ends(const std::vector<Char>& c) {
     return ends;
 }
 
+size_t gpt2_contraction_end(const std::vector<Char>& c, size_t i) {
+    if (c[i].code != '\'') return i;
+    const auto at = [&](size_t k) { return k < c.size() ? c[k].code : 0; };
+    const int a = at(i + 1), b = at(i + 2);
+    if (a == 's' || a == 't' || a == 'm' || a == 'd') return i + 2;
+    if ((a == 'r' && b == 'e') || (a == 'v' && b == 'e') || (a == 'l' && b == 'l')) return i + 3;
+    return i;
+}
+
+size_t gpt2_word_end(const std::vector<Char>& c, size_t i) {
+    if (const size_t end = gpt2_contraction_end(c, i); end > i) return end;
+    const auto kind = [](const Char& x) {
+        return x.kind == Kind::mark || x.kind == Kind::symbol ? Kind::other : x.kind;
+    };
+    const size_t first = i + (c[i].code == ' ' && i + 1 < c.size() ? 1 : 0);
+    if (const Kind k = kind(c[first]); k != Kind::space)
+        return run_end(c, first, c.size(), [&](const Char& x) { return kind(x) == k; });
+    const size_t spaces =
+        run_end(c, i, c.size(), [](const Char& x) { return x.kind == Kind::space; });
+    return spaces == c.size() || spaces - i == 1 ? spaces : spaces - 1;
+}
+
+std::vector<size_t> gpt2_ends(const std::vector<Char>& c) {
+    std::vector<size_t> ends;
+    for (size_t i = 0; i < c.size(); ends.push_back(i)) i = gpt2_word_end(c, i);
+    return ends;
+}
+
 std::vector<size_t> qwen_ends(const std::vector<Char>& c) {
     std::vector<size_t> ends;
     for (size_t i = 0; i < c.size(); ends.push_back(i)) i = word_end(c, i);
@@ -234,11 +264,20 @@ std::pair<std::string, std::string> split_merge(std::string_view text) {
     return {std::string(text.substr(0, space)), std::string(text.substr(space + 1))};
 }
 
-void require_supported(const json& j) {
+bool is_ascii(std::string_view text) {
+    return std::all_of(text.begin(), text.end(), [](char c) { return uint8_t(c) < 0x80; });
+}
+
+BpeSplit supported_split(const json& j) {
     if (at(at(j, "model"), "type") != "BPE") fail("only BPE models are supported");
     if (!at(j, "normalizer").is_object() || at(at(j, "normalizer"), "type") != "NFC")
         fail("only the NFC normalizer is supported");
     const json& pre = at(j, "pre_tokenizer");
+    if (at(pre, "type") == "ByteLevel") {
+        if (at(pre, "add_prefix_space") != false || at(pre, "use_regex") != true)
+            fail("unsupported ByteLevel options");
+        return BpeSplit::gpt2;
+    }
     if (at(pre, "type") != "Sequence" || at(pre, "pretokenizers").size() != 2)
         fail("the pre-tokenizer must be a Split followed by ByteLevel");
     const json& split = at(pre, "pretokenizers")[0];
@@ -248,6 +287,7 @@ void require_supported(const json& j) {
     if (at(bytes, "type") != "ByteLevel" || at(bytes, "add_prefix_space") != false ||
         at(bytes, "use_regex") != false)
         fail("unsupported ByteLevel options");
+    return BpeSplit::qwen;
 }
 
 }  // namespace
@@ -256,7 +296,10 @@ std::vector<std::string_view> split_for_bpe(std::string_view text, BpeSplit spli
     const std::vector<Char> chars = read_chars(text);
     std::vector<std::string_view> words;
     size_t begin = 0;
-    for (const size_t end : split == BpeSplit::qwen ? qwen_ends(chars) : deepseek_ends(chars)) {
+    const auto ends = split == BpeSplit::qwen       ? qwen_ends(chars)
+                      : split == BpeSplit::deepseek ? deepseek_ends(chars)
+                                                    : gpt2_ends(chars);
+    for (const size_t end : ends) {
         const size_t stop = end < chars.size() ? chars[end].begin : text.size();
         words.push_back(text.substr(begin, stop - begin));
         begin = stop;
@@ -323,8 +366,10 @@ std::unordered_map<std::string, int32_t> BpeTokenizer::add_vocab(const Vocab& vo
         if (piece.size() == 1) byte_ids_[uint8_t(piece[0])] = id + 1;
         place(id, std::move(piece));
     }
-    for (int32_t& id : byte_ids_)
-        if (--id < 0) fail("the vocabulary lacks a piece for some byte");
+    for (size_t byte = 0; byte < byte_ids_.size(); ++byte) {
+        const bool in_utf8 = byte < 0xF5 && byte != 0xC0 && byte != 0xC1;
+        if (--byte_ids_[byte] < 0 && in_utf8) fail("the vocabulary lacks a piece for some byte");
+    }
     return ids;
 }
 
@@ -353,7 +398,7 @@ BpeTokenizer::BpeTokenizer(const std::filesystem::path& file) {
     const json j = json::parse(in, nullptr, false);
     if (j.is_discarded()) fail(file.string() + " is not valid JSON");
     try {
-        require_supported(j);
+        split_ = supported_split(j);
         const json& added = at(j, "added_tokens");
         Vocab vocab;
         for (const auto& [text, id] : at(at(j, "model"), "vocab").items())
@@ -368,24 +413,32 @@ BpeTokenizer::BpeTokenizer(const std::filesystem::path& file) {
         add_merges(merges, add_vocab(vocab));
         for (const json& token : added) {
             const auto text = at(token, "content").get<std::string>();
-            for (const char* flag : {"lstrip", "rstrip", "single_word", "normalized"})
+            for (const char* flag : {"lstrip", "rstrip", "single_word"})
                 if (at(token, flag) != false) fail("unsupported flags on the token " + text);
+            if (at(token, "normalized") != false && !is_ascii(text))
+                fail("the normalized token " + text + " must be ASCII");
             add_token(text, at(token, "id").get<int32_t>(), at(token, "special").get<bool>());
         }
     } catch (const json::exception& e) {
         fail(file.string() + ": " + e.what());
     }
+    const std::string_view end = split_ == BpeSplit::gpt2 ? kOlmoeEnd : kEndOfTurn;
     const auto eos = std::find_if(added_.begin(), added_.end(),
-                                  [](const auto& token) { return token.first == kEndOfTurn; });
-    if (eos == added_.end()) fail(file.string() + " has no " + std::string(kEndOfTurn) + " token");
+                                  [&](const auto& token) { return token.first == end; });
+    if (eos == added_.end()) fail(file.string() + " has no " + std::string(end) + " token");
     eos_id_ = eos->second;
 }
 
-BpeTokenizer::BpeTokenizer(const GgufModel& model) : split_(BpeSplit::deepseek) {
+BpeTokenizer::BpeTokenizer(const GgufModel& model) {
     const GgufMetadata& m = model.metadata();
-    if (m.get<std::string_view>("tokenizer.ggml.model") != "gpt2" ||
-        m.get<std::string_view>("tokenizer.ggml.pre") != "joyai-llm")
-        fail("only GGUF files with the 'gpt2' model and the 'joyai-llm' split are supported");
+    const auto pre = m.get<std::string_view>("tokenizer.ggml.model") == "gpt2"
+                         ? m.get<std::string_view>("tokenizer.ggml.pre")
+                         : std::string_view();
+    if (pre != "joyai-llm" && pre != "olmo")
+        fail(
+            "only GGUF files with the 'gpt2' model and the 'joyai-llm' or 'olmo' split are "
+            "supported");
+    split_ = pre == "olmo" ? BpeSplit::gpt2 : BpeSplit::deepseek;
     const auto& tokens = m.get<std::vector<std::string_view>>("tokenizer.ggml.tokens");
     const auto& types = m.get<std::vector<int64_t>>("tokenizer.ggml.token_type");
     if (tokens.size() != types.size() || tokens.size() > size_t(kMaxId))
@@ -398,6 +451,8 @@ BpeTokenizer::BpeTokenizer(const GgufModel& model) : split_(BpeSplit::deepseek) 
             vocab.emplace_back(text, int32_t(id));
         else if (types[id] == kGgufControl || types[id] == kGgufUserDefined)
             add_token(text, int32_t(id), types[id] == kGgufControl);
+        else if (types[id] == kGgufUnused)
+            place(int32_t(id), {});
         else
             fail("unsupported GGUF type on the token '" + text + "'");
     }
@@ -438,7 +493,7 @@ std::vector<int32_t> BpeTokenizer::encode(std::string_view text) const {
 
 void BpeTokenizer::append_text(std::vector<int32_t>& out, std::string_view text) const {
     if (text.empty()) return;
-    const std::string normalized = split_ == BpeSplit::qwen ? nfc(text) : std::string(text);
+    const std::string normalized = split_ == BpeSplit::deepseek ? std::string(text) : nfc(text);
     for (const std::string_view word : split_for_bpe(normalized, split_)) append_word(out, word);
 }
 

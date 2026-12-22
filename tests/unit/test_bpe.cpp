@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "engine/tokenizer/bpe.h"
@@ -86,6 +87,20 @@ TEST(SplitForBpe, DeepseekPattern) {
     EXPECT_TRUE(split("").empty());
 }
 
+TEST(SplitForBpe, Gpt2Pattern) {
+    const auto split = [](std::string_view text) {
+        const auto words = engine::split_for_bpe(text, engine::BpeSplit::gpt2);
+        return std::vector<std::string>(words.begin(), words.end());
+    };
+    using Words = std::vector<std::string>;
+    EXPECT_EQ(split("I'll SAY'S 1234 a1b"),
+              (Words{"I", "'ll", " SAY", "'", "S", " 1234", " a", "1", "b"}));
+    EXPECT_EQ(split("a  b\n\n c ..!\n"), (Words{"a", " ", " b", "\n\n", " c", " ..!", "\n"}));
+    EXPECT_EQ(split("a \t"), (Words{"a", " \t"}));
+    EXPECT_EQ(split(" "), Words{" "});
+    EXPECT_TRUE(split("").empty());
+}
+
 TEST(BpeTokenizer, ReadsTheVocabularyOfAGguf) {
     std::vector<std::string> tokens;
     std::vector<int32_t> types;
@@ -128,8 +143,16 @@ TEST(BpeTokenizer, ReadsTheVocabularyOfAGguf) {
 
     EXPECT_THROW(load(file("qwen2", 258, types)), std::runtime_error);
     EXPECT_THROW(load(file("joyai-llm", 260, types)), std::runtime_error);
+    const std::string never_in_utf8 = std::exchange(tokens[0xFF], "hihi");
+    EXPECT_EQ(load(file("joyai-llm", 258, types)).encode("hi", false), Ids{256});
+    tokens[0xFF] = never_in_utf8;
+    const std::string letter = std::exchange(tokens['a'], "hihi");
+    EXPECT_THROW(load(file("joyai-llm", 258, types)), std::runtime_error);
+    tokens['a'] = letter;
     auto unused = types;
     unused.back() = 5;
+    EXPECT_EQ(load(file("joyai-llm", 258, unused)).decode(std::vector<int32_t>{256, 259}), "hi");
+    unused.back() = 6;
     EXPECT_THROW(load(file("joyai-llm", 258, unused)), std::runtime_error);
     unused.pop_back();
     EXPECT_THROW(load(file("joyai-llm", 258, unused)), std::runtime_error);

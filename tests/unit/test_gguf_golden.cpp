@@ -11,6 +11,8 @@
 #include "engine/model/deepseek_config.h"
 #include "engine/tokenizer/tokenizer.h"
 #include "support/paths.h"
+#include "support/reference.h"
+#include "support/safetensors_file.h"
 #include "support/tokenizer_golden.h"
 
 using nlohmann::json;
@@ -99,5 +101,31 @@ TEST_F(V41Golden, RendersPromptsLikeTheTemplate) {
             {.thinking = c.at("thinking"), .reasoning_effort = c.at("reasoning_effort")});
         EXPECT_EQ(text, c.at("text").get<std::string>());
         EXPECT_EQ(tok.encode(text, true).front(), tok.bos_id());
+    }
+}
+
+TEST(OlmoeGguf, TokenizesLikeHuggingFace) {
+    const auto gguf = engine::test::models_dir() / "tiny-olmoe-bf16.gguf";
+    const auto golden = engine::test::golden_dir() / "olmoe" / "tokenizer.json";
+    for (const auto& path : {gguf, golden})
+        if (!std::filesystem::exists(path)) GTEST_SKIP() << path << " not found";
+    const engine::Tokenizer tok(gguf);
+    EXPECT_EQ(tok.chat_template(), engine::ChatTemplate::olmoe);
+    EXPECT_EQ(tok.vocab_size(), 50304);
+    EXPECT_EQ(tok.eos_id(), 50279);
+    EXPECT_EQ(tok.bos_id(), 50279);
+    engine::test::expect_tokenizer_golden(tok, golden);
+}
+
+TEST(OlmoeGguf, RendersPromptsLikeHuggingFace) {
+    const auto model = engine::test::tiny_olmoe_model();
+    if (const auto why = engine::test::reference_skip_reason(model); !why.empty())
+        GTEST_SKIP() << why;
+    const engine::Tokenizer tok(engine::tokenizer_file(model.dir));
+    for (const auto& p : engine::test::load_reference_manifest(model)) {
+        auto ids = engine::test::SafetensorsFile(p.file).read<int32_t>("input_ids");
+        ids.resize(size_t(p.prompt_len));
+        const auto text = engine::chat_prompt(p.messages, true, tok.chat_template());
+        EXPECT_EQ(tok.encode(text, false), ids) << p.name;
     }
 }

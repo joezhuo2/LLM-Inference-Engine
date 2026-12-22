@@ -63,3 +63,12 @@ TEST(ChatPrompt, DeepseekRejectsBadInput) {
             chat_prompt(user, true, engine::ChatTemplate::deepseek41, {.reasoning_effort = effort}),
             std::invalid_argument);
 }
+
+TEST(ChatPrompt, OlmoeEndsOnlyAssistantTurns) {
+    const std::vector<ChatMessage> m{{"system", "s"}, {"user", "a"}, {"assistant", "b"}};
+    const std::string text =
+        "|||IP_ADDRESS|||<|system|>\ns\n<|user|>\na\n<|assistant|>\nb|||IP_ADDRESS|||";
+    EXPECT_EQ(chat_prompt(m, false, engine::ChatTemplate::olmoe), text);
+    EXPECT_EQ(chat_prompt(std::span(m).first(2), true, engine::ChatTemplate::olmoe),
+              "|||IP_ADDRESS|||<|system|>\ns\n<|user|>\na\n<|assistant|>\n");
+}
