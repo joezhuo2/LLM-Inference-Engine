@@ -24,6 +24,7 @@ add_executable(unit_tests
   unit/test_gguf.cpp
   unit/test_gguf_golden.cpp
   unit/test_gguf_weights.cpp
+  unit/test_expert_plan.cpp
   unit/test_graph_buckets.cpp
   unit/test_cors.cpp
   unit/test_host_check.cpp
@@ -85,6 +86,7 @@ if(ENGINE_CUDA)
     gpu/test_generate.cpp
     gpu/test_generate_command.cpp
     gpu/test_gguf_load.cpp
+    gpu/test_olmoe_runner.cpp
     gpu/test_greedy.cpp
     gpu/test_kv_cache.cpp
     gpu/test_load_weights.cpp
@@ -122,6 +124,7 @@ if(ENGINE_CUDA)
     todo/gpu/test_fp8_kv.cpp
     todo/gpu/test_experts.cpp
     todo/gpu/test_gemm_fp8.cpp
+    todo/gpu/test_olmoe.cpp
   )
   target_include_directories(todo_gpu_tests PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
   target_compile_definitions(todo_gpu_tests PRIVATE ${ENGINE_TEST_DEFINITIONS})

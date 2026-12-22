@@ -17,6 +17,7 @@ add_library(engine_core
   loader/weight_layout.cpp
   model/config.cpp
   model/deepseek_config.cpp
+  model/expert_plan.cpp
   model/weights.cpp
   sampling/params.cpp
   sched/graph_buckets.cpp
@@ -88,11 +89,13 @@ if(ENGINE_CUDA)
     runtime/decode_graphs.cpp
     runtime/device_buffer.cpp
     runtime/draft_model.cpp
+    runtime/expert_mlp.cpp
     runtime/generate.cpp
     runtime/kv_cache.cpp
     runtime/model_runner.cpp
     runtime/paged_runner.cpp
     runtime/pinned_buffer.cpp
+    runtime/qk_norm.cpp
     runtime/sampler.cpp
     runtime/serve.cpp
     runtime/sharded_layer.cpp

@@ -8,6 +8,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: `engine generate`, `serve` and `bench` take a BF16 `.gguf` file as `--model`, with its config, weights and tokenizer (#243, #233). The loader undoes llama.cpp's reordering of the query and key rows of Llama models and splits the merged expert tensors; quantized and split files are refused. TinyLlama's GGUF gives the same bytes on the GPU as its safetensors file.
 - Part A: the config parser and the weight layout cover OLMoE: the router, every expert, and the norms on queries and keys.
 - Part C stub: `route_topk`, `gather_rows` and `combine_experts` (`include/engine/kernels/experts.h`), the three kernels a mixture-of-experts layer needs (#233), with their specs in `src/kernels/experts.cu` and 36 tests in `tests/todo/gpu/`, for Joe to write. Until then no mixture-of-experts model runs.
+- Part B: `ModelRunner` and `PagedRunner` run OLMoE's layers (#233): `normalize_qk` for the queries and keys, and `ExpertMlp`, which sorts the chosen token rows by expert on the host (`plan_experts`) and runs one GEMM per expert that has rows. The sort needs the ids on the host in every layer, so CUDA Graphs refuse these models. The path stops at Joe's stubs until they are written.
 
 ## loader/gguf
 

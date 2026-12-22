@@ -63,6 +63,10 @@ cudaGraphExec_t capture(PagedRunner& runner, const PagedBatch& padded) {
 
 DecodeGraphs::DecodeGraphs(PagedRunner& runner, std::vector<int64_t> buckets)
     : runner_(&runner), buckets_(std::move(buckets)) {
+    if (runner_->config().experts > 0)
+        throw std::invalid_argument(
+            "decode_graphs: a mixture-of-experts model reads its routing on the host every layer, "
+            "which a CUDA graph cannot");
     validate_buckets(buckets_, *runner_);
 
     PagedBatch dummy;

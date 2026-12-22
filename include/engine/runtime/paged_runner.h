@@ -9,6 +9,7 @@
 #include "engine/model/config.h"
 #include "engine/model/weights.h"
 #include "engine/runtime/device_buffer.h"
+#include "engine/runtime/expert_mlp.h"
 #include "engine/runtime/kv_cache.h"
 #include "engine/runtime/pinned_buffer.h"
 #include "engine/sched/paged_batch.h"
@@ -68,6 +69,7 @@ private:
     Blas blas_;
     PinnedBuffer staging_;
     CUevent_st* staged_ = nullptr;
+    ExpertMlp expert_mlp_;
     DeviceBuffer ints_, x_, norm_, qkv_, attn_, proj_, gate_up_, act_, logits_, scratch_;
 };
 

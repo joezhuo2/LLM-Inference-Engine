@@ -11,6 +11,7 @@
 #include "engine/kernels/rmsnorm.h"
 #include "engine/kernels/rope.h"
 #include "engine/kernels/swiglu.h"
+#include "engine/runtime/qk_norm.h"
 #include "kernels/cuda_check.h"
 
 namespace engine {
@@ -61,6 +62,7 @@ ModelRunner::ModelRunner(const ModelConfig& config, const ModelWeights& weights,
     gate_up_ = buffer(max_tokens, 2 * int64_t(config.intermediate), DType::BF16);
     act_ = buffer(max_tokens, config.intermediate, DType::BF16);
     logits_ = buffer(max_tokens, config.vocab, DType::BF16);
+    if (config.experts > 0) expert_mlp_ = ExpertMlp(config, max_tokens);
     kv_ = buffer(2 * int64_t(config.layers) * max_context, config.kv_dim(), DType::BF16);
 }
 
@@ -96,15 +98,20 @@ Tensor ModelRunner::forward(std::span<const int32_t> ids, bool all_logits, const
         const Tensor v_cache = rows(kv, (2 * i + 1) * max_context_, max_context_);
         naive::rmsnorm(norm, x, w.ln1, eps, stream_);
         gemm(blas_, qkv, norm, w.wqkv, w.bqkv);
+        if (c.qk_norm) normalize_qk(qkv, w, c, attn, proj, stream_);
         naive::rope(qkv, positions, c.heads, c.kv_heads, float(c.rope_theta), stream_);
         naive::store_kv(k_cache, v_cache, qkv, start, stream_);
         naive::attention(attn, qkv, k_cache, v_cache, start, c.heads, c.kv_heads, stream_);
         gemm(blas_, proj, attn, w.wo);
         naive::add(x, x, proj, stream_);
         naive::rmsnorm(norm, x, w.ln2, eps, stream_);
-        gemm(blas_, gate_up, norm, w.wgu);
-        naive::swiglu(act, gate_up, stream_);
-        gemm(blas_, proj, act, w.wdown);
+        if (c.experts > 0) {
+            expert_mlp_.forward(proj, norm, w, blas_, stream_);
+        } else {
+            gemm(blas_, gate_up, norm, w.wgu);
+            naive::swiglu(act, gate_up, stream_);
+            gemm(blas_, proj, act, w.wdown);
+        }
         naive::add(x, x, proj, stream_);
         if (hook) hook(i, x);
     }

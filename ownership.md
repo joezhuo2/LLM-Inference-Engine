@@ -70,3 +70,4 @@ Everything below has landed unless its row says stub.
 | Grouped decode attention (`paged_attention_decode_grouped`) and the kernel helpers in `src/kernels/helpers.cuh` | C | Joe, from Claude's stub, spec and tests |
 | FP8 KV cache (`write_kv_fp8`, `paged_attention_decode_fp8`), `gemm_fp8` | C | stubs, specs and tests by Claude; not written yet |
 | Mixture-of-experts kernels (`route_topk`, `gather_rows`, `combine_experts`) | C | stubs, specs and tests by Claude; not written yet |
+| Mixture-of-experts layer: `plan_experts`, `ExpertMlp`, `normalize_qk` and their place in both runners | B | Claude |

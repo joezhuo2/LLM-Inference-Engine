@@ -2734,3 +2734,8 @@
 - **router (softmax over all experts, top-k)** => 
 - **gather by row index** => 
 - **gather-reduce against scatter-add with atomics** => 
+
+### Running the experts
+
+- **counting sort of token rows by expert** => 
+- **host synchronization inside a layer, and why CUDA Graphs cannot capture it** => 

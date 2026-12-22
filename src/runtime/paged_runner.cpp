@@ -19,6 +19,7 @@
 #include "engine/kernels/swiglu.h"
 #include "engine/kernels/write_kv.h"
 #include "engine/runtime/nvtx.h"
+#include "engine/runtime/qk_norm.h"
 #include "kernels/cuda_check.h"
 
 namespace engine {
@@ -73,6 +74,7 @@ PagedRunner::PagedRunner(const ModelConfig& config, const ModelWeights& weights,
     gate_up_ = buffer(max_tokens, 2 * int64_t(config.intermediate), DType::BF16);
     act_ = buffer(max_tokens, config.intermediate, DType::BF16);
     logits_ = buffer(max_seqs, config.vocab, DType::BF16);
+    if (config.experts > 0) expert_mlp_ = ExpertMlp(config, max_tokens);
     scratch_ = buffer(kSplitAttentionBlocks, config.head_dim + 2, DType::F32);
 }
 
@@ -201,6 +203,7 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
         const LayerWeights& w = weights_.layers[size_t(i)];
         if (i == 0) ranged("norm1", [&] { naive::rmsnorm(norm, x, w.ln1, eps, stream_); });
         ranged("qkv", [&] { gemm(blas_, qkv, norm, w.wqkv, w.bqkv); });
+        if (c.qk_norm) ranged("qk_norm", [&] { normalize_qk(qkv, w, c, attn, proj, stream_); });
         ranged("rope", [&] {
             fast::rope(qkv, positions, c.heads, c.kv_heads, float(c.rope_theta), stream_);
         });
@@ -221,9 +224,13 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
         });
         ranged("o_proj", [&] { gemm(blas_, proj, attn, w.wo); });
         ranged("add1_norm2", [&] { fast::add_rmsnorm(x, norm, x, proj, w.ln2, eps, stream_); });
-        ranged("gate_up", [&] { gemm(blas_, gate_up, norm, w.wgu); });
-        ranged("swiglu", [&] { fast::swiglu(act, gate_up, stream_); });
-        ranged("down", [&] { gemm(blas_, proj, act, w.wdown); });
+        if (c.experts > 0) {
+            ranged("experts", [&] { expert_mlp_.forward(proj, norm, w, blas_, stream_); });
+        } else {
+            ranged("gate_up", [&] { gemm(blas_, gate_up, norm, w.wgu); });
+            ranged("swiglu", [&] { fast::swiglu(act, gate_up, stream_); });
+            ranged("down", [&] { gemm(blas_, proj, act, w.wdown); });
+        }
         if (i + 1 < c.layers) {
             const Tensor& next_ln1 = weights_.layers[size_t(i) + 1].ln1;
             ranged("add2_norm1",
