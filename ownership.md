@@ -72,3 +72,4 @@ Everything below has landed unless its row says stub.
 | Mixture-of-experts kernels (`route_topk`, `gather_rows`, `combine_experts`) | C | stubs, specs and tests by Claude; not written yet |
 | Mixture-of-experts layer: `plan_experts`, `ExpertMlp`, `normalize_qk` and their place in both runners | B | Claude |
 | Admission under memory pressure (`watermark_blocks`, `reserve_output`, `Scheduler::recomputed_tokens`) | C | stub, spec and tests by Claude; not written yet |
+| `gemm_quant` (Q8_0, Q2_K, Q3_K, Q4_K, Q5_K) | C | stub, spec and tests by Claude; not written yet |
