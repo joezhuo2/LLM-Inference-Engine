@@ -555,7 +555,7 @@ Open:
 
 ## Snapshot, 2026-12-21: OLMoE without its kernels (#233), worktree `llm-inference-engine-olmoe`
 
-Branch `model/olmoe`. Joe chose to write the three kernels himself; everything around them is in.
+PR #258, branch `model/olmoe`, opened and merged by Claude at Joe's request. Joe chose to write the three kernels himself; everything around them is in.
 
 - A BF16 GGUF runs like a model directory. TinyLlama's GGUF and its safetensors file give identical bytes on the GPU, which is the check #243 still lacked.
 - `route_topk`, `gather_rows` and `combine_experts` are stubs. The todo tests and `engine generate` and `serve` were run once with a throwaway implementation kept outside the repo: 36 of 36 pass, and nine deliberate mistakes in it each fail at least one test.

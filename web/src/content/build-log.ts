@@ -711,7 +711,7 @@ export const milestones: Milestone[] = [
       },
       {
         date: "Dec 21",
-        prs: [],
+        prs: [258],
         branch: "model/olmoe",
         title: "Everything around a mixture of experts",
         text: "OLMoE is a mixture of experts small enough to learn on: 64 small MLPs per layer, of which a token uses eight. The engine now loads it, reads its tokenizer, and sorts the tokens of a batch by expert so that each expert runs one matrix product over all its tokens. Three kernels are still to be written by hand: picking the experts, gathering their tokens, and adding the results back together. Until then no such model runs. The real one also has to wait for compressed weights, since it needs 13.8 GB and the laptop's GPU has 8.",
