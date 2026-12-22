@@ -2728,3 +2728,9 @@
 - **llama.cpp's rotary permutation of Q and K** => 
 - **merged expert tensors (`ffn_*_exps`)** => 
 - **QK-norm** => 
+
+### The three kernels
+
+- **router (softmax over all experts, top-k)** => 
+- **gather by row index** => 
+- **gather-reduce against scatter-add with atomics** => 

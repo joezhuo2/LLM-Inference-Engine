@@ -69,3 +69,4 @@ Everything below has landed unless its row says stub.
 | `--no-prefix-cache`, the prefix counters in `/metrics` and the bench summary, `bench --shared-prefix`, `scripts/prefix_cache_sweep.sh` and its report | A | Claude |
 | Grouped decode attention (`paged_attention_decode_grouped`) and the kernel helpers in `src/kernels/helpers.cuh` | C | Joe, from Claude's stub, spec and tests |
 | FP8 KV cache (`write_kv_fp8`, `paged_attention_decode_fp8`), `gemm_fp8` | C | stubs, specs and tests by Claude; not written yet |
+| Mixture-of-experts kernels (`route_topk`, `gather_rows`, `combine_experts`) | C | stubs, specs and tests by Claude; not written yet |
