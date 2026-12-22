@@ -2814,3 +2814,9 @@
 
 - **IQ4_NL blocks** => 
 - **page cache and O_DIRECT** => 
+
+## Expert passes over a chunk (Branch 177)
+
+- **expert reuse across a chunk** => 
+- **expert cache slots and eviction order** => 
+- **chunk length against waiting time** => 

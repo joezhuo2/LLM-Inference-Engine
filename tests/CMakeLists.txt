@@ -68,6 +68,7 @@ add_executable(todo_unit_tests
   todo/unit/test_admission.cpp
   todo/unit/test_schedule_ahead.cpp
   todo/unit/test_engram.cpp
+  todo/unit/test_expert_passes.cpp
 )
 target_include_directories(todo_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(todo_unit_tests PRIVATE ${ENGINE_TEST_DEFINITIONS})
