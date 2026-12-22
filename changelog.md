@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## model/engram-lookup
+
+- Part C stubs for the V4.1 Engram table (#248): `engram_rows`, `decode_iq4_nl` and `read_engram_rows` (`include/engine/model/engram.h`), which hash the last tokens into rows of a table on disk and read them, with 11 tests in `tests/todo/unit/test_engram.cpp`, for Joe to write. The expected rows come from llama.cpp's own hash, compiled unchanged.
+
 ## kernels/sparse-attention
 
 - Part C stubs for the V4.1 attention (#247): `compress_kv`, `index_scores`, `top_blocks`, `top_rows` and `sparse_attention` (`include/engine/kernels/sparse_attention.h`), specified from llama.cpp's `deepseek41.cpp`, with 24 tests in `tests/todo/gpu/test_sparse_attention.cpp`, for Joe to write.

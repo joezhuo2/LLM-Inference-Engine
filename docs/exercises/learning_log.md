@@ -2801,3 +2801,16 @@
 ### The kernel
 
 - **attention over a gathered row list** => 
+
+## Engram table lookup (Branch 176)
+
+### The lookup
+
+- **n-gram hashing** => 
+- **hash heads and collisions** => 
+- **conditional memory (Engram)** => 
+
+### The table
+
+- **IQ4_NL blocks** => 
+- **page cache and O_DIRECT** => 
