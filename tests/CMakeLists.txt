@@ -132,6 +132,7 @@ if(ENGINE_CUDA)
     todo/gpu/test_fp8_kv.cpp
     todo/gpu/test_experts.cpp
     todo/gpu/test_gemm_fp8.cpp
+    todo/gpu/test_gemm_quant.cpp
     todo/gpu/test_olmoe.cpp
   )
   target_include_directories(todo_gpu_tests PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})

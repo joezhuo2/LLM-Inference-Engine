@@ -66,6 +66,7 @@ if(ENGINE_CUDA)
     kernels/fp8_kv.cu
     kernels/gemm.cpp
     kernels/gemm_fp8.cu
+    kernels/gemm_quant.cu
     kernels/paged_attention.cu
     kernels/paged_attention_grouped.cu
     kernels/paged_attention_v2.cu

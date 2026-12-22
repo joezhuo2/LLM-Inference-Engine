@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## kernels/gemm-quant
+
+- Part C stub: `gemm_quant` (`include/engine/kernels/gemm_quant.h`), a matrix product that reads GGUF's Q8_0, Q2_K, Q3_K, Q4_K and Q5_K blocks (#244), with its spec in `src/kernels/gemm_quant.cu` and 70 tests in `tests/todo/gpu/test_gemm_quant.cpp`, for Joe to write. Q4_K is in because the V4.1 file stores the down projections of one layer in it. The tests decode blocks with `tests/support/ggml_quants.h`, which matches llama.cpp's gguf-py bit for bit.
+
 ## sched/admission-watermark
 
 - Part C stub: admission under memory pressure (#125): `SchedulerConfig::watermark_blocks` keeps blocks free at admission, `SchedulerConfig::reserve_output` admits a request only if everything it may generate fits, and `Scheduler::recomputed_tokens` counts the work preemptions repeat. The spec is in `src/sched/scheduler.cpp` and 24 tests are in `tests/todo/unit/test_admission.cpp`, for Joe to write. Both rules are off by default and throw when asked for, so nothing changes until then.

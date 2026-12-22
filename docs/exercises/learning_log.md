@@ -2758,3 +2758,17 @@
 
 - **recomputed tokens** => 
 - **goodput against throughput** => 
+
+## Quantized matrix products (Branch 173)
+
+### Block formats
+
+- **block quantization (scale and minimum per group)** => 
+- **super-block and quantized scales (K-quants)** => 
+- **bit planes in Q3_K and Q5_K** => 
+- **subnormal FP16** => 
+
+### The kernel
+
+- **decode cost against bytes saved** => 
+- **unaligned block loads** => 
