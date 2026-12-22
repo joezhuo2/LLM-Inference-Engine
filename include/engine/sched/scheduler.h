@@ -33,6 +33,8 @@ struct SchedulerConfig {
     int max_ngram = 3;
     bool adaptive_draft = false;
     bool prefix_cache = false;
+    int watermark_blocks = 0;
+    bool reserve_output = false;
 };
 
 struct Step {
@@ -93,6 +95,7 @@ public:
     int num_running() const;
     const DraftCounts& draft_counts() const;
     const PrefixCounts& prefix_counts() const;
+    int64_t recomputed_tokens() const;
     void set_draft_source(DraftSource source);
 
 private:

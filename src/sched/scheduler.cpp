@@ -48,6 +48,10 @@ Scheduler::Scheduler(const SchedulerConfig& config)
         throw std::invalid_argument(
             "[SchedulerConfig] num_blocks - 1 must be >= ceil(max_context / block_size)");
     }
+
+    if (config.watermark_blocks != 0 || config.reserve_output) {
+        throw std::logic_error("unimplemented: admission under memory pressure");
+    }
 }
 
 void Scheduler::submit(Request request) {
@@ -490,6 +494,35 @@ const DraftCounts& Scheduler::draft_counts() const {
 
 const PrefixCounts& Scheduler::prefix_counts() const {
     return prefix_counts_;
+}
+
+/*
+TODO(JOE): admission under memory pressure (SchedulerConfig::watermark_blocks, SchedulerConfig::reserve_output, Scheduler::recomputed_tokens)
+
+Purpose. Issue #125. A request is admitted as soon as its prompt fits in the free blocks, even if that takes the last one. The running sequences then need a new block every block_size tokens, find none, and the newest is preempted: its blocks are freed, it goes back to the front of the queue, and it is admitted again as soon as it fits, which is often one step later. Every round trip runs its prompt and everything it generated through the model again. Two admission rules, each off by default, hold requests back before that happens, and one counter shows what the preemptions cost.
+
+Interface. Declared in include/engine/sched/scheduler.h. Two new fields of SchedulerConfig, watermark_blocks (0 turns the rule off) and reserve_output (false turns it off), and one method, int64_t recomputed_tokens() const. The constructor throws unimplemented while either rule is asked for, and so does the method; with both off nothing changes. The rules apply to every admission: new requests and preempted ones, in schedule() and in schedule_chunked().
+
+The watermark. The request at the front of the queue is admitted only if at least watermark_blocks blocks are still free after its own have been allocated, counted the way BlockManager::num_free counts (blocks that only the prefix cache still holds are free). In schedule_chunked the running sequences have already taken their slots for the step when the rule is checked. The rule is ignored when no sequence is running and none was admitted earlier in the same call, because otherwise a request larger than the pool minus the watermark would wait forever.
+
+The reservation. A sequence with a prompt of P tokens and max_new_tokens M never holds more than P + M - 1 slots, since the last token it produces is never fed back. With reserve_output the front request is admitted only if the blocks for that many slots, each sequence rounded up to whole blocks, summed over the running sequences and the request itself, fit in the num_blocks - 1 usable blocks. What a sequence has generated so far does not change its share. Blocks shared through the prefix cache are counted once per sequence, which only makes the rule stricter. With this rule on nothing is ever preempted, with drafts too, because a draft never goes past max_new_tokens.
+
+Both rules. When both are on a request must pass both. The limits that exist today (max_batch, max_prefill_tokens, the token budget, room for the prompt) still apply. The queue stays first in, first out: when the front request has to wait, nothing behind it is admitted, even if it would fit.
+
+The counter. recomputed_tokens() is the number of positions whose keys and values had been in the cache before a preemption and were computed again, summed since construction. It grows when a preempted request is admitted again, by what the preemption threw away minus the tokens the prefix cache returns at that admission, and never by less than 0. What was thrown away is the positions already run: all but the newest token for a sequence that was decoding, and only the chunks already scheduled for one that was still in prefill. A request preempted twice counts twice. With the rules off it must already work, since the comparison before and after needs it.
+
+Errors. The constructor throws std::invalid_argument when watermark_blocks is negative. Any other value is accepted, also one above the size of the pool: requests then run one at a time.
+
+Edge cases. Leaving exactly watermark_blocks blocks free is enough; one fewer is not. P + M - 1 that is an exact multiple of the block size, and one more. A request admitted alone although it breaks the watermark, and the next one that must not follow it in the same call. A preempted request at the front that no longer passes the watermark although it did the first time, because it has grown. A victim that was in the middle of a chunked prefill. A cancelled request.
+
+What to compare against. Without preemption every request costs P + G - 1 rows of the model, where G is the number of tokens it generated. Everything a run spends beyond that is recomputed_tokens(), so the tests add up the rows of every step and compare. The output of every request must not depend on the rules.
+
+What is not here. The flags on engine bench and serve, a flag for a small pool to force the pressure, the counter in the summaries and in /metrics, and the goodput and p99 comparison: Part A, once the tests pass. Choosing another victim than the newest sequence, and swapping blocks to host memory instead of recomputing them, are different policies.
+
+Tests that prove it. tests/todo/unit/test_admission.cpp (target todo_unit_tests, label todo_joe), Admission.*, checked against a throwaway implementation and mutants of it. Run them with ctest --preset debug -L todo_joe -R Admission. When all pass, move the file to tests/unit/ and add it to unit_tests.
+*/
+int64_t Scheduler::recomputed_tokens() const {
+    throw std::logic_error("unimplemented: Scheduler::recomputed_tokens");
 }
 
 void Scheduler::cancel(SeqId id) {
