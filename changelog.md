@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## web/timeline-scenes
+
+- Part A: the site reads the facts behind the newest timeline entries at build time: `web/scripts/timeline-scenes.mjs` takes the outcomes, bursts and memory of the soak run from `results/soak/`, the V4.1 baseline from `results/llamacpp_v41.json` and `baselines.md`, OLMoE's expert counts and the grouped kernel's tile size from the sources, and fails the build when one is missing.
+
 ## sched/expert-passes
 
 - Part C stub: `plan_expert_passes` (`include/engine/model/expert_passes.h`), which orders the expert reads of a chunk of a prompt so each expert is read at most once (#252), with its spec in `src/model/expert_passes.cpp` and 7 tests in `tests/todo/unit/test_expert_passes.cpp`, for Joe to write.
