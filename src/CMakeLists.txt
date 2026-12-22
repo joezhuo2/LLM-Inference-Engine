@@ -15,6 +15,7 @@ add_library(engine_core
   loader/tensor_parallel.cpp
   loader/weight_layout.cpp
   model/config.cpp
+  model/deepseek_config.cpp
   model/weights.cpp
   sampling/params.cpp
   sched/graph_buckets.cpp

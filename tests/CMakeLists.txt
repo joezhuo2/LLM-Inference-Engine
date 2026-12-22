@@ -19,6 +19,7 @@ add_executable(unit_tests
   unit/test_checksum_golden.cpp
   unit/test_clock.cpp
   unit/test_config.cpp
+  unit/test_deepseek_config.cpp
   unit/test_gguf.cpp
   unit/test_graph_buckets.cpp
   unit/test_cors.cpp
