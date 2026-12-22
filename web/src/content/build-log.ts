@@ -709,6 +709,14 @@ export const milestones: Milestone[] = [
         text: "DeepSeek V4.1 Flash is a mixture of experts: 384 small MLPs per layer, of which a token uses six. Compressed to about 2 bits it is still 304 GB in seven files, about ten times the laptop's memory. The engine cannot run it yet, but it can now open it: the files are mapped rather than read, so a weight only leaves the disk when something touches it. The loader reads the model's shape and its tokenizer out of the files themselves, and writes prompts the way DeepSeek's own template does. Next come kernels for the compressed weights, then experts streamed from disk.",
         metric: { kind: "value", value: "1,043 / 1,043", label: "tensors found where llama.cpp's own reader finds them" },
       },
+      {
+        date: "Dec 21",
+        prs: [],
+        branch: "model/olmoe",
+        title: "Everything around a mixture of experts",
+        text: "OLMoE is a mixture of experts small enough to learn on: 64 small MLPs per layer, of which a token uses eight. The engine now loads it, reads its tokenizer, and sorts the tokens of a batch by expert so that each expert runs one matrix product over all its tokens. Three kernels are still to be written by hand: picking the experts, gathering their tokens, and adding the results back together. Until then no such model runs. The real one also has to wait for compressed weights, since it needs 13.8 GB and the laptop's GPU has 8.",
+        metric: { kind: "value", value: "36", label: "tests waiting for the three kernels" },
+      },
     ],
   },
 ];
