@@ -552,3 +552,16 @@ PR #257, branch `loader/gguf`, opened and merged by Claude at Joe's request.
 Open:
 - #255 has a script and a llama.cpp build but no run on the real model: it needs an idle laptop. Command in `reproduce.md`.
 - Tools, images and reasoning text of earlier turns are not in the prompt format.
+
+## Snapshot, 2026-12-21: OLMoE without its kernels (#233), worktree `llm-inference-engine-olmoe`
+
+Branch `model/olmoe`. Joe chose to write the three kernels himself; everything around them is in.
+
+- A BF16 GGUF runs like a model directory. TinyLlama's GGUF and its safetensors file give identical bytes on the GPU, which is the check #243 still lacked.
+- `route_topk`, `gather_rows` and `combine_experts` are stubs. The todo tests and `engine generate` and `serve` were run once with a throwaway implementation kept outside the repo: 36 of 36 pass, and nine deliberate mistakes in it each fail at least one test.
+- The whole-model tests use `models/tiny-olmoe` (random weights). Its logits are sensitive to rounding: against Hugging Face the worst prompt is 3.6% off and 95% of the top tokens agree, so its limits are looser than TinyLlama's. With fixed routing the paged and contiguous runners agree within the normal limit, so the rest is near-ties in the router.
+
+Open:
+- Joe's three kernels, then the todo tests move to `tests/gpu/`.
+- The real OLMoE needs 13.8 GB in BF16 and cannot run on the laptop before the quantized GEMM kernels (#244).
+- No speed, accuracy or llama.cpp comparison for OLMoE yet, and one GEMM per expert has not been measured.

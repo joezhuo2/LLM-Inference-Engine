@@ -10,6 +10,7 @@
 #include "engine/model/config.h"
 #include "engine/model/weights.h"
 #include "engine/runtime/device_buffer.h"
+#include "engine/runtime/expert_mlp.h"
 
 namespace engine {
 
@@ -37,6 +38,7 @@ private:
     Stream stream_;
     DeviceBuffer workspace_;
     Blas blas_;
+    ExpertMlp expert_mlp_;
     DeviceBuffer tokens_, x_, norm_, qkv_, attn_, proj_, gate_up_, act_, logits_, kv_;
 };
 
