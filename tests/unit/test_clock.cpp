@@ -2,12 +2,15 @@
 #include <time.h>
 
 #include <chrono>
+#include <type_traits>
 
 #include "engine/core/clock.h"
 
 using engine::Clock;
 
-static_assert(std::chrono::is_clock_v<Clock>);
+static_assert(Clock::is_steady);
+static_assert(std::is_same_v<decltype(Clock::now()), std::chrono::time_point<Clock>>);
+static_assert(std::is_same_v<Clock::duration, std::chrono::duration<Clock::rep, Clock::period>>);
 
 TEST(Clock, ReadsTheRawMonotonicClock) {
     timespec ts{};

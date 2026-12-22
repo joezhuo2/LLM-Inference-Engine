@@ -19,6 +19,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: `results.md` gets "The clock under older results": how fast `CLOCK_MONOTONIC` ran in each past session, from the systemd journal and Nsight Systems start times, and which comparisons still hold.
 - Part A: `scripts/reproduce.sh` profiles the 16-row step with `--token-budget 0`. Chunked prefill became the default on 2026-12-15 and split that prefill over 3 steps, while the site reads the rows of one prefill step from `results/decode_step_b16.md`. The correctness step counts TinyLlama only: since Qwen2.5 was added it counted the free runs of both models and reported TinyLlama's target as not met.
 - Part A: the site gets the chapter "grouped decode attention" (story, book chapter, review and exercise) and a timeline entry, and the pages on where the time went, results, CUDA Graphs, split attention and attention no longer call attention the part with room. Long file names in an exercise card wrap on a phone. `step-history.mjs` writes 7-character hashes, and a profile the time chapter names but cannot find now fails the build instead of dropping out of the figure.
+- Part A: the clock test compiles on macOS, whose standard library has no `std::chrono::is_clock_v`.
 
 ## docs/minimal-readme
 
