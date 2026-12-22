@@ -5,6 +5,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 ## loader/gguf
 
 - Part A: `scripts/setup_llamacpp.sh` takes its build targets from `LLAMA_TARGETS` and its job count from `JOBS`, and `scripts/baseline_v41.py` runs llama.cpp's server on DeepSeek V4.1 Flash (#255): greedy tokens for five fixed prompts, two of them longer than the 128-token window, with the time to the first token, tokens per second, disk reads and peak memory. The run on the real model is still to do, on an idle laptop.
+- Part A: `GgufModel` (`include/engine/loader/gguf.h`) reads GGUF files, split or not (#243): typed metadata, and every tensor's type, shape, file and offset, checked against the file sizes. It knows the nine tensor types that V4.1 Flash and TinyLlama's GGUF use.
 
 ## kernels/paged-attention-grouped
 

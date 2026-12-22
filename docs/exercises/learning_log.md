@@ -2696,3 +2696,9 @@
 
 - **page cache and memory-mapped weights (RssFile against RssAnon)** => 
 - **expert cache in VRAM (`--moe-cache-mib`)** => 
+
+### The GGUF format
+
+- **GGUF metadata and tensor table (typed keys, relative offsets, alignment)** => 
+- **split GGUF files (`split.no`, `split.count`)** => 
+- **quantized block (elements per block, bytes per block, super-blocks of 256)** => 

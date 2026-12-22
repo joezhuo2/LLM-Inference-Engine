@@ -9,6 +9,7 @@ add_library(engine_core
   kv/cache_size.cpp
   kv/block_manager.cpp
   loader/checksum.cpp
+  loader/gguf.cpp
   loader/mapped_file.cpp
   loader/safetensors.cpp
   loader/tensor_parallel.cpp
