@@ -701,6 +701,14 @@ export const milestones: Milestone[] = [
           ],
         },
       },
+      {
+        date: "Dec 21",
+        prs: [],
+        branch: "loader/gguf",
+        title: "Opening a 304 GB model on a laptop",
+        text: "DeepSeek V4.1 Flash is a mixture of experts: 384 small MLPs per layer, of which a token uses six. Compressed to about 2 bits it is still 304 GB in seven files, about ten times the laptop's memory. The engine cannot run it yet, but it can now open it: the files are mapped rather than read, so a weight only leaves the disk when something touches it. The loader reads the model's shape and its tokenizer out of the files themselves, and writes prompts the way DeepSeek's own template does. Next come kernels for the compressed weights, then experts streamed from disk.",
+        metric: { kind: "value", value: "1,043 / 1,043", label: "tensors found where llama.cpp's own reader finds them" },
+      },
     ],
   },
 ];

@@ -101,4 +101,5 @@ Site name and domain; whether to add privacy-friendly analytics; the exact copy 
 | Topic | Decision |
 | --- | --- |
 | Timeline | M7 gets the grouped decode attention entry (Dec 21, PR 256) and runs Dec 12 to 21; the landing page's week count can now read thirteen. |
+| Timeline, V4.1 | Work on DeepSeek V4.1 Flash goes into M7 as long as the engine cannot run it. The GGUF loader entry (Dec 21) has no pull request number yet; add it to `prs` in `build-log.ts` once the pull request exists. |
 | Re-measured sweeps | When a results table is measured again with a new kernel, text about an older event reads the side-by-side columns of the kernel it ran with, never the new numbers. |
