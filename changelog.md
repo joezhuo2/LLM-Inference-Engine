@@ -7,6 +7,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: `Tokenizer` reads OLMoE's `tokenizer.json` and its GGUF (the GPT-2 split, NFC, added tokens that are runs of spaces), and `chat_prompt` writes its prompt format (#233). A vocabulary may now lack the 13 bytes that never occur in UTF-8, as OLMoE's does. `scripts/make_tiny_olmoe.py` writes a small OLMoE checkpoint with random weights and the real tokenizer, and `scripts/dump_reference.py` dumps mixture-of-experts models.
 - Part A: `engine generate`, `serve` and `bench` take a BF16 `.gguf` file as `--model`, with its config, weights and tokenizer (#243, #233). The loader undoes llama.cpp's reordering of the query and key rows of Llama models and splits the merged expert tensors; quantized and split files are refused. TinyLlama's GGUF gives the same bytes on the GPU as its safetensors file.
 - Part A: the config parser and the weight layout cover OLMoE: the router, every expert, and the norms on queries and keys.
+- Part C stub: `route_topk`, `gather_rows` and `combine_experts` (`include/engine/kernels/experts.h`), the three kernels a mixture-of-experts layer needs (#233), with their specs in `src/kernels/experts.cu` and 36 tests in `tests/todo/gpu/`, for Joe to write. Until then no mixture-of-experts model runs.
 
 ## loader/gguf
 

@@ -60,6 +60,7 @@ if(ENGINE_CUDA)
     kernels/broadcast.cu
     kernels/embedding.cu
     kernels/embedding_fast.cu
+    kernels/experts.cu
     kernels/flash_prefill.cu
     kernels/fp8_kv.cu
     kernels/gemm.cpp
