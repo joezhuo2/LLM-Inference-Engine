@@ -13,8 +13,8 @@ scripts/reproduce.sh            # about 10 minutes; --quick for a smoke run
 The commit is the code the numbers were measured on; the `results/` files and this page are committed right after it.
 
 <!-- auto:environment -->
-- Date: 2026-11-16T20:12:50Z
-- Commit: eaddcb7
+- Date: 2026-12-21T23:46:12Z
+- Commit: 1b3ea87d
 - GPU: NVIDIA GeForce RTX 5060 Laptop GPU
 - Driver: 591.84
 - CUDA: 13.3
@@ -29,10 +29,10 @@ The commit is the code the numbers were measured on; the `results/` files and th
 <!-- auto:scoreboard -->
 | # | Criterion | Target | Measured | |
 |---|---|---|---|---|
-| 1a | Teacher-forced vs HuggingFace | at least 99% argmax, error under 0.05 | 99.57% argmax over 1842 positions, mean abs logit error 0.0285 | met |
-| 1b | Free-running greedy, first 64 tokens | exact, or diverging where HF's two logits are at most 2 BF16 ulps apart, on all 20 | exact on 15 of 20; the other 5 diverge at a near tie (at most 2 BF16 ulps apart in HF's logits) | met |
-| 2 | Batch-1 decode bandwidth | at least 60% of 323.6 GB/s | 302 GB/s = 93% | met |
-| 3 | Throughput at 16 concurrent requests | at least 5x batch 1 | 1739 vs 145 tokens/s = 12.0x | met |
+| 1a | Teacher-forced vs HuggingFace | at least 99% argmax, error under 0.05 | 99.46% argmax over 1842 positions, mean abs logit error 0.0284 | met |
+| 1b | Free-running greedy, first 64 tokens | exact, or diverging where HF's two logits are at most 2 BF16 ulps apart, on all 20 | exact on 15 of 20; the other 5 diverge at a near tie (at most 1 BF16 ulps apart in HF's logits) | met |
+| 2 | Batch-1 decode bandwidth | at least 60% of 323.6 GB/s | 291 GB/s = 90% | met |
+| 3 | Throughput at 16 concurrent requests | at least 5x batch 1 | 1690 vs 139 tokens/s = 12.1x | met |
 <!-- /auto:scoreboard -->
 
 Criterion 4 (each kernel has a before and after Nsight Compute number) and criterion 5 (reproducible from a clean clone) are tracked by the kernel table and `scripts/reproduce.sh` below rather than computed.
@@ -46,27 +46,27 @@ Criterion 4 (each kernel has a before and after Nsight Compute number) and crite
 <!-- auto:table -->
 | system | max batch | output tok/s | TPOT p50 ms | TTFT p50 ms | weights GB/s | runs |
 |---|---|---|---|---|---|---|
-| engine | 1 | 128.2 | 7.71 | 7921.7 | 268.4 | 3 |
-| engine | 2 | 242.6 | 8.17 | 3845.1 |  | 3 |
-| engine | 4 | 490.6 | 7.81 | 1843.2 |  | 3 |
-| engine | 8 | 914.5 | 8.31 | 883.4 |  | 3 |
-| engine | 16 | 1544.9 | 9.42 | 409.9 |  | 3 |
-| engine + graphs | 1 | 144.9 | 6.86 | 6858.3 | 301.7 | 3 |
-| engine + graphs | 4 | 549.6 | 7.06 | 1647.9 |  | 3 |
-| engine + graphs | 16 | 1738.5 | 8.23 | 363.7 |  | 3 |
-| HF transformers | 1 | 25.5 | 38.85 | 39595.7 | 53.3 | 1 |
-| HF transformers | 4 | 88.8 | 41.89 | 9141.9 |  | 1 |
-| HF transformers | 16 | 318.2 | 49.70 | 1499.1 |  | 1 |
-| llama.cpp | 1 | 125.8 | 7.78 | 7902.7 | 265.9 | 3 |
-| llama.cpp | 2 | 210.0 | 8.91 | 4620.7 |  | 3 |
-| llama.cpp | 4 | 424.6 | 8.65 | 2167.7 |  | 3 |
-| llama.cpp | 8 | 831.8 | 8.93 | 976.3 |  | 3 |
-| llama.cpp | 16 | 1483.8 | 9.48 | 437.8 |  | 3 |
+| engine | 1 | 125.4 | 7.69 | 8207.1 | 269.2 | 3 |
+| engine | 2 | 258.2 | 7.59 | 3683.3 |  | 3 |
+| engine | 4 | 502.2 | 7.66 | 1826.2 |  | 3 |
+| engine | 8 | 908.1 | 8.24 | 903.5 |  | 3 |
+| engine | 16 | 1591.2 | 9.33 | 408.0 |  | 3 |
+| engine + graphs | 1 | 139.2 | 7.11 | 7172.9 | 290.9 | 3 |
+| engine + graphs | 4 | 533.0 | 7.14 | 1735.8 |  | 3 |
+| engine + graphs | 16 | 1689.7 | 8.85 | 397.3 |  | 3 |
+| HF transformers | 1 | 61.1 | 15.12 | 16580.8 | 136.8 | 3 |
+| HF transformers | 4 | 232.2 | 15.87 | 3514.9 |  | 3 |
+| HF transformers | 16 | 915.5 | 16.27 | 661.1 |  | 3 |
+| llama.cpp | 1 | 126.2 | 7.81 | 7873.6 | 264.9 | 3 |
+| llama.cpp | 2 | 244.0 | 7.82 | 3966.2 |  | 3 |
+| llama.cpp | 4 | 467.3 | 8.27 | 1944.3 |  | 3 |
+| llama.cpp | 8 | 903.3 | 8.13 | 904.5 |  | 3 |
+| llama.cpp | 16 | 1447.3 | 9.60 | 459.2 |  | 3 |
 <!-- /auto:table -->
 
 The engine batches continuously (new requests join a running batch at any step, preemption on a full cache); the HuggingFace and llama.cpp baselines use static batches that run to the longest request, so the curves differ in more than kernel speed. `baselines.md` lists what is and is not comparable.
 
-llama.cpp (release b11870, CUDA, the same BF16 weights as a GGUF, flash attention on `auto`, built and converted by `scripts/setup_llamacpp.sh`) is the serious baseline: a mature engine whose batch-1 decode is also bandwidth bound. Its rows come from `llama-batched-bench`, one static batch per size replayed over the 32 requests (`baselines.md`). In this run the engine with CUDA Graphs is ahead at every size: TPOT 6.9 against 7.8 ms at batch 1 (302 against 266 GB/s of weights, 1.15x the tokens/s), 1.29x at batch 4 and 1.17x at batch 16 on the medians; llama.cpp's three batch-16 runs spread from 1387 to 1486 tokens/s, so the batch-16 margin is also 1.17x against its best run. Eager, without graphs, the engine is level at batch 1 (128 against 126 tokens/s), ahead from batch 2 to 8 (914 against 832 tokens/s at 8) and ahead of llama.cpp's best batch-16 run (1545 against 1486). Every system that did not change is faster than in the run of 2026-10-25 this replaces (llama.cpp 126 against 110 tokens/s at batch 1, on driver 591.84 against 617.42), while the measured DRAM bandwidth is the same 323 GB/s, so compare rows of this table with each other and not with older sections. The workload favors static batching (every request has the same length), and llama.cpp never runs a sampler in this tool while the engine samples on the GPU, so neither difference flatters the engine.
+llama.cpp (release b11870, CUDA, the same BF16 weights as a GGUF, flash attention on `auto`, built and converted by `scripts/setup_llamacpp.sh`) is the serious baseline: a mature engine whose batch-1 decode is also bandwidth bound. Its rows come from `llama-batched-bench`, one static batch per size replayed over the 32 requests (`baselines.md`). In this run the engine with CUDA Graphs is ahead at every size: TPOT 7.1 against 7.8 ms at batch 1 (291 against 265 GB/s of weights, 1.10x the tokens/s), 1.14x at batch 4 and 1.17x at batch 16; llama.cpp's three batch-16 runs agree within 0.3%. Eager, without graphs, the engine is level at batch 1 and 8 (125 against 126 tokens/s, 908 against 903) and ahead at 2, 4 and 16 (1,591 against 1,447). The run of 2026-11-16 this replaces read 145 and 1,739 tokens/s for the engine with graphs and 126 and 1,484 for llama.cpp. HuggingFace moved the most, from 25.5 to 61 tokens/s at batch 1 and from 318 to 916 at 16: its step waits for an eager Python loop, the CPU boost was on this time, and how the laptop was set on 2026-11-16 was not recorded. So compare rows of this table with each other and not with older sections. The engine's batch 1 to 16 eager runs were taken again after the rest, because their first pass was about 30% slow: for the first minute of a load the driver holds the GPU to about 48 W instead of 59, which is in the spread but not in the medians. The workload favors static batching (every request has the same length), and llama.cpp never runs a sampler in this tool while the engine samples on the GPU, so neither difference flatters the engine.
 
 ## Under load
 
@@ -190,50 +190,80 @@ With whole-prompt steps the 15 decoding requests wait 241 ms for the long prompt
 
 ## Batch size past 16
 
-From `scripts/batch_sweep.sh` and `scripts/batch_report.py` (#121): `engine bench` with twice as many requests as the max batch, all submitted at once, 64 prompt and 64 output tokens, greedy, seed 0, median of 3 runs, eager and with `--graphs`. Measured on 2026-11-09 on the RTX 5060 Laptop GPU, release build, at commit 434e99d, driver 591.84. An unrelated headless Chrome used about 6 CPU cores during the runs (1-minute load average 5 to 11); the GPU was otherwise idle. Most cells agree with their repeats within 3%, except one graph run at max batch 128 (40.9 against 32.4 and 32.9 ms), which the median leaves out. `results/batch/` holds the CSVs and `summary.md`.
+From `scripts/batch_sweep.sh` and `scripts/batch_report.py` (#121): `engine bench` with twice as many requests as the max batch, all submitted at once, 64 prompt and 64 output tokens, greedy, seed 0, median of 3 runs, eager and with `--graphs`. Measured again on 2026-12-21 on the RTX 5060 Laptop GPU, release build, driver 591.84, at commit 1b3ea87 (`kernels/paged-attention-grouped`), which runs the grouped decode attention kernel (#94) at these sizes. The laptop was idle, on the Balanced plan with CPU boost on, and the driver held the GPU to 60 W. The three runs of a cell agree within 3%, except 256 with graphs (8%). The third pass was run again, because a OneDrive sync took up to 4 CPU cores during it. `results/batch/` holds the CSVs and `summary.md`. The first sweep, on 2026-11-09 at commit 434e99d with v2 attention and a busy CPU, read 1,424, 1,949, 2,773, 2,990 and 3,146 tokens/s with graphs.
 
 | max batch | eager TPOT p50 (ms) | graphs TPOT p50 (ms) | eager tokens/s | graphs tokens/s | peak KV blocks |
 |---:|---:|---:|---:|---:|---:|
-| 16 | 10.43 | 9.53 | 1323 | 1424 | 129 |
-| 32 | 13.62 | 12.86 | 1866 | 1949 | 257 |
-| 64 | 19.54 | 16.93 | 2545 | 2773 | 513 |
-| 128 | 37.40 | 32.90 | 2705 | 2990 | 1025 |
-| 256 | 69.56 | 64.18 | 2959 | 3146 | 2049 |
+| 16 | 9.25 | 8.70 | 1599 | 1711 | 129 |
+| 32 | 12.62 | 11.66 | 2378 | 2545 | 257 |
+| 64 | 16.55 | 15.24 | 3594 | 3824 | 513 |
+| 128 | 28.80 | 27.37 | 3993 | 4169 | 1004 |
+| 256 | 49.61 | 48.27 | 4221 | 4300 | 1841 |
 
-Throughput keeps rising up to 64 (1,424 to 2,773 tokens/s with graphs, 1.95x for 4x the rows) and then nearly stops: 128 adds 8% and 256 another 5%, because from 64 on the step time doubles with the rows. The KV cache is not the limit: 256 sequences peak at 2,049 of 12,915 blocks. Graphs still save 0.8 to 5.4 ms per step at every size. With every request submitted at once the TTFT grows with the batch (3.9 s at 256), which is the offline workload, not a serving result.
+Throughput rises 2.2x from 16 to 64 rows (1,711 to 3,824 tokens/s with graphs, for 4x the rows) and then flattens: 128 adds 9% and 256 another 3%, because past 64 the step time nearly doubles with the rows. The KV cache is not the limit: 256 sequences peak at 1,841 of 12,915 blocks. Graphs still save 0.5 to 1.4 ms per step at every size. With every request submitted at once the TTFT grows with the batch (2.7 s at 256), which is the offline workload, not a serving result.
 
-Where the step goes, from `scripts/profile.sh nsys batch_b<N> --max-batch N --num-requests N --prompt-len 64 --output-len 64 --warmup 1` (eager, so the NVTX ranges show; GPU µs per decode step, median over the run; the GEMM column adds qkv, o_proj, gate_up, down and lm_head):
+Where the step goes, from `scripts/profile.sh nsys batch_b<N> --max-batch N --num-requests N --prompt-len 64 --output-len 64 --warmup 1` at the same commit (eager, so the NVTX ranges show; GPU µs per decode step, median over the run; the GEMM column adds qkv, o_proj, gate_up, down and lm_head; the share is of the busy time). The GPU's clocks move between two profiles, so each profile was taken together with one of `main`, whose GEMMs are the same kernels, and a pair was repeated until its GEMM times agreed within 3%:
 
 | max batch | attention µs | GEMMs µs | attention share | gate_up µs | busy µs |
 |---:|---:|---:|---:|---:|---:|
-| 32 | 2,750 | 8,076 | 25% | 4,117 | 11,065 |
-| 64 | 5,941 | 7,398 | 44% | 3,458 | 13,434 |
-| 128 | 11,201 | 10,884 | 50% | 5,124 | 21,904 |
-| 256 | 23,626 | 22,901 | 50% | 10,883 | 47,873 |
+| 32 | 1,213 | 7,641 | 14% | 3,958 | 8,745 |
+| 64 | 2,535 | 7,207 | 27% | 3,356 | 9,430 |
+| 128 | 4,467 | 10,893 | 27% | 5,147 | 16,281 |
+| 256 | 6,651 | 15,688 | 30% | 7,418 | 22,396 |
 
-Reading it. Attention grows in proportion to the rows (2.2x, 1.9x, 2.1x per doubling), as #126 expected from a kernel at 7% of its bandwidth roof: each row reads its own K and V and the 8 query heads of a group read them again (#94). The GEMMs stay near the weight-read floor (2.07 GB at 323.6 GB/s, 6.4 ms) up to 64 rows and pass it at 128, which matches a ridge of about 107 FLOP per byte, since a BF16 GEMM with M rows does about M FLOPs per weight byte. So the curve bends at 64 for two reasons at once: the GEMMs turn compute bound and attention, already half the step, keeps doubling. One oddity: gate_up takes longer at 32 rows (4.1 ms, cuBLAS picks an `nvjet` 192x80 tile) than at 64 (3.5 ms, a CUTLASS 64x64 tile), so cuBLAS's choice at M = 32 costs about 0.7 ms per step; not investigated further.
+Reading it. With one block per row and KV head, attention is about a quarter of the step where it was close to half (the comparison with v2 is at the end of this section). It still grows with the rows (2.1x, 1.8x and 1.5x per doubling), because each row reads its own K and V, but a group's 8 query heads now share one read of them. The GEMMs are now the step: 76% of the GPU time at 64 rows, where they are 13% above the weight-read floor (2.07 GB at 323.6 GB/s, 6.4 ms), and well past it at 128, which matches a ridge of about 107 FLOP per byte, since a BF16 GEMM with M rows does about M FLOPs per weight byte. One oddity is unchanged: gate_up takes longer at 32 rows (4.0 ms, cuBLAS picks an `nvjet` 192x80 tile) than at 64 (3.4 ms, a CUTLASS 64x64 tile), so cuBLAS's choice at M = 32 costs about 0.6 ms per step; not investigated further.
 
-Padding. 17 requests at max batch 32 decode 17 rows; with `--graph-steps 1` they replay the 32 graph, with 2 the 24 graph, with 4 the 20 graph and with 8 the 18 graph (256 output tokens, median of 5 runs):
+Padding. 17 requests at max batch 32 decode 17 rows; with `--graph-steps 1` they replay the 32 graph, with 2 the 24 graph, with 4 the 20 graph and with 8 the 18 graph (256 output tokens, median of 5 runs, measured again on 2026-12-21 at the same commit):
 
 | graph steps | bucket for 17 rows | TPOT p50 (ms) | tokens/s |
 |---:|---:|---:|---:|
-| 1 | 32 | 14.13 | 1165 |
-| 2 | 24 | 12.38 | 1319 |
-| 4 | 20 | 12.41 | 1313 |
-| 8 | 18 | 13.27 | 1235 |
+| 1 | 32 | 9.73 | 1681 |
+| 2 | 24 | 9.51 | 1720 |
+| 4 | 20 | 9.46 | 1735 |
+| 8 | 18 | 10.26 | 1608 |
 
-Padding 17 rows to 32 costs about 1.7 ms per step (14%) against 24 or 20. These runs are short and were the noisiest of the sweep (`--graph-steps 1` ranged from 12.9 to 18.0 ms over its 5 runs), so the difference is real but its size is rough. Finer than two buckets per power of two gained nothing, and 8 was slower than 4 in 4 of 5 runs; why (a different cuBLAS kernel at M = 18 is the first suspect) was not profiled. Decision: two buckets per power of two are worth it and more are not. The default became 2 after this sweep (#121); every graph result above and below that was measured before 2026-11-09 used power-of-two buckets, which at max batch 1, 4 and 16 give the same graphs as 2 buckets except for 3 at max batch 4 and 3, 6 and 12 at max batch 16. The extra graphs (10 instead of 6 buckets at max batch 32, each times its split counts) cost capture time and device memory, neither measured.
+Padding 17 rows to 32 now costs 0.2 to 0.3 ms per step (2% to 3%) against 24 or 20, where the sweep of 2026-11-09 read 1.7 ms (14.13 against 12.38 ms) with a busy CPU beside it. The five runs of a setting spread over 0.1 to 0.3 ms (9.67 to 9.85 ms at `--graph-steps 1`, 9.48 to 9.78 at 2), so the difference is barely above the noise. A padded row also costs less in attention now: the grouped kernel launches 4 blocks for it, which return at once, where v2 launched 32. Finer than two buckets per power of two still gains nothing. Decision, unchanged: two buckets per power of two, the default since #121; every graph result that was measured before 2026-11-09 used power-of-two buckets, which at max batch 1, 4 and 16 give the same graphs as 2 buckets except for 3 at max batch 4 and 3, 6 and 12 at max batch 16. The extra graphs (10 instead of 6 buckets at max batch 32, each times its split counts, plus one grouped graph per bucket of 12 rows or more) cost capture time and device memory, neither measured.
 
-Profiled again at max batch 64 on 2026-12-15 (commit 551adee, same command, then with 512-token prompts):
+The same profile at max batch 64 with 64 and with 512-token prompts (2026-12-21, same commit and command):
 
 | prompt tokens | attention µs | GEMMs µs | attention share | gate_up µs | busy µs |
 |---:|---:|---:|---:|---:|---:|
-| 64 | 5,647 | 7,221 | 43% | 3,379 | 12,847 |
-| 512 | 12,658 | 8,303 | 60% | 4,040 | 20,650 |
+| 64 | 2,535 | 7,207 | 27% | 3,356 | 9,430 |
+| 512 | 7,046 | 6,744 | 53% | 3,303 | 13,324 |
 
-The QKV and the gate and up projections already run as one fused GEMM each, and at 64 rows all the GEMMs together are within 13% of the 6.4 ms weight-read floor, so fusing has nothing left to give there. Attention is the part that grows, with the rows and with the context.
+The QKV and the gate and up projections already run as one fused GEMM each, and at 64 rows all the GEMMs together are 5% to 13% above the 6.4 ms weight-read floor in these two profiles, so fusing has little left to give there. Attention is still the part that grows with the context: at 512-token prompts it is 53% of the step, down from 68% with v2 in the same session (12.4 to 7.0 ms).
 
-Limits. One workload shape (64 and 64 tokens, offline), one GPU, outside CPU load during the runs, and no profile with graphs at these sizes (the nsys spans above are eager and include launch gaps of 14% to 37%).
+Grouped attention against v2 (#94). `main` at 9537688, which runs v2 at these sizes, and the branch were built side by side and run in turn in the same session, so both saw the same clocks and power. With graphs, median of 3 runs:
+
+| max batch | v2 TPOT p50 (ms) | grouped TPOT p50 (ms) | v2 tokens/s | grouped tokens/s | change |
+|---:|---:|---:|---:|---:|---:|
+| 16 | 9.60 | 8.70 | 1565 | 1711 | +9% |
+| 32 | 13.29 | 11.66 | 2274 | 2545 | +12% |
+| 64 | 18.29 | 15.24 | 3237 | 3824 | +18% |
+| 128 | 32.65 | 27.37 | 3536 | 4169 | +18% |
+| 256 | 57.09 | 48.27 | 3627 | 4300 | +19% |
+
+Attention alone, from the same nsys command on both builds (eager, GPU µs per decode step and its share of the busy time):
+
+| max batch | v2 attention µs | grouped attention µs | v2 / grouped | v2 share | grouped share |
+|---:|---:|---:|---:|---:|---:|
+| 16 | 1,535 | 789 | 1.9 | 20% | 11% |
+| 32 | 2,713 | 1,213 | 2.2 | 26% | 14% |
+| 64 | 5,458 | 2,535 | 2.2 | 41% | 27% |
+| 128 | 9,607 | 4,467 | 2.2 | 45% | 27% |
+| 256 | 14,683 | 6,651 | 2.2 | 45% | 30% |
+
+With 512-token prompts and graphs (`results/batch_long/`, the same command with `--prompt-len 512`, median of 3 runs; the token budget of 512 mixes prefill chunks into these steps, so tokens/s is the number to read):
+
+| max batch | v2 tokens/s | grouped tokens/s | change |
+|---:|---:|---:|---:|
+| 16 | 613 | 690 | +13% |
+| 32 | 711 | 818 | +15% |
+| 64 | 767 | 900 | +17% |
+
+Attention is 1.9 to 2.2 times faster in the step at every size, and the step gains 9% at 16 rows, 12% at 32 and 18% to 19% from 64 rows up, because attention was a larger share of the larger steps. Below 12 rows the runner keeps v2 and the split kernel: max batch 4 and 8 with graphs read the same on both builds within 1% (509 and 939 tokens/s), and at batch 1 the runs of one build spread by 17% to 24%, more than the 6% between the two. `profiling.md`, "Grouped decode attention", has the kernel alone, the Nsight Compute counters and the rule that picks it.
+
+Limits. One workload shape (equal rows, offline), one GPU, and no profile with graphs at these sizes (the nsys spans above are eager and include launch gaps of 11% to 16%). Equal rows are the case the grouped kernel is picked for; a batch with one long row among short ones keeps v2 and gains nothing here.
 
 ## Speculative decoding
 
@@ -424,52 +454,52 @@ From `scripts/profile.sh nsys` on a batch-1 run (see `profiling.md` for how to r
 <!-- auto:profile -->
 ### Launch gaps per forward step
 
-- decode: 252 steps, 224 kernels, median span 7556 us, median busy 6392 us, median idle 14.9% of the span, 20 gaps over 5 us per step
-- prefill: 4 steps, 224 kernels, median span 9261 us, median busy 7095 us, median idle 22.7% of the span, 49 gaps over 5 us per step
+- decode: 252 steps, 224 kernels, median span 7115 us, median busy 6402 us, median idle 9.4% of the span, 22 gaps over 5 us per step
+- prefill: 4 steps, 224 kernels, median span 8783 us, median busy 8001 us, median idle 8.9% of the span, 42 gaps over 5 us per step
 
 ### GPU time per op in a decode step
 
 | op | kernels/step | GPU us/step | % of kernel time |
 | --- | --- | --- | --- |
-| gate_up | 22.0 | 2874.5 | 44.8 |
-| down | 22.0 | 1577.4 | 24.6 |
-| qkv | 22.0 | 687.0 | 10.7 |
-| o_proj | 22.0 | 556.7 | 8.7 |
-| lm_head | 1.0 | 367.2 | 5.7 |
-| attention | 22.0 | 219.1 | 3.4 |
-| rope | 22.0 | 40.4 | 0.6 |
-| add1_norm2 | 22.0 | 25.1 | 0.4 |
-| add2_norm1 | 21.0 | 23.7 | 0.4 |
-| write_kv | 22.0 | 22.1 | 0.3 |
-| swiglu | 22.0 | 16.8 | 0.3 |
-| final_norm | 1.0 | 2.2 | 0.0 |
-| norm1 | 1.0 | 2.2 | 0.0 |
-| embedding | 1.0 | 0.9 | 0.0 |
-| add2 | 1.0 | 0.6 | 0.0 |
+| gate_up | 22.0 | 3079.2 | 44.1 |
+| down | 22.0 | 1687.8 | 24.2 |
+| qkv | 22.0 | 744.1 | 10.7 |
+| o_proj | 22.0 | 604.8 | 8.7 |
+| lm_head | 1.0 | 392.2 | 5.6 |
+| attention | 22.0 | 294.0 | 4.2 |
+| rope | 22.0 | 55.7 | 0.8 |
+| add1_norm2 | 22.0 | 34.7 | 0.5 |
+| add2_norm1 | 21.0 | 31.2 | 0.4 |
+| write_kv | 22.0 | 28.9 | 0.4 |
+| swiglu | 22.0 | 21.9 | 0.3 |
+| final_norm | 1.0 | 3.0 | 0.0 |
+| norm1 | 1.0 | 3.0 | 0.0 |
+| embedding | 1.0 | 1.3 | 0.0 |
+| add2 | 1.0 | 0.8 | 0.0 |
 
 ### Top 12 kernels
 
 | kernel | count | total ms | avg us | % |
 | --- | --- | --- | --- | --- |
-| std::enable_if<!T7, void>::type internal::gemvx::kernel<int, int, __nv_bfloat... | 22432 | 1529.3 | 68.2 | 92.8 |
-| engine::paged_attention_decode_v2_kernel(__nv_bfloat16 *, const __nv_bfloat16... | 5544 | 55.2 | 10.0 | 3.4 |
-| void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x... | 176 | 19.3 | 109.4 | 1.2 |
-| engine::fast::add_rmsnorm_vec_kernel(__nv_bfloat16 *, __nv_bfloat16 *, const ... | 11008 | 12.6 | 1.1 | 0.8 |
-| engine::fast::rope_kernel(__nv_bfloat16 *, const int *, int, int, int, engine... | 5632 | 10.4 | 1.8 | 0.6 |
-| engine::write_kv_kernel(const __nv_bfloat16 *, const int *, __nv_bfloat16 *, ... | 5632 | 5.7 | 1.0 | 0.3 |
-| engine::fast::swiglu_kernel(__nv_bfloat16 *, const __nv_bfloat16 *, long, long) | 5544 | 4.2 | 0.8 | 0.3 |
-| nvjet_sm120_tst_mma_112x64x64_4_112x8x64_tmaAB_alignCD4_bz_TNNN | 88 | 3.0 | 34.1 | 0.2 |
-| nvjet_sm120_tst_mma_80x64x64_5_80x8x64_tmaAB_alignCD4_bz_TNNN | 88 | 2.9 | 33.4 | 0.2 |
-| engine::<unnamed>::sample_kernel(int *, const __nv_bfloat16 *, int, const eng... | 256 | 1.8 | 7.1 | 0.1 |
-| engine::naive::<unnamed>::rmsnorm_kernel(__nv_bfloat16 *, const __nv_bfloat16... | 512 | 1.1 | 2.2 | 0.1 |
-| void engine::<unnamed>::flash_attention_prefill_kernel<(int)64>(__nv_bfloat16... | 88 | 1.1 | 12.8 | 0.1 |
+| std::enable_if<!T7, void>::type internal::gemvx::kernel<int, int, __nv_bfloat... | 22432 | 1641.6 | 73.2 | 91.5 |
+| engine::paged_attention_decode_v2_kernel(__nv_bfloat16 *, const __nv_bfloat16... | 5544 | 74.1 | 13.4 | 4.1 |
+| void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x... | 176 | 21.0 | 119.1 | 1.2 |
+| engine::fast::add_rmsnorm_vec_kernel(__nv_bfloat16 *, __nv_bfloat16 *, const ... | 11008 | 17.0 | 1.5 | 0.9 |
+| engine::fast::rope_kernel(__nv_bfloat16 *, const int *, int, int, int, engine... | 5632 | 14.3 | 2.5 | 0.8 |
+| engine::write_kv_kernel(const __nv_bfloat16 *, const int *, __nv_bfloat16 *, ... | 5632 | 7.4 | 1.3 | 0.4 |
+| engine::fast::swiglu_kernel(__nv_bfloat16 *, const __nv_bfloat16 *, long, long) | 5544 | 5.5 | 1.0 | 0.3 |
+| nvjet_sm120_tst_mma_80x64x64_5_80x8x64_tmaAB_alignCD4_bz_TNNN | 88 | 3.4 | 38.8 | 0.2 |
+| nvjet_sm120_tst_mma_112x64x64_4_112x8x64_tmaAB_alignCD4_bz_TNNN | 88 | 3.4 | 38.1 | 0.2 |
+| engine::<unnamed>::sample_kernel(int *, const __nv_bfloat16 *, int, const eng... | 256 | 2.4 | 9.5 | 0.1 |
+| engine::naive::<unnamed>::rmsnorm_kernel(__nv_bfloat16 *, const __nv_bfloat16... | 512 | 1.5 | 3.0 | 0.1 |
+| void engine::<unnamed>::flash_attention_prefill_kernel<(int)64>(__nv_bfloat16... | 88 | 1.4 | 15.6 | 0.1 |
 
 ### Decode bandwidth
 
-- max_batch 1, median TPOT 8.65 ms
-- weights read per token / TPOT: 239.2 GB/s = 73.9% of the 323.6 GB/s peak (target 60%)
-- GPU kernel busy time in a decode step: 6.39 ms (74% of TPOT)
-- weights / kernel busy time: 323.7 GB/s (what the kernels would reach with no launch gaps)
+- max_batch 1, median TPOT 7.74 ms
+- weights read per token / TPOT: 267.4 GB/s = 82.6% of the 323.6 GB/s peak (target 60%)
+- GPU kernel busy time in a decode step: 6.40 ms (83% of TPOT)
+- weights / kernel busy time: 323.2 GB/s (what the kernels would reach with no launch gaps)
 <!-- /auto:profile -->
 
 The same step replayed from a CUDA Graph (`engine bench --graphs`, graphs captured at two batch sizes per power of two by default, `--graph-steps 2`, kernels unchanged):
@@ -477,41 +507,41 @@ The same step replayed from a CUDA Graph (`engine bench --graphs`, graphs captur
 <!-- auto:profile_graphs -->
 ### Launch gaps per forward step (CUDA Graphs)
 
-- decode: 252 steps, 224 kernels, median span 6434 us, median busy 6346 us, median idle 1.4% of the span, 3 gaps over 5 us per step
-- prefill: 4 steps, 224 kernels, median span 8532 us, median busy 7258 us, median idle 15.0% of the span, 36 gaps over 5 us per step
+- decode: 252 steps, 224 kernels, median span 6497 us, median busy 6398 us, median idle 1.6% of the span, 3 gaps over 5 us per step
+- prefill: 4 steps, 224 kernels, median span 8165 us, median busy 7383 us, median idle 9.6% of the span, 34 gaps over 5 us per step
 
 ### GPU time per op in a decode step (CUDA Graphs)
 
 | op | kernels/step | GPU us/step | % of kernel time |
 | --- | --- | --- | --- |
-| forward_decode | 224.0 | 6385.6 | 100.0 |
+| forward_decode | 224.0 | 6721.7 | 100.0 |
 
 ### Top 12 kernels (CUDA Graphs)
 
 | kernel | count | total ms | avg us | % |
 | --- | --- | --- | --- | --- |
-| std::enable_if<!T7, void>::type internal::gemvx::kernel<int, int, __nv_bfloat... | 22432 | 1522.7 | 67.9 | 92.8 |
-| engine::paged_attention_decode_v2_kernel(__nv_bfloat16 *, const __nv_bfloat16... | 5544 | 56.8 | 10.3 | 3.5 |
-| void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x... | 176 | 19.3 | 109.9 | 1.2 |
-| engine::fast::add_rmsnorm_vec_kernel(__nv_bfloat16 *, __nv_bfloat16 *, const ... | 11008 | 11.8 | 1.1 | 0.7 |
-| engine::fast::rope_kernel(__nv_bfloat16 *, const int *, int, int, int, engine... | 5632 | 9.7 | 1.7 | 0.6 |
-| engine::write_kv_kernel(const __nv_bfloat16 *, const int *, __nv_bfloat16 *, ... | 5632 | 5.2 | 0.9 | 0.3 |
-| engine::fast::swiglu_kernel(__nv_bfloat16 *, const __nv_bfloat16 *, long, long) | 5544 | 3.6 | 0.7 | 0.2 |
-| nvjet_sm120_tst_mma_80x64x64_5_80x8x64_tmaAB_alignCD4_bz_TNNN | 88 | 3.0 | 34.2 | 0.2 |
-| nvjet_sm120_tst_mma_112x64x64_4_112x8x64_tmaAB_alignCD4_bz_TNNN | 88 | 3.0 | 34.1 | 0.2 |
-| engine::<unnamed>::sample_kernel(int *, const __nv_bfloat16 *, int, const eng... | 256 | 1.9 | 7.2 | 0.1 |
-| void engine::<unnamed>::flash_attention_prefill_kernel<(int)64>(__nv_bfloat16... | 88 | 1.2 | 13.6 | 0.1 |
-| engine::naive::<unnamed>::rmsnorm_kernel(__nv_bfloat16 *, const __nv_bfloat16... | 512 | 1.1 | 2.2 | 0.1 |
+| std::enable_if<!T7, void>::type internal::gemvx::kernel<int, int, __nv_bfloat... | 22432 | 1563.0 | 69.7 | 90.2 |
+| engine::paged_attention_decode_v2_kernel(__nv_bfloat16 *, const __nv_bfloat16... | 5544 | 85.5 | 15.4 | 4.9 |
+| void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x... | 176 | 23.1 | 131.4 | 1.3 |
+| engine::fast::add_rmsnorm_vec_kernel(__nv_bfloat16 *, __nv_bfloat16 *, const ... | 11008 | 17.7 | 1.6 | 1.0 |
+| engine::fast::rope_kernel(__nv_bfloat16 *, const int *, int, int, int, engine... | 5632 | 14.8 | 2.6 | 0.9 |
+| engine::write_kv_kernel(const __nv_bfloat16 *, const int *, __nv_bfloat16 *, ... | 5632 | 7.9 | 1.4 | 0.5 |
+| engine::fast::swiglu_kernel(__nv_bfloat16 *, const __nv_bfloat16 *, long, long) | 5544 | 5.4 | 1.0 | 0.3 |
+| nvjet_sm120_tst_mma_80x64x64_5_80x8x64_tmaAB_alignCD4_bz_TNNN | 88 | 4.0 | 45.7 | 0.2 |
+| nvjet_sm120_tst_mma_112x64x64_4_112x8x64_tmaAB_alignCD4_bz_TNNN | 88 | 3.8 | 43.3 | 0.2 |
+| engine::<unnamed>::sample_kernel(int *, const __nv_bfloat16 *, int, const eng... | 256 | 2.8 | 11.1 | 0.2 |
+| void engine::<unnamed>::flash_attention_prefill_kernel<(int)64>(__nv_bfloat16... | 88 | 1.8 | 19.9 | 0.1 |
+| engine::naive::<unnamed>::rmsnorm_kernel(__nv_bfloat16 *, const __nv_bfloat16... | 512 | 1.7 | 3.3 | 0.1 |
 
 ### Decode bandwidth (CUDA Graphs)
 
-- max_batch 1, median TPOT 6.89 ms
-- weights read per token / TPOT: 300.1 GB/s = 92.7% of the 323.6 GB/s peak (target 60%)
-- GPU kernel busy time in a decode step: 6.35 ms (92% of TPOT)
-- weights / kernel busy time: 326.0 GB/s (what the kernels would reach with no launch gaps)
+- max_batch 1, median TPOT 6.97 ms
+- weights read per token / TPOT: 297.0 GB/s = 91.8% of the 323.6 GB/s peak (target 60%)
+- GPU kernel busy time in a decode step: 6.40 ms (92% of TPOT)
+- weights / kernel busy time: 323.4 GB/s (what the kernels would reach with no launch gaps)
 <!-- /auto:profile_graphs -->
 
-The launch gaps are nearly gone (idle share of a decode step from 14.9% to 1.4%, gaps over 5 us from 20 per step to 3) and the kernels take the same time, so the saving is the gap the GPU leaves before each kernel when kernels are launched one by one: in the two profiles above the median gap over the 223 kernel boundaries of a decode step is 3.1 us eager and about 0.2 us replayed. It is not the GPU waiting for the host, since the eager launch calls run about 1.7 ms ahead of their kernels (`profiling.md`, "Decode CUDA Graphs"). In the two profiled runs a batch-1 token takes about 1.8 ms less (8.65 to 6.89 ms; 7.71 to 6.86 ms in the bench table above) and the weights bandwidth rises from 239 to 300 GB/s, 74% to 93% of the measured peak. What is left is the kernels themselves: the cuBLAS GEMV for gate/up and down owns about 69% of the step and reads at 322 to 353 GB/s, and `paged_attention_decode_v2` owns 3.4% (v1 owned 11.5% in the profile before v2 was wired in).
+The launch gaps are nearly gone (idle share of a decode step from 9.4% to 1.6%, gaps over 5 us from 22 per step to 3) and the kernels take the same time (6,402 against 6,398 us; the pair was repeated until the two agreed within 3%, because the GPU's clocks move between profiles), so the saving is the gap the GPU leaves before each kernel when kernels are launched one by one: in the profiles of 2026-11-16 the median gap over the 223 kernel boundaries of a decode step was 3.1 us eager and about 0.2 us replayed. It is not the GPU waiting for the host, since the eager launch calls ran about 1.7 ms ahead of their kernels (`profiling.md`, "Decode CUDA Graphs"). In the two profiled runs a batch-1 token takes about 0.8 ms less (7.74 to 6.97 ms; 7.69 to 7.11 ms in the bench table above) and the weights bandwidth rises from 267 to 297 GB/s, 83% to 92% of the measured peak. What is left is the kernels themselves: the cuBLAS GEMV for gate/up and down owns about 68% of the step and reads at 301 to 330 GB/s, and `paged_attention_decode_v2` owns 4.2% (v1 owned 11.5% in the profile before v2 was wired in).
 
 ## Roofline
 
@@ -524,42 +554,42 @@ Ceilings: 323.6 GB/s and 34.5 TFLOP/s (BF16), ridge point 107 FLOP/byte; mean at
 
 | op | rows | FLOP/byte | us/step | TFLOP/s | GB/s | % of roof |
 |---|---|---|---|---|---|---|
-| qkv | 1 | 1.0 | 687.0 | 0.34 | 336 | 104 |
-| o_proj | 1 | 1.0 | 556.7 | 0.33 | 332 | 103 |
-| gate_up | 1 | 1.0 | 2874.5 | 0.35 | 353 | 109 |
-| down | 1 | 1.0 | 1577.4 | 0.32 | 322 | 99 |
-| lm_head | 1 | 1.0 | 367.2 | 0.36 | 357 | 110 |
-| attention | 1 | 7.4 | 219.1 | 0.08 | 11 | 3 |
-| qkv | 16 | 15.8 | 725.4 | 5.09 | 322 | 100 |
-| o_proj | 16 | 15.8 | 576.4 | 5.12 | 325 | 100 |
-| gate_up | 16 | 15.9 | 2987.3 | 5.44 | 343 | 106 |
-| down | 16 | 15.8 | 1598.8 | 5.08 | 321 | 99 |
-| lm_head | 16 | 15.9 | 377.7 | 5.55 | 350 | 108 |
-| attention | 16 | 7.4 | 1408.9 | 0.20 | 27 | 8 |
+| qkv | 1 | 1.0 | 744.1 | 0.31 | 310 | 96 |
+| o_proj | 1 | 1.0 | 604.8 | 0.31 | 305 | 94 |
+| gate_up | 1 | 1.0 | 3079.2 | 0.33 | 330 | 102 |
+| down | 1 | 1.0 | 1687.8 | 0.30 | 301 | 93 |
+| lm_head | 1 | 1.0 | 392.2 | 0.33 | 334 | 103 |
+| attention | 1 | 7.4 | 294.0 | 0.06 | 8 | 2 |
+| qkv | 16 | 15.8 | 705.9 | 5.23 | 331 | 102 |
+| o_proj | 16 | 15.8 | 563.5 | 5.24 | 333 | 103 |
+| gate_up | 16 | 15.9 | 2880.0 | 5.64 | 356 | 110 |
+| down | 16 | 15.8 | 1542.8 | 5.26 | 332 | 103 |
+| lm_head | 16 | 15.9 | 362.9 | 5.78 | 364 | 113 |
+| attention | 16 | 7.4 | 763.2 | 0.36 | 49 | 15 |
 
 | whole decode step | rows | FLOP/byte | TPOT us | TFLOP/s | GB/s | % of roof |
 |---|---|---|---|---|---|---|
-| engine + graphs | 1 | 1.0 | 6857 | 0.30 | 302 | 93 |
-| engine + graphs | 4 | 4.0 | 7058 | 1.18 | 295 | 91 |
-| engine + graphs | 16 | 15.7 | 8230 | 4.06 | 259 | 80 |
-| engine | 1 | 1.0 | 7708 | 0.27 | 269 | 83 |
-| engine | 2 | 2.0 | 8174 | 0.51 | 254 | 78 |
-| engine | 4 | 4.0 | 7815 | 1.07 | 267 | 82 |
-| engine | 8 | 8.0 | 8313 | 2.01 | 252 | 78 |
-| engine | 16 | 15.7 | 9421 | 3.54 | 226 | 70 |
-| llama.cpp | 1 | 1.0 | 7782 | 0.27 | 266 | 82 |
-| llama.cpp | 2 | 2.0 | 8907 | 0.47 | 233 | 72 |
-| llama.cpp | 4 | 4.0 | 8653 | 0.96 | 241 | 74 |
-| llama.cpp | 8 | 8.0 | 8928 | 1.87 | 235 | 73 |
-| llama.cpp | 16 | 15.7 | 9482 | 3.52 | 224 | 69 |
-| HF transformers | 1 | 1.0 | 38855 | 0.05 | 53 | 16 |
-| HF transformers | 4 | 4.0 | 41885 | 0.20 | 50 | 15 |
-| HF transformers | 16 | 15.7 | 49702 | 0.67 | 43 | 13 |
+| engine + graphs | 1 | 1.0 | 7114 | 0.29 | 291 | 90 |
+| engine + graphs | 4 | 4.0 | 7138 | 1.17 | 292 | 90 |
+| engine + graphs | 16 | 15.7 | 8848 | 3.77 | 241 | 74 |
+| engine | 1 | 1.0 | 7685 | 0.27 | 270 | 83 |
+| engine | 2 | 2.0 | 7592 | 0.55 | 273 | 85 |
+| engine | 4 | 4.0 | 7662 | 1.09 | 272 | 84 |
+| engine | 8 | 8.0 | 8237 | 2.03 | 255 | 79 |
+| engine | 16 | 15.7 | 9328 | 3.58 | 228 | 71 |
+| llama.cpp | 1 | 1.0 | 7810 | 0.27 | 265 | 82 |
+| llama.cpp | 2 | 2.0 | 7824 | 0.53 | 265 | 82 |
+| llama.cpp | 4 | 4.0 | 8265 | 1.01 | 252 | 78 |
+| llama.cpp | 8 | 8.0 | 8134 | 2.05 | 258 | 80 |
+| llama.cpp | 16 | 15.7 | 9605 | 3.48 | 222 | 68 |
+| HF transformers | 1 | 1.0 | 15123 | 0.14 | 137 | 42 |
+| HF transformers | 4 | 4.0 | 15874 | 0.53 | 131 | 41 |
+| HF transformers | 16 | 15.7 | 16272 | 2.05 | 131 | 40 |
 <!-- /auto:roofline -->
 
-Every point sits on the bandwidth slope, far left of the 107 FLOP/byte ridge, so nothing in decode is compute bound on this GPU. At batch 1 the five cuBLAS GEMVs run at 99% to 110% of the roof at 1 FLOP/byte (the roof is a measured copy bandwidth, two reads and a write, not a hard limit for a kernel that only reads, so over 100% reads as "at the roof"): they cannot get faster without moving fewer bytes. The whole step with graphs reaches 93% of the roof; the rest is attention, the elementwise ops and what little host time graphs leave.
+Every point sits on the bandwidth slope, far left of the 107 FLOP/byte ridge, so nothing in decode is compute bound on this GPU. At batch 1 the five cuBLAS GEMVs run at 93% to 103% of the roof at 1 FLOP/byte (the roof is a measured copy bandwidth, two reads and a write, not a hard limit for a kernel that only reads, so over 100% reads as "at the roof"): they cannot get faster without moving fewer bytes. The whole step with graphs reaches 90% of the roof; the rest is attention, the elementwise ops and what little host time graphs leave.
 
-At batch 16 the GEMMs move right to 16 FLOP/byte and take about the same time as at batch 1 (4,586 us against 4,452 for gate/up and down together) while doing 16 times the FLOPs, up to 5.6 TFLOP/s: every weight byte is read once for 16 tokens, which is where the 12x throughput comes from. Attention does not move: each row reads its own K and V, so its intensity stays at 7.4 FLOP/byte at any batch size. Its time grows from 219 to 1,409 us per step (18% of kernel time) at 8% of its roof, which makes it the op with the most headroom at batch 16; the split kernel does not run there (5 rows or more keep v2). The whole step at batch 16 falls to 80% of the roof with graphs, against 69% for llama.cpp and 13% for HuggingFace.
+At batch 16 the GEMMs move right to 16 FLOP/byte and take no longer than at batch 1 (4,423 us against 4,767 for gate/up and down together) while doing 16 times the FLOPs, up to 5.6 TFLOP/s: every weight byte is read once for 16 tokens, which is where the 12x throughput comes from. Attention does not move: each row reads its own K and V, so its intensity stays at 7.4 FLOP/byte at any batch size. Its time grows from 294 to 763 us per step (11% of kernel time) at 15% of its roof, with the grouped kernel (#94), which runs from 12 rows up; with v2 it was 1,409 us, 18% of kernel time and 8% of the roof on 2026-11-16. The whole step at batch 16 falls to 74% of the roof with graphs, against 68% for llama.cpp and 40% for HuggingFace.
 
 ## On-chip memory
 
@@ -730,7 +760,7 @@ The same engine, kernels and scheduler running Qwen2.5-1.5B-Instruct (#127): 28 
 
 Batch 1 reads its weights at 264 GB/s, 82% of the 323.6 GB/s peak. A profiled run with graphs (`results/qwen/decode_step_graphs.md`) keeps the GPU busy for 98.6% of the decode span, and 92% of the eager step's kernel time is matrix products (`results/qwen/decode_step.md`).
 
-TinyLlama in the same session, the engine before this branch against the same commit as above, alternating runs, with `--graphs`, median of 3. The change costs it nothing (every median within 3%); the whole session was slower than the 2026-11-16 one at the top of this page (1,441 against 1,739 tokens/s at batch 16), with desktop programs open, so compare the two models here and not across sections:
+TinyLlama in the same session, the engine before this branch against the same commit as above, alternating runs, with `--graphs`, median of 3. The change costs it nothing (every median within 3%); the whole session was slower than the 2026-11-16 one that stood at the top of this page until 2026-12-21 (1,441 against 1,739 tokens/s at batch 16), with desktop programs open, so compare the two models here and not across sections:
 
 | max batch | before (e259e59) tokens/s | after tokens/s | before TPOT p50 (ms) | after TPOT p50 (ms) |
 |---|---|---|---|---|
@@ -781,7 +811,7 @@ Every kernel exists twice, a naive one that is obviously correct (the test oracl
 | Kernel | Optimized version | Tests | Nsight Compute before and after | In the forward pass |
 | --- | --- | --- | --- | --- |
 | cuBLAS GEMMs (QKV, output, gate/up, down, LM head) | none, cuBLAS as is | `tests/gpu/test_gemm.cpp` | batch-1 GEMVs run at about 310 GB/s in the profile above | yes |
-| `paged_attention_decode` | v1 (one block per head and row, scores in shared memory) is the oracle and the "before" number; `paged_attention_decode_v2` (online softmax, 8 lanes per key, value sum spread over all threads, no context cap) is called by the forward pass | `tests/gpu/test_paged_attention.cpp`, `tests/gpu/test_paged_attention_v2.cpp`, `tests/gpu/test_paged_attention_split.cpp` | v2 is 1.4x to 3.6x faster than v1 per launch (1 row, context 2,048: 600 to 165 us; 16 rows, context 512: 565 to 193 us) and runs a context of 8,192 that v1 cannot; Nsight Compute: 1,310 to 383 us at 1 row and context 2,048, details in `profiling.md`, "Paged attention v2"; in the decode profile (32 prompt and 32 output tokens) attention went from 883 to 272 us per step (11.5% to 3.8% of kernel time) once v2 was wired in, `profiling.md`, "Paged attention v2 in the forward pass"; `paged_attention_decode_split` (the context of a row cut across blocks, partials merged in split order) is 2.8x faster than v2 at 1 row and 2,048 tokens and takes the batch-1 TPOT at a 1,984-token prompt from 14.7 to 10.2 ms eager and from 14.0 to 9.1 ms with graphs, `profiling.md`, "Split-context attention", "Split attention in the forward pass" and "Split attention in CUDA Graphs" | yes, v2, and split for 1 to 4 rows at 512 tokens or more (eager and graph replays) |
+| `paged_attention_decode` | v1 (one block per head and row, scores in shared memory) is the oracle and the "before" number; `paged_attention_decode_v2` (online softmax, 8 lanes per key, value sum spread over all threads, no context cap) is called by the forward pass, with `paged_attention_decode_split` for a few long rows and `paged_attention_decode_grouped` for wide batches | `tests/gpu/test_paged_attention.cpp`, `tests/gpu/test_paged_attention_v2.cpp`, `tests/gpu/test_paged_attention_split.cpp`, `tests/gpu/test_paged_attention_grouped.cpp` | v2 is 1.4x to 3.6x faster than v1 per launch (1 row, context 2,048: 600 to 165 us; 16 rows, context 512: 565 to 193 us) and runs a context of 8,192 that v1 cannot; Nsight Compute: 1,310 to 383 us at 1 row and context 2,048, details in `profiling.md`, "Paged attention v2"; in the decode profile (32 prompt and 32 output tokens) attention went from 883 to 272 us per step (11.5% to 3.8% of kernel time) once v2 was wired in, `profiling.md`, "Paged attention v2 in the forward pass"; `paged_attention_decode_split` (the context of a row cut across blocks, partials merged in split order) is 2.8x faster than v2 at 1 row and 2,048 tokens and takes the batch-1 TPOT at a 1,984-token prompt from 14.7 to 10.2 ms eager and from 14.0 to 9.1 ms with graphs, `profiling.md`, "Split-context attention", "Split attention in the forward pass" and "Split attention in CUDA Graphs"; `paged_attention_decode_grouped` (one block per row and KV head, one warp per query head, tiles of 16 tokens of K and V staged in shared memory) is 1.3 to 2.1 times faster than v2 per launch from 16 equal rows up (64 rows, context 512: 757 to 448 us) and up to 2.2 times slower at 1 row; Nsight Compute at 64 rows and 512 tokens: 1,261 to 707 us, L2 sector hits 87% to 0.4%, 35% fewer instructions; in the decode profile at 64 rows attention went from 4,452 to 1,913 us per step (39% to 22% of the busy time), `profiling.md`, "Grouped decode attention", and "Batch size past 16" above | yes: grouped when the contexts of the decode rows add up to at least 12 times the longest (12 or more rows of similar length), split for 1 to 4 rows at 512 tokens or more, v2 otherwise (eager and graph replays) |
 | `write_kv` | one thread per element (the only version) | `tests/gpu/test_write_kv.cpp` | measured once, no before and after: 3.8 us per launch at 1 to 16 rows, 9.3 us at 512 rows, 0.4% of a batch-1 step in Nsight Systems; `profiling.md`, "write_kv" | yes |
 | add + RMSNorm | `fast::add_rmsnorm` (fused; 128-bit loads, row kept in registers) | `tests/gpu/test_add_rmsnorm.cpp` | `profiling.md`, "Fused add_rmsnorm" and "Tuning add_rmsnorm" (10.9 to 4.0 us at 1 token, 11.1 to 5.3 us at 64; 105 us less per decode step) | yes, fused with the residual add |
 | Prefill attention | `flash_attention_prefill` (16 query rows of one head per warp, keys 16 at a time through `mma.sync`, online softmax per row, the chunk's keys and values read from qkv); the per-row decode kernels remain as `--prefill-attention paged` | `tests/gpu/test_flash_prefill.cpp`, `tests/gpu/test_paged_runner.cpp` | 32-bit divisions on the cache path, 115 to 96 registers per thread and 104 to 130 thread blocks at once: the last 256-row chunk of a 2,048-token prompt 0.924 to 0.578 ms per launch, occupancy 24.7% to 39.4%; the whole prompt in one launch 2.146 to 2.041 ms, tensor pipe at 19.9% of its peak, 93.9% of the sectors it asks for in L1; `profiling.md`, "FlashAttention prefill in chunks"; TTFT at 2,048 prompt tokens 1,507.9 to 203.1 ms against the decode kernels, "Prefill against prompt length" above | yes, default since 2026-11-10 |
@@ -793,7 +823,7 @@ Every kernel exists twice, a naive one that is obviously correct (the test oracl
 ## Reading these numbers
 
 - "engine + graphs" is the same engine with `--graphs`; the scoreboard scores criteria 2 and 3 on the better of the two series, which is the graph one. HF and llama.cpp are never helped by it.
-- The laptop GPU's clocks move between runs by 10 to 20%, so each configuration is run several times and the table shows the median of the runs.
+- The laptop GPU's clocks move between runs by 10 to 20%, so each configuration is run several times and the table shows the median of the runs. Its power limit moves too: 60 W in the evening of 2026-12-21, about 48 W for the first minute of a load, and more in other sessions (the vendor tool logged 55 + 30 W the evening before), so absolute numbers of two sessions can differ by 20% on the same commit.
 - At batch 1 the engine's time per token is the sum of its kernels plus launch gaps and host work; the profile block above separates them.
 - Both systems ignore EOS and generate exactly the requested number of tokens with greedy sampling, so the work per request is identical.
 - The "Teacher-forced vs HuggingFace" and free-running rows run the contiguous `ModelRunner`, which keeps the naive kernels as the oracle. The paged runner that serves requests runs the fast kernels; its own HF check (`PagedRunnerTest.ConcurrentSequencesMatchHuggingFaceTeacherForced`, up to 16 sequences at once) reads 1168 of 1171 argmax matches (99.74%) with a mean absolute logit error of 0.0248 (release build, main at df5324c, 2026-10-26, the same on two runs).
@@ -823,3 +853,25 @@ From `scripts/soak.py --hours 4 --rate 3`, measured on 2026-12-18 at commit a9a0
 Reading it. Nothing failed, nothing leaked and nothing slowed down. Two seconds after the last answer no request and no KV block was left behind, although 4,818 clients had walked away. After the first ten minutes server memory stayed between 644 and 655 MiB, except for about a minute after each burst, when it rose to about 700 MiB and came back down. Every refused request came from a burst and carried `Retry-After`. The median time per token in eight windows of half an hour went 20.6, 21.6, 22.0, 21.0, 21.8, 22.8, 20.5 and 21.5 ms, with no trend.
 
 Limits. The clock of the client ran 8.3% fast in this run (WSL had set the monotonic clock's tick to 10,833 instead of 10,000), so the run really took 3 hours and 42 minutes at 3.25 requests per second, and the times above and in `summary.json` are 8.3% too long. The script has used the raw hardware clock since. One run, one machine, one client process.
+
+## The clock under older results
+
+Until 2026-12-21, `engine bench`, `engine generate`, `scripts/baseline_hf.py`, `scripts/baseline_vllm.py` and the host-timed benchmarks in `scripts/` read `CLOCK_MONOTONIC`, and so do llama.cpp and Nsight Systems. Under WSL that clock runs at whatever rate systemd-timesyncd sets while Hyper-V resets the wall clock to the Windows host every 30 seconds, and it often ran fast. A fast clock makes every time too long and every rate too low by the same factor. The engine and the Python baselines now read `CLOCK_MONOTONIC_RAW`, which nothing adjusts, and `scripts/reproduce.sh` writes the rate of the adjustable clock to `results/environment.txt` (`monotonic_over_raw`) for llama.cpp and Nsight Systems, which still read it.
+
+How fast it ran was worked out afterwards from three references: the systemd journal, whose entries carry both clocks while the wall clock follows the host (kept from 2026-12-19 on, about ±0.25% over ten minutes); the start times stored in two Nsight Systems profiles of one boot (±1.5 to 3%); and the same setting measured in two sessions (±1 to 2%).
+
+| measured | what | `CLOCK_MONOTONIC` ran fast by | reference |
+| --- | --- | --- | --- |
+| 2026-10-17 | CUDA Graphs profiles | about 10% (8.5 to 11.5) | two Nsight Systems profiles |
+| 2026-10-15 to 2026-10-25 | first results, fast kernels, attention v2, llama.cpp, roofline | not known | none left |
+| 2026-11-09 to 2026-11-22 | first batch sweep, load and vLLM, stall probe, speculative decoding, tensor parallelism, prefix caching | not known | none left |
+| 2026-11-16 | the rerun behind the tables at the top of this file until 2026-12-21, and the README | about 4% (3.5 to 5.5), low confidence | the same commit measured again on 2026-12-21, itself corrected with the journal |
+| 2026-11-23 | decode step profiles | about 7% (5.5 to 9) | two Nsight Systems profiles |
+| 2026-12-15 | 64-row profiles, and likely that day's comparison | about 5% (3 to 8) | two Nsight Systems profiles |
+| 2026-12-16 | Qwen2.5-1.5B | about 5.6% (4.7 to 6.5) | two Nsight Systems profiles |
+| 2026-12-18 | Hours of chat traffic | 8.4% on average | the log's wall-clock start and end |
+| 2026-12-18 | `docs/comparison.md` | not affected: its client reads the raw clock | |
+| 2026-12-21, 00:00 to 00:40 | a first batch sweep with the grouped kernel, and a step sweep, both measured again | 4.6% | journal |
+| 2026-12-21, from 08:56 | everything this file and `performance.md` report from 2026-12-21 | 0.0% | journal |
+
+What it changes. A ratio measured within one session holds, because the error was the same for every run in it: graphs against eager, the engine against llama.cpp in one run, grouped against v2, attention's share of a step. A time or a rate on its own does not, and neither does a comparison across sessions, for example October against November, or `engine bench` numbers next to `docs/comparison.md`. Times taken on the GPU with CUDA events (the DRAM and GEMM peaks, the on-chip and kernel micro-benchmarks) and Nsight Compute are not affected. Nsight Systems appears to put kernel times on the adjustable clock (the gap between a step's NVTX range and its last kernel stays fixed through a run), so its microseconds carry the same error. The older sections were not measured again: read their absolute numbers as up to 10% slow.

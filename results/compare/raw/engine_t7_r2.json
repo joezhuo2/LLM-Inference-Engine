@@ -3,11 +3,11 @@
  "config": "default",
  "run": 2,
  "startup": {
-  "health_s": 3.0090959639992434,
-  "ready_s": 3.0236086419999992,
-  "footprint_mib": 6030.0,
-  "load_s": 1.79,
-  "graphs_s": 0.45,
+  "health_s": 6.269125433000227,
+  "ready_s": 6.318681000000652,
+  "footprint_mib": 6036.0,
+  "load_s": 3.13,
+  "graphs_s": 0.65,
   "kv_tokens": 167808.0
  },
  "command": [

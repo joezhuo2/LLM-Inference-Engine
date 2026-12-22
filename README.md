@@ -39,15 +39,15 @@ Output tokens per second on an RTX 5060 Laptop GPU (TinyLlama, BF16):
 
 | System | 1 request | 16 requests |
 | --- | --- | --- |
-| **This engine** | **144.9** | **1,738.5** |
-| llama.cpp | 125.8 | 1,483.8 |
-| HuggingFace transformers | 25.5 | 318.2 |
+| **This engine** | **139.2** | **1,689.7** |
+| llama.cpp | 126.2 | 1,447.3 |
+| HuggingFace transformers | 61.1 | 915.5 |
 
-- **Correct:** 99.57% of next-token picks match HuggingFace.
-- **Near the hardware limit:** decoding one request uses 93% of the GPU's measured memory bandwidth.
+- **Correct:** 99.46% of next-token picks match HuggingFace.
+- **Near the hardware limit:** decoding one request uses 90% of the GPU's measured memory bandwidth.
 
 > [!IMPORTANT]
-> vLLM and SGLang are still faster with many requests at once: 18% and 15% more tokens per second at 16 over HTTP, and the gap grows from there. See the [full comparison](docs/comparison.md), and [performance.md](performance.md) for how the table was measured.
+> vLLM and SGLang are still faster with many requests at once: 7% and 4% more tokens per second at 16 over HTTP, and the gap grows from there. See the [full comparison](docs/comparison.md), and [performance.md](performance.md) for how the table was measured.
 
 ## Quick start
 

@@ -1,4 +1,4 @@
-loaded weights in 2.06 s
-captured CUDA Graphs for 16 batch sizes in 0.80 s
-built the KV cache, runner and graphs in 0.94 s
+loaded weights in 1.96 s
+captured CUDA Graphs for 16 batch sizes in 0.87 s
+built the KV cache, runner and graphs in 0.98 s
 serving tinyllama on http://127.0.0.1:8125 with 10488 KV blocks; CORS origins: http://localhost:3000, https://llm-inference-engine-jz.vercel.app
