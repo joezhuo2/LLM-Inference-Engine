@@ -5,13 +5,13 @@ import { createElement, useRef, useState } from "react";
 import { ChunkedFigure } from "@/components/chunked-scene";
 import { GemmTilesFigure, GpuFloorplan, ReductionRaceFigure } from "@/components/gpu-floorplan";
 import { BucketsFigure, GenerateFigure, RankFigure, RooflineFigure, RoundedScoresFigure, SampleFigure, ShardsFigure, SpeculateFigure, SweepFigure, TokenizeFigure } from "@/components/scene-figures";
-import { CostFigure, SoakFigure } from "@/components/scene-figures-m7";
+import { CostFigure, GroupedFigure, SoakFigure } from "@/components/scene-figures-m7";
 import { LookupScene } from "@/components/kernels/embedding-lookup";
 import { TileSweepFigure } from "@/components/kernels/flash-prefill/figures";
 import { TablesFigure } from "@/components/kernels/prefix-caching/figures";
 import { useActiveStep } from "@/components/kernels/use-active-step";
 import { Scramble } from "@/components/scramble";
-import { bucketScene, costScene, type Entry, lookup, type Metric, type Milestone, milestones, rankScene, repoUrl, soakScene, sweepScene, tilesScene } from "@/content/build-log";
+import { bucketScene, costScene, type Entry, groupedScene, lookup, type Metric, type Milestone, milestones, rankScene, repoUrl, soakScene, sweepScene, tilesScene } from "@/content/build-log";
 import { flashShape } from "@/content/kernels/flash-prefill";
 import { spec } from "@/content/kernels/speculative-decoding";
 import { usePrefersReducedMotion } from "@/lib/reduced-motion";
@@ -50,6 +50,7 @@ const captions: Record<Scene | "idle", string> = {
   shards: "Each rank computes a partial result with its own weights, one rank after the other on the one GPU, and the partials are summed into the residual stream after attention and after the MLP.",
   cost: `A GPU hour costs the same whatever it makes. The engine keeps ${costScene.target}% of real chat requests inside the target only up to ${costScene.systems[0].best} per second, so its hour is spread over fewer tokens (measured; tokens per hour calculated).`,
   soak: `A client that leaves frees its row at the next step, and past ${soakScene.maxQueue} waiting requests a new one is told to come back later. Over ${soakScene.length} of chat traffic the server's memory stayed level (measured).`,
+  grouped: `${groupedScene.groupSize} query heads use the same keys and values. In v2 every head's block reads them itself; the grouped kernel reads each tile once into shared memory and its ${groupedScene.groupSize} warps score from that copy.`,
   warps: "Warps read the KV blocks a chunk at a time with a running max and sum in registers, so shared memory never holds the whole context.",
 };
 
@@ -57,7 +58,7 @@ function TilesScene() {
   return <TileSweepFigure mode="kernel" tile={flashShape.tile} warps={flashShape.warps} />;
 }
 
-const figures = { reduce: ReductionRaceFigure, gemm: GemmTilesFigure, tokenize: TokenizeFigure, generate: GenerateFigure, sample: SampleFigure, roofline: RooflineFigure, chunked: ChunkedFigure, buckets: BucketsFigure, sweep: SweepFigure, lookup: LookupScene, tiles: TilesScene, speculate: SpeculateFigure, rank: RankFigure, shards: ShardsFigure, prefix: TablesFigure, rounded: RoundedScoresFigure, cost: CostFigure, soak: SoakFigure };
+const figures = { reduce: ReductionRaceFigure, gemm: GemmTilesFigure, tokenize: TokenizeFigure, generate: GenerateFigure, sample: SampleFigure, roofline: RooflineFigure, chunked: ChunkedFigure, buckets: BucketsFigure, sweep: SweepFigure, lookup: LookupScene, tiles: TilesScene, speculate: SpeculateFigure, rank: RankFigure, shards: ShardsFigure, prefix: TablesFigure, rounded: RoundedScoresFigure, cost: CostFigure, soak: SoakFigure, grouped: GroupedFigure };
 
 const isStandalone = (s: Scene | "idle"): s is keyof typeof figures => s in figures;
 
