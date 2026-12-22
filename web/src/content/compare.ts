@@ -6,7 +6,7 @@ type BySystem<T> = Record<string, T>;
 export type CompareSummary = {
   environment: { date: string; commit: string; gpu: string; vllm: string; sglang: string; power_scheme: string; runs: number };
   systems: string[];
-  slo: { ttft_ms: number; tpot_ms: number };
+  slo: { ttft_ms: number; tpot_ms: number; target_attainment: number };
   t1: BySystem<Record<string, { output_throughput: Cell; tpot_s_p50: Cell }>>;
   t2: BySystem<Record<string, Record<"output_throughput" | "ttft_s_p50" | "ttft_s_p99" | "tpot_s_p50" | "tpot_s_p99" | "goodput", Cell>>>;
   t3: BySystem<Cell>;

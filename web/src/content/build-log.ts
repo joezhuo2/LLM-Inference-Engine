@@ -3,7 +3,7 @@ import { cellNumber, embeddingLaunch, environment, graphRule, medianOf, modelSha
 import { more as specMore, spec, specFmt } from "./kernels/speculative-decoding";
 import { shardedForward } from "./kernels/tensor-parallelism";
 import { pcFmt, prefix } from "./kernels/prefix-caching";
-import { compare, insideTarget, prefillMs } from "./compare";
+import { cell, compare, insideTarget, prefillMs } from "./compare";
 
 export type Bar = { label: string; value: number; highlight?: boolean };
 
@@ -18,7 +18,7 @@ export type Entry = {
   title: string;
   text: string;
   metric?: Metric;
-  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded";
+  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost";
 };
 
 export type Milestone = { id: string; name: string; dates: string; goal: string; entries: Entry[] };
@@ -48,6 +48,22 @@ const soak = (column: string) => tableValue("hours-of-chat-traffic", {}, column,
 const soakMemory = (column: string) => tableValue("hours-of-chat-traffic", { "": "server memory (MiB)" }, column, 1, "results");
 
 const chat = { engine: insideTarget("engine"), vllm: insideTarget("vllm"), sglang: insideTarget("sglang") };
+const chatRates = Object.keys(compare?.t8.engine ?? {});
+export const costScene = {
+  rates: chatRates.map(Number),
+  target: 100 * (compare?.slo.target_attainment ?? 0),
+  ttftMs: compare?.slo.ttft_ms ?? 0,
+  tpotMs: compare?.slo.tpot_ms ?? 0,
+  gpuHour: (compare?.price.gpu_hour_usd ?? 0).toFixed(2),
+  systems: ([["engine", "engine"], ["vllm", "vLLM"], ["sglang", "SGLang"]] as const).map(([id, label]) => ({
+    id,
+    label,
+    own: id === "engine",
+    best: chat[id].rate,
+    mtokPerHour: (chat[id].tokens * 3600) / 1e6,
+    points: chatRates.map((rate) => ({ rate: Number(rate), pct: cell(compare?.t8[id][rate].attainment, 100) ?? 0 })),
+  })),
+};
 const perSecond = (rate: number) => `${rate} request${rate === 1 ? "" : "s"} per second`;
 
 function sweepTokens(maxBatch: string) {
@@ -661,7 +677,7 @@ export const milestones: Milestone[] = [
         date: "Dec 18",
         prs: [241],
         branch: "bench/business-metrics",
-        scene: "sweep",
+        scene: "cost",
         title: "What a token costs",
         text: `The old target, 50 ms per token, was so loose that all three servers always met it. Now it is ${compare?.slo.tpot_ms} ms, and the requests are real: questions people asked ChatGPT, with answers as long as the ones they got. The engine keeps nine in ten of them inside the target up to ${perSecond(chat.engine.rate)}, vLLM and SGLang up to ${chat.vllm.rate}, the highest rate tried. On a GPU rented at $${compare?.price.gpu_hour_usd.toFixed(2)} an hour, a million tokens inside the target cost ${(chat.engine.usd / chat.vllm.usd).toFixed(1)} times what they cost on vLLM. Long answers overlap more, and the engine's decode step slows down most when many requests run at once.`,
         metric: {

@@ -5,12 +5,13 @@ import { createElement, useRef, useState } from "react";
 import { ChunkedFigure } from "@/components/chunked-scene";
 import { GemmTilesFigure, GpuFloorplan, ReductionRaceFigure } from "@/components/gpu-floorplan";
 import { BucketsFigure, GenerateFigure, RankFigure, RooflineFigure, RoundedScoresFigure, SampleFigure, ShardsFigure, SpeculateFigure, SweepFigure, TokenizeFigure } from "@/components/scene-figures";
+import { CostFigure } from "@/components/scene-figures-m7";
 import { LookupScene } from "@/components/kernels/embedding-lookup";
 import { TileSweepFigure } from "@/components/kernels/flash-prefill/figures";
 import { TablesFigure } from "@/components/kernels/prefix-caching/figures";
 import { useActiveStep } from "@/components/kernels/use-active-step";
 import { Scramble } from "@/components/scramble";
-import { bucketScene, type Entry, lookup, type Metric, type Milestone, milestones, rankScene, repoUrl, sweepScene, tilesScene } from "@/content/build-log";
+import { bucketScene, costScene, type Entry, lookup, type Metric, type Milestone, milestones, rankScene, repoUrl, sweepScene, tilesScene } from "@/content/build-log";
 import { flashShape } from "@/content/kernels/flash-prefill";
 import { spec } from "@/content/kernels/speculative-decoding";
 import { usePrefersReducedMotion } from "@/lib/reduced-motion";
@@ -47,6 +48,7 @@ const captions: Record<Scene | "idle", string> = {
   prefix: "Two block tables point at the same four blocks of the pool: the second request starts with the first one's prompt, so it prefills only its own last block, and each shared block counts the sequences that hold it.",
   rounded: "Scores this large are 16 apart in BF16. Rounded, three different scores become one and share the weight; kept in FP32, the largest takes almost all of it.",
   shards: "Each rank computes a partial result with its own weights, one rank after the other on the one GPU, and the partials are summed into the residual stream after attention and after the MLP.",
+  cost: `A GPU hour costs the same whatever it makes. The engine keeps ${costScene.target}% of real chat requests inside the target only up to ${costScene.systems[0].best} per second, so its hour is spread over fewer tokens (measured; tokens per hour calculated).`,
   warps: "Warps read the KV blocks a chunk at a time with a running max and sum in registers, so shared memory never holds the whole context.",
 };
 
@@ -54,7 +56,7 @@ function TilesScene() {
   return <TileSweepFigure mode="kernel" tile={flashShape.tile} warps={flashShape.warps} />;
 }
 
-const figures = { reduce: ReductionRaceFigure, gemm: GemmTilesFigure, tokenize: TokenizeFigure, generate: GenerateFigure, sample: SampleFigure, roofline: RooflineFigure, chunked: ChunkedFigure, buckets: BucketsFigure, sweep: SweepFigure, lookup: LookupScene, tiles: TilesScene, speculate: SpeculateFigure, rank: RankFigure, shards: ShardsFigure, prefix: TablesFigure, rounded: RoundedScoresFigure };
+const figures = { reduce: ReductionRaceFigure, gemm: GemmTilesFigure, tokenize: TokenizeFigure, generate: GenerateFigure, sample: SampleFigure, roofline: RooflineFigure, chunked: ChunkedFigure, buckets: BucketsFigure, sweep: SweepFigure, lookup: LookupScene, tiles: TilesScene, speculate: SpeculateFigure, rank: RankFigure, shards: ShardsFigure, prefix: TablesFigure, rounded: RoundedScoresFigure, cost: CostFigure };
 
 const isStandalone = (s: Scene | "idle"): s is keyof typeof figures => s in figures;
 

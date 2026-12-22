@@ -289,7 +289,7 @@ export function RooflineFigure() {
   );
 }
 
-function Key({ x, y, children, anchor, className = "fill-text", size = 14 }: { x: number; y: number; children: React.ReactNode; anchor?: "end" | "middle"; className?: string; size?: 12 | 14 }) {
+export function Key({ x, y, children, anchor, className = "fill-text", size = 14 }: { x: number; y: number; children: React.ReactNode; anchor?: "end" | "middle"; className?: string; size?: 12 | 14 }) {
   return (
     <text x={x} y={y} textAnchor={anchor} className={`${className} ${size === 14 ? "text-[14px]" : "text-[12px]"}`}>
       {children}

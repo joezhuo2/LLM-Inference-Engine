@@ -5,6 +5,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 ## web/timeline-scenes
 
 - Part A: the site reads the facts behind the newest timeline entries at build time: `web/scripts/timeline-scenes.mjs` takes the outcomes, bursts and memory of the soak run from `results/soak/`, the V4.1 baseline from `results/llamacpp_v41.json` and `baselines.md`, OLMoE's expert counts and the grouped kernel's tile size from the sources, and fails the build when one is missing.
+- Part A: the timeline entry on what a token costs has its own scene instead of the batch sweep: the share of chat requests inside the target at each rate for the three servers, and the tokens one GPU hour makes at the highest rate that still meets it (calculated).
 
 ## sched/expert-passes
 
