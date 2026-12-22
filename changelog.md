@@ -9,6 +9,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: the entry on nearly four hours of chat traffic has its own scene: a row freed when its client leaves, a full queue that answers 429, then the measured outcomes and the server's memory over the run with its bursts.
 - Part A: the grouped attention entry has its own scene: 8 query heads each reading a tile of keys and values against one read into shared memory for all 8, and the measured attention time of both kernels.
 - Part A: the entry on opening the 304 GB model has its own scene: the model beside the GPU's memory to scale, the headers read from its 7 files, and only the pages of a touched weight leaving the disk (illustrative).
+- Part A: the OLMoE entry has its own scene: token rows sorted by expert, one product per expert, and the three kernels still to be written marked (illustrative picks).
 
 ## sched/expert-passes
 
