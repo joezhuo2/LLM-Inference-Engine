@@ -69,6 +69,26 @@ The llama.cpp baseline is a pinned release (b11870) built outside the repo, plus
 scripts/setup_llamacpp.sh
 ```
 
+DeepSeek V4.1 Flash has its own llama.cpp build, a newer release (b13591) beside the pinned one, because the pinned one lacks later fixes for that model:
+
+```bash
+LLAMA_CPP_DIR=~/.cache/llmie/llama.cpp-v41 LLAMA_CPP_REF=b13591 LLAMA_TARGETS="llama-server llama-tokenize" scripts/setup_llamacpp.sh
+```
+
+The goldens for its GGUF loader, prompt format and tokenizer need the 304 GB model in `models/DeepSeek-V4.1-Flash-1214-Uncensored-Q2_K-Fast` and DeepSeek's `tokenizer.json`, `tokenizer_config.json` and `config.json` in `models/deepseek-v4.1-flash-hf`; without them those tests skip:
+
+```bash
+V41=models/DeepSeek-V4.1-Flash-1214-Uncensored-Q2_K-Fast/DeepSeek-V4.1-Flash-1214-GSQ-RCO-Q2_K-Fast-00001-of-00007.gguf
+~/.venvs/llmie/bin/python scripts/gguf_golden.py --model $V41 --gguf-py ~/.cache/llmie/llama.cpp-v41/gguf-py --out tests/golden/v41/gguf.json
+~/.venvs/llmie/bin/python scripts/tokenizer_golden.py --model models/deepseek-v4.1-flash-hf --out tests/golden/v41/tokenizer.json
+```
+
+The llama.cpp baseline on that model saves greedy tokens for five fixed prompts with the time to the first token, tokens per second, disk reads and peak memory. It takes most of the laptop's memory and disk bandwidth, so run it with everything else closed:
+
+```bash
+~/.venvs/llmie/bin/python scripts/baseline_v41.py --model $V41 --out results/llamacpp_v41.json
+```
+
 The vLLM baseline of the load runs is a pinned release (0.32.0) in its own virtual environment, `~/.venvs/llmie-vllm`; without it `reproduce.sh` skips the vLLM rows:
 
 ```bash

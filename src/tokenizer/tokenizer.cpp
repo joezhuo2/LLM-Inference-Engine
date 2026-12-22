@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "engine/loader/gguf.h"
 #include "engine/tokenizer/bpe.h"
 
 namespace engine {
@@ -25,6 +26,7 @@ Tokenizer::Tokenizer(const std::filesystem::path& file) {
         vocab_size_ = bpe_->vocab_size();
         unk_id_ = bos_id_ = -1;
         eos_id_ = bpe_->eos_id();
+        chat_template_ = ChatTemplate::chatml;
         return;
     }
     sp_ = std::make_unique<sentencepiece::SentencePieceProcessor>();
@@ -42,6 +44,20 @@ Tokenizer::Tokenizer(const std::filesystem::path& file) {
         fail(file.string() + " must encode '\\n' as the dummy prefix and the <0x0A> byte piece");
 }
 
+Tokenizer::Tokenizer(const GgufModel& model)
+    : bpe_(std::make_unique<BpeTokenizer>(model)),
+      vocab_size_(bpe_->vocab_size()),
+      unk_id_(-1),
+      eos_id_(bpe_->eos_id()),
+      chat_template_(ChatTemplate::deepseek41) {
+    const GgufMetadata& m = model.metadata();
+    if (m.get<std::string_view>("general.architecture") != "deepseek41")
+        fail("only GGUF files of the architecture 'deepseek41' are supported");
+    const auto bos = m.get<int64_t>("tokenizer.ggml.bos_token_id");
+    if (bos < 0 || bos >= vocab_size_) fail("the GGUF start token is outside the vocabulary");
+    bos_id_ = int32_t(bos);
+}
+
 Tokenizer::~Tokenizer() = default;
 Tokenizer::Tokenizer(Tokenizer&&) noexcept = default;
 Tokenizer& Tokenizer::operator=(Tokenizer&&) noexcept = default;
@@ -54,10 +70,6 @@ void Tokenizer::append_text(std::vector<int32_t>& out, std::string_view text, bo
     if (ids.size() < 2 || !std::equal(sentinel_.begin(), sentinel_.end(), ids.begin()))
         fail("the newline sentinel merged with the text");
     out.insert(out.end(), ids.begin() + 2, ids.end());
-}
-
-ChatTemplate Tokenizer::chat_template() const {
-    return bpe_ ? ChatTemplate::chatml : ChatTemplate::zephyr;
 }
 
 std::vector<int32_t> Tokenizer::encode(std::string_view text, bool add_bos) const {

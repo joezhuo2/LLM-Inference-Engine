@@ -11,6 +11,8 @@
 #include <stdexcept>
 #include <tuple>
 
+#include "engine/loader/gguf.h"
+
 namespace engine {
 
 namespace {
@@ -21,12 +23,15 @@ constexpr std::string_view kSplitPattern =
     R"((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+)";
 constexpr std::string_view kEndOfTurn = "<|im_end|>";
 constexpr int32_t kMaxId = 1 << 24;
+constexpr int64_t kGgufNormal = 1;
+constexpr int64_t kGgufControl = 3;
+constexpr int64_t kGgufUserDefined = 4;
 
 [[noreturn]] void fail(const std::string& what) {
     throw std::runtime_error("tokenizer: " + what);
 }
 
-enum class Kind { letter, number, space, other };
+enum class Kind { letter, mark, number, space, symbol, other };
 
 struct Char {
     int32_t code;
@@ -34,6 +39,13 @@ struct Char {
     size_t begin;
 
     bool newline() const { return code == '\r' || code == '\n'; }
+    bool word() const { return kind == Kind::letter || kind == Kind::mark; }
+    bool ascii_letter() const {
+        return (code >= 'a' && code <= 'z') || (code >= 'A' && code <= 'Z');
+    }
+    bool kana_or_han() const {
+        return (code >= 0x4E00 && code <= 0x9FA5) || (code >= 0x3040 && code <= 0x30FF);
+    }
 };
 
 Kind kind_of(int32_t code) {
@@ -45,6 +57,10 @@ Kind kind_of(int32_t code) {
         case UTF8PROC_CATEGORY_LM:
         case UTF8PROC_CATEGORY_LO:
             return Kind::letter;
+        case UTF8PROC_CATEGORY_MN:
+        case UTF8PROC_CATEGORY_MC:
+        case UTF8PROC_CATEGORY_ME:
+            return Kind::mark;
         case UTF8PROC_CATEGORY_ND:
         case UTF8PROC_CATEGORY_NL:
         case UTF8PROC_CATEGORY_NO:
@@ -53,6 +69,18 @@ Kind kind_of(int32_t code) {
         case UTF8PROC_CATEGORY_ZL:
         case UTF8PROC_CATEGORY_ZP:
             return Kind::space;
+        case UTF8PROC_CATEGORY_PC:
+        case UTF8PROC_CATEGORY_PD:
+        case UTF8PROC_CATEGORY_PS:
+        case UTF8PROC_CATEGORY_PE:
+        case UTF8PROC_CATEGORY_PI:
+        case UTF8PROC_CATEGORY_PF:
+        case UTF8PROC_CATEGORY_PO:
+        case UTF8PROC_CATEGORY_SM:
+        case UTF8PROC_CATEGORY_SC:
+        case UTF8PROC_CATEGORY_SK:
+        case UTF8PROC_CATEGORY_SO:
+            return Kind::symbol;
         default:
             return Kind::other;
     }
@@ -84,12 +112,22 @@ size_t contraction_end(const std::vector<Char>& c, size_t i) {
     return i;
 }
 
+template <typename Keep>
+size_t run_end(const std::vector<Char>& c, size_t from, size_t stop, Keep keep) {
+    while (from < stop && keep(c[from])) ++from;
+    return from;
+}
+
+size_t space_end(const std::vector<Char>& c, size_t i, size_t stop) {
+    const size_t spaces = run_end(c, i, stop, [](const Char& x) { return x.kind == Kind::space; });
+    for (size_t k = spaces; k > i; --k)
+        if (c[k - 1].newline()) return k;
+    return spaces == stop || spaces - i <= 1 ? spaces : spaces - 1;
+}
+
 size_t word_end(const std::vector<Char>& c, size_t i) {
     if (const size_t end = contraction_end(c, i); end > i) return end;
-    const auto run = [&](size_t from, auto&& keep) {
-        while (from < c.size() && keep(c[from])) ++from;
-        return from;
-    };
+    const auto run = [&](size_t from, auto&& keep) { return run_end(c, from, c.size(), keep); };
     const auto is = [](Kind kind) { return [kind](const Char& x) { return x.kind == kind; }; };
     const auto newline = [](const Char& x) { return x.newline(); };
 
@@ -98,12 +136,64 @@ size_t word_end(const std::vector<Char>& c, size_t i) {
     if (const size_t end = run(letters, is(Kind::letter)); end > letters) return end;
     if (c[i].kind == Kind::number) return i + 1;
     const size_t others = i + (c[i].code == ' ' ? 1 : 0);
-    if (const size_t end = run(others, is(Kind::other)); end > others) return run(end, newline);
+    const auto other = [](const Char& x) {
+        return x.kind != Kind::letter && x.kind != Kind::number && x.kind != Kind::space;
+    };
+    if (const size_t end = run(others, other); end > others) return run(end, newline);
+    return space_end(c, i, c.size());
+}
 
-    const size_t spaces = run(i, is(Kind::space));
-    for (size_t k = spaces; k > i; --k)
-        if (c[k - 1].newline()) return k;
-    return spaces == c.size() || spaces - i == 1 ? spaces : spaces - 1;
+size_t deepseek_word_end(const std::vector<Char>& c, size_t i, size_t stop) {
+    const auto word = [](const Char& x) { return x.word(); };
+    if (c[i].kind == Kind::symbol && c[i].code < 0x80) {
+        const size_t end = run_end(c, i + 1, stop, [](const Char& x) { return x.ascii_letter(); });
+        if (end > i + 1) return end;
+    }
+    if (c[i].kind != Kind::letter && c[i].kind != Kind::symbol && !c[i].newline())
+        if (const size_t end = run_end(c, i + 1, stop, word); end > i + 1) return end;
+    if (const size_t end = run_end(c, i, stop, word); end > i) return end;
+    const size_t symbols = i + (c[i].code == ' ' ? 1 : 0);
+    const size_t end =
+        run_end(c, symbols, stop, [](const Char& x) { return x.kind == Kind::symbol; });
+    if (end > symbols) return run_end(c, end, stop, [](const Char& x) { return x.newline(); });
+    return space_end(c, i, stop);
+}
+
+void split_deepseek_words(const std::vector<Char>& c, size_t begin, size_t stop,
+                          std::vector<size_t>& ends) {
+    for (size_t i = begin; i < stop;) {
+        size_t end = deepseek_word_end(c, i, stop);
+        if (end == i) {
+            while (end < stop && deepseek_word_end(c, end, stop) == end) ++end;
+        }
+        ends.push_back(end);
+        i = end;
+    }
+}
+
+std::vector<size_t> deepseek_ends(const std::vector<Char>& c) {
+    std::vector<size_t> ends;
+    for (size_t i = 0; i < c.size();) {
+        const auto number = [](const Char& x) { return x.kind == Kind::number; };
+        if (number(c[i])) {
+            i = run_end(c, i, std::min(i + 3, c.size()), number);
+            ends.push_back(i);
+            continue;
+        }
+        const bool kana_or_han = c[i].kana_or_han();
+        const size_t stop = run_end(c, i, c.size(), [&](const Char& x) {
+            return !number(x) && x.kana_or_han() == kana_or_han;
+        });
+        split_deepseek_words(c, i, stop, ends);
+        i = stop;
+    }
+    return ends;
+}
+
+std::vector<size_t> qwen_ends(const std::vector<Char>& c) {
+    std::vector<size_t> ends;
+    for (size_t i = 0; i < c.size(); ends.push_back(i)) i = word_end(c, i);
+    return ends;
 }
 
 std::string nfc(std::string_view text) {
@@ -138,6 +228,12 @@ const json& at(const json& j, const char* key) {
     return j.at(key);
 }
 
+std::pair<std::string, std::string> split_merge(std::string_view text) {
+    const size_t space = text.find(' ');
+    if (space == std::string_view::npos) fail("the merge '" + std::string(text) + "' has no space");
+    return {std::string(text.substr(0, space)), std::string(text.substr(space + 1))};
+}
+
 void require_supported(const json& j) {
     if (at(at(j, "model"), "type") != "BPE") fail("only BPE models are supported");
     if (!at(j, "normalizer").is_object() || at(at(j, "normalizer"), "type") != "NFC")
@@ -156,14 +252,14 @@ void require_supported(const json& j) {
 
 }  // namespace
 
-std::vector<std::string_view> split_for_bpe(std::string_view text) {
+std::vector<std::string_view> split_for_bpe(std::string_view text, BpeSplit split) {
     const std::vector<Char> chars = read_chars(text);
     std::vector<std::string_view> words;
-    for (size_t i = 0; i < chars.size();) {
-        const size_t end = word_end(chars, i);
+    size_t begin = 0;
+    for (const size_t end : split == BpeSplit::qwen ? qwen_ends(chars) : deepseek_ends(chars)) {
         const size_t stop = end < chars.size() ? chars[end].begin : text.size();
-        words.push_back(text.substr(chars[i].begin, stop - chars[i].begin));
-        i = end;
+        words.push_back(text.substr(begin, stop - begin));
+        begin = stop;
     }
     return words;
 }
@@ -204,6 +300,53 @@ std::string replace_invalid_utf8(std::string_view bytes) {
     return out;
 }
 
+void BpeTokenizer::place(int32_t id, std::string piece) {
+    if (id < 0 || id >= kMaxId) fail("token id " + std::to_string(id) + " is out of range");
+    if (size_t(id) >= pieces_.size()) {
+        pieces_.resize(size_t(id) + 1);
+        special_.resize(size_t(id) + 1);
+    }
+    pieces_[size_t(id)] = std::move(piece);
+}
+
+std::unordered_map<std::string, int32_t> BpeTokenizer::add_vocab(const Vocab& vocab) {
+    const auto symbols = bytes_of_symbols();
+    std::unordered_map<std::string, int32_t> ids;
+    for (const auto& [text, id] : vocab) {
+        std::string piece;
+        for (const Char& c : read_chars(text)) {
+            const auto symbol = symbols.find(c.code);
+            if (symbol == symbols.end()) fail("the piece '" + text + "' is not byte-level");
+            piece += symbol->second;
+        }
+        ids.emplace(text, id);
+        if (piece.size() == 1) byte_ids_[uint8_t(piece[0])] = id + 1;
+        place(id, std::move(piece));
+    }
+    for (int32_t& id : byte_ids_)
+        if (--id < 0) fail("the vocabulary lacks a piece for some byte");
+    return ids;
+}
+
+void BpeTokenizer::add_merges(const std::vector<std::pair<std::string, std::string>>& merges,
+                              const std::unordered_map<std::string, int32_t>& ids) {
+    const auto id_of = [&](const std::string& piece) {
+        const auto it = ids.find(piece);
+        if (it == ids.end()) fail("the merges use the unknown piece '" + piece + "'");
+        return it->second;
+    };
+    int32_t rank = 0;
+    for (const auto& [left, right] : merges)
+        merges_.emplace(pair_key(id_of(left), id_of(right)), Merge{rank++, id_of(left + right)});
+}
+
+void BpeTokenizer::add_token(std::string text, int32_t id, bool special) {
+    if (text.empty()) fail("an added token is empty");
+    place(id, text);
+    special_[size_t(id)] = special;
+    added_.emplace_back(std::move(text), id);
+}
+
 BpeTokenizer::BpeTokenizer(const std::filesystem::path& file) {
     std::ifstream in(file);
     if (!in) fail("cannot open " + file.string());
@@ -211,63 +354,23 @@ BpeTokenizer::BpeTokenizer(const std::filesystem::path& file) {
     if (j.is_discarded()) fail(file.string() + " is not valid JSON");
     try {
         require_supported(j);
-        const json& vocab = at(at(j, "model"), "vocab");
         const json& added = at(j, "added_tokens");
-
-        const auto place = [&](int32_t id, std::string piece) {
-            if (id < 0 || id >= kMaxId) fail("token id " + std::to_string(id) + " is out of range");
-            if (size_t(id) >= pieces_.size()) pieces_.resize(size_t(id) + 1);
-            pieces_[size_t(id)] = std::move(piece);
-        };
-        const auto symbols = bytes_of_symbols();
-        std::unordered_map<std::string, int32_t> ids;
-        for (const auto& [text, value] : vocab.items()) {
-            std::string piece;
-            for (const Char& c : read_chars(text)) {
-                const auto symbol = symbols.find(c.code);
-                if (symbol == symbols.end()) fail("the piece '" + text + "' is not byte-level");
-                piece += symbol->second;
-            }
-            ids.emplace(text, value.get<int32_t>());
-            if (piece.size() == 1) byte_ids_[uint8_t(piece[0])] = value.get<int32_t>() + 1;
-            place(value.get<int32_t>(), std::move(piece));
-        }
-        for (int32_t& id : byte_ids_)
-            if (--id < 0) fail("the vocabulary lacks a piece for some byte");
-
-        const auto id_of = [&](const std::string& piece) {
-            const auto it = ids.find(piece);
-            if (it == ids.end()) fail("the merges use the unknown piece '" + piece + "'");
-            return it->second;
-        };
-        int32_t rank = 0;
+        Vocab vocab;
+        for (const auto& [text, id] : at(at(j, "model"), "vocab").items())
+            vocab.emplace_back(text, id.get<int32_t>());
+        std::vector<std::pair<std::string, std::string>> merges;
         for (const json& merge : at(at(j, "model"), "merges")) {
-            std::string left, right;
-            if (merge.is_array()) {
-                left = merge.at(0).get<std::string>();
-                right = merge.at(1).get<std::string>();
-            } else {
-                const auto text = merge.get<std::string>();
-                const size_t space = text.find(' ');
-                if (space == std::string::npos) fail("the merge '" + text + "' has no space");
-                left = text.substr(0, space);
-                right = text.substr(space + 1);
-            }
-            merges_.emplace(pair_key(id_of(left), id_of(right)),
-                            Merge{rank++, id_of(left + right)});
+            if (merge.is_array())
+                merges.emplace_back(merge.at(0).get<std::string>(), merge.at(1).get<std::string>());
+            else
+                merges.push_back(split_merge(merge.get<std::string>()));
         }
-
-        special_.resize(pieces_.size());
+        add_merges(merges, add_vocab(vocab));
         for (const json& token : added) {
-            const auto id = at(token, "id").get<int32_t>();
             const auto text = at(token, "content").get<std::string>();
             for (const char* flag : {"lstrip", "rstrip", "single_word", "normalized"})
                 if (at(token, flag) != false) fail("unsupported flags on the token " + text);
-            if (text.empty()) fail("an added token is empty");
-            place(id, text);
-            special_.resize(pieces_.size());
-            special_[size_t(id)] = at(token, "special").get<bool>();
-            added_.emplace_back(text, id);
+            add_token(text, at(token, "id").get<int32_t>(), at(token, "special").get<bool>());
         }
     } catch (const json::exception& e) {
         fail(file.string() + ": " + e.what());
@@ -276,6 +379,37 @@ BpeTokenizer::BpeTokenizer(const std::filesystem::path& file) {
                                   [](const auto& token) { return token.first == kEndOfTurn; });
     if (eos == added_.end()) fail(file.string() + " has no " + std::string(kEndOfTurn) + " token");
     eos_id_ = eos->second;
+}
+
+BpeTokenizer::BpeTokenizer(const GgufModel& model) : split_(BpeSplit::deepseek) {
+    const GgufMetadata& m = model.metadata();
+    if (m.get<std::string_view>("tokenizer.ggml.model") != "gpt2" ||
+        m.get<std::string_view>("tokenizer.ggml.pre") != "joyai-llm")
+        fail("only GGUF files with the 'gpt2' model and the 'joyai-llm' split are supported");
+    const auto& tokens = m.get<std::vector<std::string_view>>("tokenizer.ggml.tokens");
+    const auto& types = m.get<std::vector<int64_t>>("tokenizer.ggml.token_type");
+    if (tokens.size() != types.size() || tokens.size() > size_t(kMaxId))
+        fail("the GGUF token list and token types do not match");
+
+    Vocab vocab;
+    for (size_t id = 0; id < tokens.size(); ++id) {
+        const std::string text(tokens[id]);
+        if (types[id] == kGgufNormal)
+            vocab.emplace_back(text, int32_t(id));
+        else if (types[id] == kGgufControl || types[id] == kGgufUserDefined)
+            add_token(text, int32_t(id), types[id] == kGgufControl);
+        else
+            fail("unsupported GGUF type on the token '" + text + "'");
+    }
+    std::vector<std::pair<std::string, std::string>> merges;
+    for (const std::string_view merge :
+         m.get<std::vector<std::string_view>>("tokenizer.ggml.merges"))
+        merges.push_back(split_merge(merge));
+    add_merges(merges, add_vocab(vocab));
+
+    const auto eos = m.get<int64_t>("tokenizer.ggml.eos_token_id");
+    if (eos < 0 || eos >= vocab_size()) fail("the GGUF end token is outside the vocabulary");
+    eos_id_ = int32_t(eos);
 }
 
 std::vector<int32_t> BpeTokenizer::encode(std::string_view text) const {
@@ -304,8 +438,8 @@ std::vector<int32_t> BpeTokenizer::encode(std::string_view text) const {
 
 void BpeTokenizer::append_text(std::vector<int32_t>& out, std::string_view text) const {
     if (text.empty()) return;
-    const std::string normalized = nfc(text);
-    for (const std::string_view word : split_for_bpe(normalized)) append_word(out, word);
+    const std::string normalized = split_ == BpeSplit::qwen ? nfc(text) : std::string(text);
+    for (const std::string_view word : split_for_bpe(normalized, split_)) append_word(out, word);
 }
 
 void BpeTokenizer::append_word(std::vector<int32_t>& out, std::string_view word) const {

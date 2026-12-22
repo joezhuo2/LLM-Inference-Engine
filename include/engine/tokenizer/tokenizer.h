@@ -17,10 +17,12 @@ class SentencePieceProcessor;
 namespace engine {
 
 class BpeTokenizer;
+class GgufModel;
 
 class Tokenizer {
 public:
     explicit Tokenizer(const std::filesystem::path& file);
+    explicit Tokenizer(const GgufModel& model);
     ~Tokenizer();
     Tokenizer(Tokenizer&&) noexcept;
     Tokenizer& operator=(Tokenizer&&) noexcept;
@@ -31,7 +33,7 @@ public:
     int32_t vocab_size() const { return vocab_size_; }
     int32_t bos_id() const { return bos_id_; }
     int32_t eos_id() const { return eos_id_; }
-    ChatTemplate chat_template() const;
+    ChatTemplate chat_template() const { return chat_template_; }
 
 private:
     void append_text(std::vector<int32_t>& out, std::string_view text, bool first) const;
@@ -42,6 +44,7 @@ private:
     int32_t unk_id_ = 0;
     int32_t bos_id_ = 0;
     int32_t eos_id_ = 0;
+    ChatTemplate chat_template_ = ChatTemplate::zephyr;
     std::vector<int32_t> sentinel_;
 };
 

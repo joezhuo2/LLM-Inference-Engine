@@ -2709,3 +2709,9 @@
 - **low-rank query and output projections** => 
 - **sliding window and compressed KV layers** => 
 - **YaRN rope scaling** => 
+
+### Its tokenizer and prompts
+
+- **pre-tokenizer as a sequence of splits** => 
+- **control tokens against user-defined tokens** => 
+- **reasoning effort in the prompt** => 

@@ -3,6 +3,7 @@ include(GoogleTest)
 set(ENGINE_TEST_DEFINITIONS
   ENGINE_MODEL_DIR="${PROJECT_SOURCE_DIR}/models/tinyllama"
   ENGINE_QWEN_DIR="${PROJECT_SOURCE_DIR}/models/qwen2.5-1.5b-instruct"
+  ENGINE_V41_GGUF="${PROJECT_SOURCE_DIR}/models/DeepSeek-V4.1-Flash-1214-Uncensored-Q2_K-Fast/DeepSeek-V4.1-Flash-1214-GSQ-RCO-Q2_K-Fast-00001-of-00007.gguf"
   ENGINE_GOLDEN_DIR="${PROJECT_SOURCE_DIR}/tests/golden"
   ENGINE_SCRIPTS_DIR="${PROJECT_SOURCE_DIR}/scripts")
 
@@ -21,6 +22,7 @@ add_executable(unit_tests
   unit/test_config.cpp
   unit/test_deepseek_config.cpp
   unit/test_gguf.cpp
+  unit/test_gguf_golden.cpp
   unit/test_graph_buckets.cpp
   unit/test_cors.cpp
   unit/test_host_check.cpp
