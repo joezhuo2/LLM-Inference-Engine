@@ -18,7 +18,7 @@ export type Entry = {
   title: string;
   text: string;
   metric?: Metric;
-  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost" | "soak" | "grouped" | "mapped" | "experts" | "streamed";
+  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost" | "soak" | "grouped" | "mapped" | "experts" | "streamed" | "layers";
 };
 
 export type Milestone = { id: string; name: string; dates: string; goal: string; entries: Entry[] };
@@ -120,6 +120,7 @@ export const groupedScene = { groupSize, kvHeads: shape.kv_heads, tile: facts.gr
 export const mappedScene = { gb: facts.v41.gb, files: facts.v41.files, vramGb: hardware().vram_gb };
 export const expertsScene = { experts: facts.olmoe.experts, perToken: facts.olmoe.per_token };
 export const streamedScene = { experts: facts.v41.experts, perToken: facts.v41.per_token, gb: facts.v41.gb, cacheMib: facts.v41.cache_mib, without: facts.v41.tokens_per_s.without, cached: facts.v41.tokens_per_s.cached, readGib: facts.v41.reply.read_gib, replyTokens: facts.v41.reply.tokens };
+export const layersScene = { layers: shape.layers, firstPct: 100 * facts.layer_checks.first_limit, pct: 100 * facts.layer_checks.limit, tinyKb: facts.layer_checks.tiny_kb, gb: facts.v41.gb };
 
 export const lookup = embeddingLaunch();
 
@@ -752,6 +753,15 @@ export const milestones: Milestone[] = [
         title: "A 304 GB model at one token per second",
         text: "Before writing a runner for DeepSeek V4.1 Flash, llama.cpp sets the bar on the same laptop: about one token per second, with most experts read from disk as they are needed. A 1 GB cache of experts on the GPU makes the difference; without it the speed is 0.15 tokens per second. The tokens it picks for five fixed prompts are saved, so the engine's own runner can be checked against them.",
         metric: { kind: "value", value: "1.0 tok/s", label: "llama.cpp on DeepSeek V4.1 Flash, 8 GB GPU, short prompts" },
+      },
+      {
+        date: "Dec 23",
+        prs: [267],
+        branch: "tests/llamacpp-layers",
+        scene: "layers",
+        title: "Checking every layer against llama.cpp",
+        text: `A wrong answer at the end of a model does not say where it went wrong. A small program now runs llama.cpp once and saves what comes out of every layer, and a test compares the engine with it after each of TinyLlama's ${layersScene.layers} layers. DeepSeek V4.1 Flash has no runner yet, so its check is prepared: a ${layersScene.tinyKb} KB model with random weights and the same architecture, saved with its layers from llama.cpp. It is small enough to keep in the repository, and the automatic checks on GitHub read it on every change.`,
+        metric: { kind: "value", value: `${layersScene.layers} / ${layersScene.layers}`, label: "TinyLlama layers that agree with llama.cpp within the test's limits" },
       },
     ],
   },

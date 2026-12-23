@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { Frame, Label } from "@/components/kernels/frame";
 import { useLoop } from "@/components/kernels/loop";
 import { Key } from "@/components/scene-figures";
-import { costScene, expertsScene, groupedScene, mappedScene, soakScene, streamedScene } from "@/content/build-log";
+import { costScene, expertsScene, groupedScene, layersScene, mappedScene, soakScene, streamedScene } from "@/content/build-log";
 
 const count = (n: number) => n.toLocaleString("en-US");
 const indices = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -411,6 +411,48 @@ export function StreamedFigure() {
       </motion.g>
       <Label x={20} y={370}>each bar is one short run, with the same settings but the cache</Label>
       <Label x={20} y={388}>illustrative: which experts a token uses, and how many are in the cache</Label>
+    </Frame>
+  );
+}
+
+export function LayersFigure() {
+  const { on } = useLoop(14);
+  const { layers, firstPct, pct, tinyKb, gb } = layersScene;
+  const pitch = 520 / layers;
+  const rows = [
+    { name: "llama.cpp", y: 52, tone: "fill-baseline", text: "fill-text" },
+    { name: "engine", y: 122, tone: "fill-accent", text: "fill-accent" },
+  ];
+  return (
+    <Frame label={`The same tokens go through TinyLlama's ${layers} layers in llama.cpp and in the engine. After every layer the two outputs are compared: at most ${firstPct}% apart after the first layer and ${pct}% after the others. For DeepSeek V4.1 Flash, ${gb} GB, a ${tinyKb} KB model with random weights and the same architecture is kept in the repository`}>
+      <Key x={20} y={22}>{`TinyLlama, one box per layer: ${layers}`}</Key>
+      {rows.map((r) => (
+        <g key={r.name}>
+          <Key size={12} x={20} y={r.y - 7} className={r.text}>{r.name}</Key>
+          {indices(layers).map((i) => (
+            <g key={i}>
+              <rect x={20 + i * pitch} y={r.y} width={pitch - 4} height={28} rx={2} className="fill-baseline/20" />
+              <motion.rect x={20 + i * pitch} y={r.y} width={pitch - 4} height={28} rx={2} className={r.tone} {...on(0.04 + i * 0.022)} />
+            </g>
+          ))}
+        </g>
+      ))}
+      {indices(layers).map((i) => (
+        <motion.line key={i} x1={18 + (i + 0.5) * pitch} x2={18 + (i + 0.5) * pitch} y1={84} y2={104} strokeWidth={2} className="stroke-accent" {...on(0.055 + i * 0.022)} />
+      ))}
+      <Key size={12} x={20} y={176}>{`largest difference allowed: ${firstPct}% after the first layer, ${pct}% after the others`}</Key>
+      <Key x={20} y={222}>DeepSeek V4.1 Flash, before it has a runner</Key>
+      <rect x={20} y={234} width={250} height={92} rx={4} className="fill-warn/10 stroke-warn" />
+      <Key x={34} y={260}>{`${gb} GB`}</Key>
+      <Key size={12} x={34} y={280}>the real weights</Key>
+      <Key size={12} x={34} y={298}>only on the laptop</Key>
+      <motion.g {...on(0.6)}>
+        <rect x={290} y={234} width={250} height={92} rx={4} className="fill-accent/10 stroke-accent" />
+        <Key x={304} y={260} className="fill-accent">{`${tinyKb} KB`}</Key>
+        <Key size={12} x={304} y={280}>random weights, same architecture</Key>
+        <Key size={12} x={304} y={298}>read by the checks on every change</Key>
+      </motion.g>
+      <Label x={20} y={388}>illustrative: the boxes show the order of the checks, not measured differences</Label>
     </Frame>
   );
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parseGroupedTile, parseOlmoe, parseSoak, parseV41 } from "./timeline-scenes.mjs";
+import { parseGroupedTile, parseLayerChecks, parseOlmoe, parseSoak, parseV41 } from "./timeline-scenes.mjs";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
@@ -27,4 +27,7 @@ test("the V4.1, OLMoE and grouped kernel facts are read from the repository", ()
   assert.ok(olmoe.per_token < olmoe.experts);
   assert.ok(parseGroupedTile(read("src/kernels/paged_attention_grouped.cu")) > 0);
   assert.throws(() => parseGroupedTile("nothing"), /kTileTokens/);
+  const checks = parseLayerChecks(read("tests/gpu/test_model_runner.cpp"), 736992);
+  assert.ok(checks.first_limit > 0 && checks.first_limit < checks.limit && checks.tiny_kb === 737);
+  assert.throws(() => parseLayerChecks("nothing", 1), /kLayer0RelativeL2/);
 });
