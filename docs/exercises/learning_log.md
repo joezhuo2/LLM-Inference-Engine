@@ -2820,3 +2820,11 @@
 - **expert reuse across a chunk** => 
 - **expert cache slots and eviction order** => 
 - **chunk length against waiting time** => 
+
+## Reference tests against llama.cpp (Branch 178)
+
+### Layer by layer
+
+- **evaluation callback of a compute graph** => 
+- **finding the first layer that differs** => 
+- **weight repacking on the CPU** => 

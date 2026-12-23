@@ -1,12 +1,14 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <filesystem>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "engine/runtime/model_runner.h"
+#include "support/bf16.h"
 #include "support/device.h"
 #include "support/logits.h"
 #include "support/model.h"
@@ -63,6 +65,32 @@ TEST_F(ModelRunnerTest, MatchesHuggingFaceOnTheTracedPrompt) {
     EXPECT_GE(count_equal(argmax_rows(logits, vocab()), argmax_rows(expected, vocab())) * 100,
               ids.size() * 99);
     EXPECT_EQ(runner.length(), int64_t(ids.size()));
+}
+
+TEST_F(ModelRunnerTest, MatchesLlamaCppLayerByLayer) {
+    const auto file = engine::test::golden_dir() / "llamacpp" / "tinyllama.safetensors";
+    if (!std::filesystem::exists(file))
+        GTEST_SKIP() << file << " not found, run scripts/llamacpp_layers.py";
+    const engine::test::SafetensorsFile ref(file);
+    const auto rounded = [&](const std::string& name) {
+        std::vector<uint16_t> out;
+        for (const float x : ref.read<float>(name)) out.push_back(engine::test::to_bf16(x));
+        return out;
+    };
+    const auto ids = ref.read<int32_t>("input_ids");
+    ModelRunner runner(w().config, w().weights, 512, 2048, stream);
+    int layers = 0;
+    const auto logits = to_host(runner.forward(ids, true, [&](int layer, const Tensor& hidden) {
+        SCOPED_TRACE("layer " + std::to_string(layer));
+        const double rel = relative_l2(to_host(hidden), rounded("l_out-" + std::to_string(layer)));
+        EXPECT_LE(rel, layer == 0 ? kLayer0RelativeL2 : kLayerRelativeL2);
+        ++layers;
+    }));
+    EXPECT_EQ(layers, w().config.layers);
+    const auto expected = rounded("result_output");
+    EXPECT_LE(mean_abs_diff(logits, expected), kMeanAbsLogitError);
+    EXPECT_GE(count_equal(argmax_rows(logits, vocab()), argmax_rows(expected, vocab())) * 100,
+              ids.size() * 99);
 }
 
 TEST_F(ModelRunnerTest, DecodingAfterPrefillMatchesOnePrefill) {
