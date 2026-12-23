@@ -1,3 +1,4 @@
+#include <__clang_cuda_runtime_wrapper.h>
 #include <cuda_bf16.h>
 #include <cuda_fp8.h>
 #include <cuda_runtime.h>
@@ -21,6 +22,14 @@ constexpr int kDecodeThreads = kDecodeWarps * fast::kWarpSize;
 
 constexpr std::string_view kWriteName = "write_kv_fp8";
 constexpr std::string_view kDecodeName = "paged_attention_decode_fp8";
+
+__device__ __forceinline__ float fp8_e4m3_to_float(__nv_fp8_storage_t byte) {
+    __nv_fp8_e4m3 val;
+    
+    val.__x = byte;
+    
+    return static_cast<float>(val);
+}
 
 }
 
