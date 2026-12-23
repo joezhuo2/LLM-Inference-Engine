@@ -57,6 +57,11 @@ export function parseOlmoe(configText) {
   };
 }
 
+export function parseLayerChecks(testText, tinyBytes) {
+  const limit = (name) => find(testText, new RegExp(`constexpr double ${name} = ([\\d.]+);`), `${name} in tests/gpu/test_model_runner.cpp`);
+  return { first_limit: limit("kLayer0RelativeL2"), limit: limit("kLayerRelativeL2"), tiny_kb: Math.round(tinyBytes / 1000) };
+}
+
 export function parseGroupedTile(kernelText) {
   return find(kernelText, /kTileTokens = (\d+);/, "kTileTokens in src/kernels/paged_attention_grouped.cu");
 }

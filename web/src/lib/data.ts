@@ -205,6 +205,7 @@ export type TimelineScenes = {
   soak: { sent: number; quit: number; finished: number; rejected: number; failed: number; blocks_left: number; rss: { settled: number; last: number; series: number[] }; burst: number; bursts: number[]; max_queue: number; hours: number; minutes: number };
   v41: { gb: number; files: number; experts: number; per_token: number; cache_mib: number; tokens_per_s: { without: number; cached: number }; reply: { tokens: number; read_gib: number } };
   olmoe: { experts: number; per_token: number };
+  layer_checks: { first_limit: number; limit: number; tiny_kb: number };
   grouped_tile: number;
 };
 

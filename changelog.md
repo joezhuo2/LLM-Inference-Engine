@@ -7,6 +7,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: `scripts/llamacpp_layers.py` runs a GGUF model once in llama.cpp on the CPU and saves the named tensors of every layer (#246). `ModelRunner` is compared with it after each of TinyLlama's 22 layers and on the logits, within the limits already used against Hugging Face.
 - Part A: a tiny random-weight model with the architecture of DeepSeek V4.1 Flash (`tests/data/tiny-v41.gguf`, written by `scripts/make_tiny_v41.py`) and its layers from llama.cpp are committed, so CI checks the V4.1 config, all tensor shapes, the embeddings and the logits without the 304 GB file. The runner (#253) can be compared with the same layers.
 - Part A: `es-toolkit`, which Recharts brings into the site, goes from 1.53.0 to 1.53.2 for a security fix (GHSA-mc5p-3gj7-h877).
+- Part A: the site's timeline gets the layer comparison (#267) in M7, with its own scene.
 
 ## web/timeline-scenes
 

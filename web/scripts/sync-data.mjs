@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { replayKv } from "./kv-replay.mjs";
 import { parseFlashKernel, parseGraphRule, parseModelShape, parseRooflineContext } from "./model-shape.mjs";
 import { parseLaunchGaps, parsePrefillStep, parseProfiling } from "./profiling.mjs";
 import { prefixRows, prefixRun } from "./prefix-runs.mjs";
-import { parseGroupedTile, parseOlmoe, parseSoak, parseV41 } from "./timeline-scenes.mjs";
+import { parseGroupedTile, parseLayerChecks, parseOlmoe, parseSoak, parseV41 } from "./timeline-scenes.mjs";
 
 const web = resolve(fileURLToPath(import.meta.url), "../..");
 const results = resolve(web, "../results");
@@ -239,6 +239,7 @@ const timelineScenes = {
   soak: parseSoak(JSON.parse(repoText("results/soak/summary.json")), csvRows("results/soak/samples.csv"), resultsText),
   v41: parseV41(JSON.parse(repoText("results/llamacpp_v41.json")), repoText("baselines.md"), repoText("reproduce.md"), repoText("tests/unit/test_gguf_golden.cpp")),
   olmoe: parseOlmoe(repoText("tests/unit/test_config.cpp")),
+  layer_checks: parseLayerChecks(repoText("tests/gpu/test_model_runner.cpp"), statSync(resolve(web, "../tests/data/tiny-v41.gguf")).size),
   grouped_tile: parseGroupedTile(repoText("src/kernels/paged_attention_grouped.cu")),
 };
 writeFileSync(join(dataDir, "timeline_scenes.json"), JSON.stringify(timelineScenes));
