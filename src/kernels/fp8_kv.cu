@@ -1,4 +1,3 @@
-#include <__clang_cuda_runtime_wrapper.h>
 #include <cuda_bf16.h>
 #include <cuda_fp8.h>
 #include <cuda_runtime.h>
@@ -14,7 +13,7 @@
 #include "kernels/cuda_check.h"
 
 namespace engine {
-    
+
 namespace {
 
 constexpr int kDecodeWarps = 8;
@@ -25,13 +24,50 @@ constexpr std::string_view kDecodeName = "paged_attention_decode_fp8";
 
 __device__ __forceinline__ float fp8_e4m3_to_float(__nv_fp8_storage_t byte) {
     __nv_fp8_e4m3 val;
-    
+
     val.__x = byte;
-    
+
     return static_cast<float>(val);
 }
 
+__global__ void write_kv_fp8_kernel(__nv_fp8_storage_t* k_cache, __nv_fp8_storage_t* v_cache,
+                                    const __nv_bfloat16* __restrict__ qkv,
+                                    const int32_t* __restrict__ slot_mapping, int64_t num_tokens,
+                                    int64_t kv_heads, int64_t block_size, int64_t head_dim,
+                                    int64_t qkv_width, int64_t kv_width, float k_scale,
+                                    float v_scale) {
+    const int64_t idx = (static_cast<int64_t>(blockIdx.x) * blockDim.x) + threadIdx.x;
+    const int64_t total_elems = num_tokens * kv_width;
+
+    if (idx >= total_elems) return;
+
+    const int64_t dim_idx = idx % head_dim;
+    const int64_t token_head_rem = idx / head_dim;
+    const int64_t kv_head_idx = token_head_rem % kv_heads;
+    const int64_t token_idx = token_head_rem / kv_heads;
+    const int32_t physical_slot = slot_mapping[token_idx];
+
+    if (physical_slot < 0) return;
+
+    const int64_t block_idx = static_cast<int64_t>(physical_slot) / block_size;
+    const int64_t block_os = static_cast<int64_t>(physical_slot) % block_size;
+
+    const __nv_bfloat16* qkv_row = qkv + (token_idx * qkv_width);
+
+    const int64_t col_k = qkv_width - (2 * kv_width) + (kv_head_idx * head_dim) + dim_idx;
+    const int64_t col_v = qkv_width - kv_width + (kv_head_idx * head_dim) + dim_idx;
+
+    const float k_f32 = __bfloat162float(qkv_row[col_k]);
+    const float v_f32 = __bfloat162float(qkv_row[col_v]);
+
+    const int64_t cache_idx =
+        (((((block_idx * kv_heads) + kv_head_idx) * block_size) + block_os) * head_dim) + dim_idx;
+        
+    k_cache[cache_idx] = __nv_cvt_float_to_fp8(k_f32 / k_scale, __NV_SATFINITE, __NV_E4M3);
+    v_cache[cache_idx] = __nv_cvt_float_to_fp8(v_f32 / v_scale, __NV_SATFINITE, __NV_E4M3);
 }
+
+}  // namespace
 
 void write_kv_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&, float, float,
                   Stream) {
