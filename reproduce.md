@@ -89,6 +89,20 @@ V41=models/DeepSeek-V4.1-Flash-1214-Uncensored-Q2_K-Fast/DeepSeek-V4.1-Flash-121
 ~/.venvs/llmie/bin/python scripts/tokenizer_golden.py --model models/deepseek-v4.1-flash-hf --out tests/golden/v41/tokenizer.json
 ```
 
+CI has neither that model nor a GPU, so `tests/data` holds a 737 KB model with random weights and the same architecture, and its layers from llama.cpp. Both files are committed; these commands write them again:
+
+```bash
+~/.venvs/llmie/bin/python scripts/make_tiny_v41.py
+~/.venvs/llmie/bin/python scripts/llamacpp_layers.py --model tests/data/tiny-v41.gguf --ids $(seq 6 5 241) --names embd engram_rows engram_out attn_norm attn_out ffn_norm ffn_moe_logits ffn_moe_out ffn_shexp l_out result_norm result_output --out tests/data/tiny-v41.layers.safetensors
+```
+
+The layers of the real V4.1 file, for the prompt `arithmetic`, take about five minutes. `--gpu` keeps the experts on disk; without it llama.cpp reads the whole file first:
+
+```bash
+systemd-run --user --scope -p MemoryMax=12500M -p MemorySwapMax=0 \
+    ~/.venvs/llmie/bin/python scripts/llamacpp_layers.py --gpu --model $V41 --ids 0 128803 3085 344 223 736 12 736 33 9361 418 270 1167 1353 16 128804 128822 --names embd engram_rows engram_out attn_out ffn_moe_logits ffn_out l_out result_norm result_output --out tests/golden/v41/layers.safetensors
+```
+
 The mixture-of-experts tests use a small OLMoE checkpoint with random weights, because the real one needs 13.8 GB in BF16. Its config and tokenizer come from OLMoE-1B-7B-0125-Instruct; without the files those tests skip, and the two whole-model tests also need the three kernels of `src/kernels/experts.cu`:
 
 ```bash

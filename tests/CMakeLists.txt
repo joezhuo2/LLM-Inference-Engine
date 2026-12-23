@@ -25,6 +25,7 @@ add_executable(unit_tests
   unit/test_gguf_golden.cpp
   unit/test_gguf_weights.cpp
   unit/test_expert_plan.cpp
+  unit/test_tiny_v41.cpp
   unit/test_graph_buckets.cpp
   unit/test_cors.cpp
   unit/test_host_check.cpp

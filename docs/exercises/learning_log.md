@@ -2828,3 +2828,8 @@
 - **evaluation callback of a compute graph** => 
 - **finding the first layer that differs** => 
 - **weight repacking on the CPU** => 
+
+### A model for CI
+
+- **random-weight models as test data** => 
+- **checking that a reference reacts to every setting** => 
