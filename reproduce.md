@@ -75,6 +75,12 @@ DeepSeek V4.1 Flash has its own llama.cpp build, a newer release (b13591) beside
 LLAMA_CPP_DIR=~/.cache/llmie/llama.cpp-v41 LLAMA_CPP_REF=b13591 LLAMA_TARGETS="llama-server llama-tokenize" scripts/setup_llamacpp.sh
 ```
 
+`scripts/llamacpp_layers.py` compiles a small program against that build, runs a GGUF model once on the CPU and saves the output of every layer. The engine is compared with it layer by layer on TinyLlama; without the file that test skips:
+
+```bash
+~/.venvs/llmie/bin/python scripts/llamacpp_layers.py --model models/tinyllama-bf16.gguf --reference tests/golden/reference --out tests/golden/llamacpp/tinyllama.safetensors
+```
+
 The goldens for its GGUF loader, prompt format and tokenizer need the 304 GB model in `models/DeepSeek-V4.1-Flash-1214-Uncensored-Q2_K-Fast` and DeepSeek's `tokenizer.json`, `tokenizer_config.json` and `config.json` in `models/deepseek-v4.1-flash-hf`; without them those tests skip:
 
 ```bash

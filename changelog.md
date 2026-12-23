@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## tests/llamacpp-layers
+
+- Part A: `scripts/llamacpp_layers.py` runs a GGUF model once in llama.cpp on the CPU and saves the named tensors of every layer (#246). `ModelRunner` is compared with it after each of TinyLlama's 22 layers and on the logits, within the limits already used against Hugging Face.
+
 ## web/timeline-scenes
 
 - Part A: the site reads the facts behind the newest timeline entries at build time: `web/scripts/timeline-scenes.mjs` takes the outcomes, bursts and memory of the soak run from `results/soak/`, the V4.1 baseline from `results/llamacpp_v41.json` and `baselines.md`, OLMoE's expert counts and the grouped kernel's tile size from the sources, and fails the build when one is missing.
