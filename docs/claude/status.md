@@ -588,3 +588,15 @@ One branch and PR per issue, opened and merged by Claude at Joe's request: #125 
 
 Open:
 - The flags, measurements and wiring that follow each stub are listed at the end of its spec.
+
+## Snapshot, 2026-12-23: layer references from llama.cpp (#246), worktree `llm-inference-engine-layers`
+
+Branch `tests/llamacpp-layers`, opened and merged by Claude at Joe's request.
+
+- `scripts/llamacpp_layers.py` saves any named tensor of every layer from llama.cpp (b13591), on the CPU unless `--gpu` is given. The names are llama.cpp's own graph names, without the layer number.
+- `llama_batch_ext_add_token` leaves the position unset. Without `llama_batch_ext_set_pos` every layer is wrong and nothing fails.
+- V4.1 Flash needs `--gpu`: with no GPU layer llama.cpp reads the whole file first, and with `use_extra_bufts` on it tries to copy 145 GB of weights into memory. The layers of the prompt `arithmetic` are in `~/.cache/llmie-golden/v41/layers.safetensors`, and their next token is the one the baseline saved.
+- `tests/data/tiny-v41.gguf` covers what the real file has: both compress ratios, an index source without its own KV, the candidate blocks, two Engram layers and an IQ4_NL table. Its other weights are BF16 and F32, so it does not test the K-quants. Eleven settings were changed one at a time and each one changed the layers, starting at the first layer that uses it.
+
+Open:
+- CI has no GPU, so it checks the tiny model's config, shapes, embeddings and logits, not the engine's layers. The runner (#253) has to add that comparison as a GPU test.
