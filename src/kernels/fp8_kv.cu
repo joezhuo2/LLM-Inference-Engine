@@ -102,6 +102,10 @@ __global__ void paged_attention_decode_fp8_kernel(
         smem_q[dim_idx] = __bfloat162float(q_ptr[dim_idx]);
     }
 
+    for (int64_t idx = threadIdx.x; idx < kDecodeWarps * head_dim; idx += kDecodeThreads) {
+        smem_acc[idx] = 0.0f;
+    }
+
 }
 
 }  // namespace
