@@ -32,7 +32,7 @@ __device__ __forceinline__ float fp8_e4m3_to_float(__nv_fp8_storage_t byte) {
     return static_cast<float>(val);
 }
 
-__global__ void write_kv_fp8_kernel(__nv_fp8_storage_t* k_cache, __nv_fp8_storage_t* v_cache,
+__global__ void write_kv_fp8_kernel(__nv_fp8_storage_t* __restrict__ k_cache, __nv_fp8_storage_t* __restrict__ v_cache,
                                     const __nv_bfloat16* __restrict__ qkv,
                                     const int32_t* __restrict__ slot_mapping, int64_t num_tokens,
                                     int64_t kv_heads, int64_t block_size, int64_t head_dim,
