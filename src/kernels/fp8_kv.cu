@@ -113,6 +113,18 @@ __global__ void paged_attention_decode_fp8_kernel(
     float running_max = -INFINITY;
     float running_softmax = 0.0f;
 
+    for (int32_t tok_pos = static_cast<int32_t>(warp_id); tok_pos < ctx_len;
+         tok_pos += kDecodeWarps) {
+        const int64_t physical_block =
+            static_cast<int64_t>(row_block_table[static_cast<int64_t>(tok_pos) / block_size]);
+
+        const int64_t block_os = static_cast<int64_t>(tok_pos) % block_size;
+
+        const int64_t kv_base =
+            ((((physical_block * kv_heads) + kv_head) * block_size) + block_os) * head_dim;
+
+        float partial_dot = 0.0f;
+    }
 }
 
 }  // namespace
