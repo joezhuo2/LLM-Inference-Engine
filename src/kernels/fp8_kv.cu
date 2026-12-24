@@ -87,8 +87,8 @@ __global__ void paged_attention_decode_kernel(
     
     const int64_t kv_head = q_head / group_size;
     
-    const int64_t warp_id = threadIdx.x / fast::kWarpSize;
-    const int64_t lane_id = threadIdx.x % fast::kWarpSize;
+    const int warp_id = threadIdx.x / fast::kWarpSize;
+    const int lane_id = threadIdx.x % fast::kWarpSize;
     
     float* smem_q = smem;
     float* smem_max = smem_q + head_dim;
