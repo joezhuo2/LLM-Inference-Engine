@@ -137,6 +137,8 @@ __global__ void paged_attention_decode_fp8_kernel(
         const float alpha = (running_max == -INFINITY) ? 0.0f : expf(running_max - new_max);
         const float beta = expf(score - new_max);
 
+        running_softmax = (running_softmax * alpha) + beta;
+        running_max = new_max;
     }
 }
 
