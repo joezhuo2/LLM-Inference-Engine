@@ -124,6 +124,12 @@ __global__ void paged_attention_decode_fp8_kernel(
             ((((physical_block * kv_heads) + kv_head) * block_size) + block_os) * head_dim;
 
         float partial_dot = 0.0f;
+
+        for (int64_t dim_idx = lane_id; dim_idx < head_dim; dim_idx += fast::kWarpSize) {
+            const float k_val = fp8_e4m3_to_float(k_cache[kv_base + dim_idx]) * k_scale;
+
+            partial_dot += smem_q[dim_idx] * k_val;
+        }
     }
 }
 
