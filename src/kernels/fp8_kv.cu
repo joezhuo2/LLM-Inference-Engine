@@ -130,6 +130,8 @@ __global__ void paged_attention_decode_fp8_kernel(
 
             partial_dot += smem_q[dim_idx] * k_val;
         }
+
+        const float score = fast::warpAllReduceSum(partial_dot) * inv_sqrt_head_dim;
     }
 }
 
