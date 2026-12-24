@@ -106,6 +106,13 @@ __global__ void paged_attention_decode_fp8_kernel(
         smem_acc[idx] = 0.0f;
     }
 
+    __syncthreads();
+
+    const int32_t* row_block_table = block_tables + (row * block_table_stride);
+
+    float running_max = -INFINITY;
+    float running_softmax = 0.0f;
+
 }
 
 }  // namespace
