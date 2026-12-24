@@ -97,6 +97,11 @@ __global__ void paged_attention_decode_fp8_kernel(
     const __nv_bfloat16* q_ptr = qkv + (row * qkv_stride) + (q_head * head_dim);
 
     float* own_acc = smem_acc + (warp_id * head_dim);
+
+    for (int64_t dim_idx = threadIdx.x; dim_idx < head_dim; dim_idx += kDecodeThreads) {
+        smem_q[dim_idx] = __bfloat162float(q_ptr[dim_idx]);
+    }
+
 }
 
 }  // namespace
