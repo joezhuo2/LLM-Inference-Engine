@@ -69,7 +69,7 @@ __global__ void write_kv_fp8_kernel(__nv_fp8_storage_t* k_cache, __nv_fp8_storag
     v_cache[cache_idx] = __nv_cvt_float_to_fp8(v_f32 / v_scale, __NV_SATFINITE, __NV_E4M3);
 }
 
-__global__ void paged_attention_decode_kernel(
+__global__ void paged_attention_decode_fp8_kernel(
     __nv_bfloat16* __restrict__ out, const __nv_bfloat16* qkv,
     const __nv_fp8_storage_t* __restrict__ k_cache, const __nv_fp8_storage_t* __restrict__ v_cache,
     const int32_t* __restrict__ block_tables, const int32_t* __restrict__ context_lens,
