@@ -30,7 +30,8 @@ __device__ __forceinline__ float fp8_e4m3_to_float(__nv_fp8_storage_t byte) {
     return static_cast<float>(val);
 }
 
-__global__ void write_kv_fp8_kernel(__nv_fp8_storage_t* __restrict__ k_cache, __nv_fp8_storage_t* __restrict__ v_cache,
+__global__ void write_kv_fp8_kernel(__nv_fp8_storage_t* __restrict__ k_cache,
+                                    __nv_fp8_storage_t* __restrict__ v_cache,
                                     const __nv_bfloat16* __restrict__ qkv,
                                     const int32_t* __restrict__ slot_mapping, int64_t num_tokens,
                                     int64_t kv_heads, int64_t block_size, int64_t head_dim,
@@ -75,26 +76,26 @@ __global__ void paged_attention_decode_fp8_kernel(
     int64_t group_size, int64_t block_size, int64_t head_dim, float inv_sqrt_head_dim,
     float k_scale, float v_scale) {
     extern __shared__ float smem[];
-    
+
     const int64_t q_head = blockIdx.x;
     const int64_t row = blockIdx.y;
-    
+
     const int32_t ctx_len = context_lens[row];
-    
+
     if (ctx_len <= 0) return;
-    
+
     const int64_t kv_head = q_head / group_size;
-    
+
     const int warp_id = threadIdx.x / fast::kWarpSize;
     const int lane_id = threadIdx.x % fast::kWarpSize;
-    
+
     float* smem_q = smem;
     float* smem_max = smem_q + head_dim;
     float* smem_exp = smem_max + kDecodeWarps;
     float* smem_acc = smem_exp + kDecodeWarps;
-    
+
     const __nv_bfloat16* q_ptr = qkv + (row * qkv_stride) + (q_head * head_dim);
-    
+
     float* own_acc = smem_acc + (warp_id * head_dim);
 }
 
