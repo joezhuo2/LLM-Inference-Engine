@@ -139,6 +139,12 @@ __global__ void paged_attention_decode_fp8_kernel(
 
         running_softmax = (running_softmax * alpha) + beta;
         running_max = new_max;
+
+        for (int64_t dim_idx = lane_id; dim_idx < head_dim; dim_idx += fast::kWarpSize) {
+            const float v_val = fp8_e4m3_to_float(v_cache[kv_base + dim_idx]) * v_scale;
+
+            own_acc[dim_idx] = (own_acc[dim_idx] * alpha) + (beta * v_val);
+        }
     }
 }
 
