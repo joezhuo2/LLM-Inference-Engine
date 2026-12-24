@@ -132,6 +132,11 @@ __global__ void paged_attention_decode_fp8_kernel(
         }
 
         const float score = fast::warpAllReduceSum(partial_dot) * inv_sqrt_head_dim;
+        
+        const float new_max = (score > running_max) ? score : running_max;
+        const float alpha = (running_max == -INFINITY) ? 0.0f : expf(running_max - new_max);
+        const float beta = expf(score - new_max);
+
     }
 }
 
