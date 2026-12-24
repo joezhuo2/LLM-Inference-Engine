@@ -1,3 +1,5 @@
+#include <__clang_cuda_builtin_vars.h>
+#include <__clang_cuda_runtime_wrapper.h>
 #include <cuda_bf16.h>
 #include <cuda_fp8.h>
 #include <cuda_runtime.h>
@@ -62,9 +64,40 @@ __global__ void write_kv_fp8_kernel(__nv_fp8_storage_t* k_cache, __nv_fp8_storag
 
     const int64_t cache_idx =
         (((((block_idx * kv_heads) + kv_head_idx) * block_size) + block_os) * head_dim) + dim_idx;
-        
+
     k_cache[cache_idx] = __nv_cvt_float_to_fp8(k_f32 / k_scale, __NV_SATFINITE, __NV_E4M3);
     v_cache[cache_idx] = __nv_cvt_float_to_fp8(v_f32 / v_scale, __NV_SATFINITE, __NV_E4M3);
+}
+
+__global__ void paged_attention_decode_kernel(
+    __nv_bfloat16* __restrict__ out, const __nv_bfloat16* qkv,
+    const __nv_fp8_storage_t* __restrict__ k_cache, const __nv_fp8_storage_t* __restrict__ v_cache,
+    const int32_t* __restrict__ block_tables, const int32_t* __restrict__ context_lens,
+    int64_t qkv_stride, int64_t out_stride, int64_t block_table_stride, int64_t kv_heads,
+    int64_t group_size, int64_t block_size, int64_t head_dim, float inv_sqrt_head_dim,
+    float k_scale, float v_scale) {
+    extern __shared__ float smem[];
+    
+    const int64_t q_head = blockIdx.x;
+    const int64_t row = blockIdx.y;
+    
+    const int32_t ctx_len = context_lens[row];
+    
+    if (ctx_len <= 0) return;
+    
+    const int64_t kv_head = q_head / group_size;
+    
+    const int64_t warp_id = threadIdx.x / fast::kWarpSize;
+    const int64_t lane_id = threadIdx.x % fast::kWarpSize;
+    
+    float* smem_q = smem;
+    float* smem_max = smem_q + head_dim;
+    float* smem_exp = smem_max + kDecodeWarps;
+    float* smem_acc = smem_exp + kDecodeWarps;
+    
+    const __nv_bfloat16* q_ptr = qkv + (row * qkv_stride) + (q_head * head_dim);
+    
+    float* own_acc = smem_acc + (warp_id * head_dim);
 }
 
 }  // namespace
