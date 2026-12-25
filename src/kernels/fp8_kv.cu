@@ -256,6 +256,22 @@ void write_kv_fp8(const Tensor& k_cache, const Tensor& v_cache, const Tensor& qk
     check(k_cache.data != nullptr && v_cache.data != nullptr && qkv.data != nullptr &&
               slot_mapping.data != nullptr,
           kWriteName, "tensor data must not be null when num_tokens > 0");
+
+    const int64_t width = qkv.shape[1];
+    const int64_t kv_width = kv_heads * head_dim;
+
+    const int64_t total_elements = num_tokens * kv_width;
+    constexpr int kThreadsPerBlock = 256;
+    const unsigned int grid_blocks =
+        static_cast<unsigned int>((total_elements + kThreadsPerBlock - 1) / kThreadsPerBlock);
+
+    write_kv_fp8_kernel<<<grid_blocks, kThreadsPerBlock, 0, stream>>>(
+        static_cast<__nv_fp8_storage_t*>(k_cache.data),
+        static_cast<__nv_fp8_storage_t*>(v_cache.data), static_cast<const __nv_bfloat16*>(qkv.data),
+        static_cast<const int32_t*>(slot_mapping.data), num_tokens, kv_heads, block_size, head_dim,
+        width, kv_width, k_scale, v_scale);
+
+    KERNEL_CHECK(stream);
 }
 
 void paged_attention_decode_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&,
