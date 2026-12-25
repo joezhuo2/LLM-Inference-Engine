@@ -199,7 +199,6 @@ void validate_caches_and_scales(std::string_view fn_name, const Tensor& k_cache,
           "k_cache and v_cache must be 4-dimensional");
 
     for (int i = 0; i < Tensor::kMaxDims; ++i) {
-        // Verify shape[i] matches between k_cache and v_cache.
         check(k_cache.shape[i] == v_cache.shape[i], fn_name,
               "k_cache and v_cache shapes must match");
 
@@ -325,10 +324,10 @@ void paged_attention_decode_fp8(const Tensor& out, const Tensor& qkv, const Tens
                                         cudaFuncAttributeMaxDynamicSharedMemorySize,
                                         static_cast<int>(smem_bytes)));
     }
-    
+
     const dim3 grid(static_cast<unsigned int>(heads), static_cast<unsigned int>(batch_size));
     const dim3 block(static_cast<unsigned int>(kDecodeThreads));
-    
+
     paged_attention_decode_fp8_kernel<<<grid, block, smem_bytes, stream>>>(
         static_cast<__nv_bfloat16*>(out.data), static_cast<const __nv_bfloat16*>(qkv.data),
         static_cast<const __nv_fp8_storage_t*>(k_cache.data),
