@@ -235,7 +235,27 @@ int64_t validate_qkv_heads(std::string_view fn_name, const Tensor& qkv, int64_t 
 
 void write_kv_fp8(const Tensor& k_cache, const Tensor& v_cache, const Tensor& qkv,
                   const Tensor& slot_mapping, float k_scale, float v_scale, Stream stream) {
-    throw std::logic_error("unimplemented: write_kv_fp8");
+    validate_caches_and_scales(kWriteName, k_cache, v_cache, k_scale, v_scale);
+
+    const int64_t kv_heads = k_cache.shape[1];
+    const int64_t block_size = k_cache.shape[2];
+    const int64_t head_dim = k_cache.shape[3];
+
+    (void)validate_qkv_heads(kWriteName, qkv, kv_heads, head_dim);
+
+    check(slot_mapping.dtype == DType::I32 && slot_mapping.ndim == 1, kWriteName,
+          "slot_mapping must be I32 and 1-dimensional");
+
+    const int64_t num_tokens = qkv.shape[0];
+
+    check(slot_mapping.shape[0] == num_tokens, kWriteName,
+          "slot_mapping must have one entry per row of qkv");
+
+    if (num_tokens == 0) return;
+
+    check(k_cache.data != nullptr && v_cache.data != nullptr && qkv.data != nullptr &&
+              slot_mapping.data != nullptr,
+          kWriteName, "tensor data must not be null when num_tokens > 0");
 }
 
 void paged_attention_decode_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&,
