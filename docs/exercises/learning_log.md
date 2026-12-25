@@ -2854,3 +2854,8 @@
 
 - **transitive dependencies** => 
 - **lockfiles and pinned versions** => 
+
+### Drawing less
+
+- **ring buffers** => 
+- **copying pixels against drawing text again** => 

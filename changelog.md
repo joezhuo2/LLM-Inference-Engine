@@ -5,6 +5,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 ## web/engine-timeline
 
 - Part A: Next.js goes from 16.4.3 to 16.4.6 and the lint tools' own dependencies move to fixed versions, so `npm audit` reports nothing.
+- Part A: the token rain behind the title draws each letter once and moves the picture down, instead of writing every letter again in every frame. It looks the same and takes about an eighth of the time per frame.
 
 ## kernels/fp8-kv-cache
 
