@@ -10,6 +10,17 @@
 #include "kernels/cuda_check.h"
 
 namespace engine {
+    
+namespace {
+    
+constexpr int kWarpsPerBlock = 8;
+constexpr int kThreadsPerBlock = kWarpsPerBlock * fast::kWarpSize;
+constexpr int kInTileSingle = 1024;
+constexpr int kBatchTile = 16;
+constexpr int kInTileBatched = 256;
+constexpr std::string_view kGemmFp8Name = "gemm_fp8";
+
+}
 
 void gemm_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&, Stream) {
     throw std::logic_error("unimplemented: gemm_fp8");
