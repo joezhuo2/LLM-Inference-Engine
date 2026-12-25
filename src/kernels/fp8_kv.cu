@@ -278,7 +278,39 @@ void paged_attention_decode_fp8(const Tensor& out, const Tensor& qkv, const Tens
                                 const Tensor& v_cache, const Tensor& block_tables,
                                 const Tensor& context_lens, float k_scale, float v_scale,
                                 Stream stream) {
-    throw std::logic_error("unimplemented: paged_attention_decode_fp8");
+    validate_caches_and_scales(kDecodeName, k_cache, v_cache, k_scale, v_scale);
+    
+    const int64_t kv_heads = k_cache.shape[1];
+    const int64_t block_size = k_cache.shape[2];
+    const int64_t head_dim = k_cache.shape[3];
+    
+    const int64_t heads = validate_qkv_heads(kDecodeName, qkv, kv_heads, head_dim);\
+    
+    check(out.dtype == DType::BF16 && out.ndim == 2, kDecodeName,
+          "out must be BF16 and 2-dimensional");
+
+    check(out.shape[1] == heads * head_dim, kDecodeName, "out width must equal heads * head_dim");
+
+    check(block_tables.dtype == DType::I32 && block_tables.ndim == 2, kDecodeName,
+          "block_tables must be I32 and 2-dimensional");
+
+    check(block_tables.shape[1] > 0, kDecodeName, "block_tables must have at least one column");
+
+    check(context_lens.dtype == DType::I32 && context_lens.ndim == 1, kDecodeName,
+          "context_lens must be I32 and 1-dimensional");
+
+    const int64_t batch_size = qkv.shape[0];
+
+    check(out.shape[0] == batch_size && block_tables.shape[0] == batch_size &&
+              context_lens.shape[0] == batch_size,
+          kDecodeName, "rows of out, qkv, block_tables, and context_lens must match");
+
+    if (batch_size == 0) return;
+
+    check(out.data != nullptr && qkv.data != nullptr && k_cache.data != nullptr &&
+              v_cache.data != nullptr && block_tables.data != nullptr &&
+              context_lens.data != nullptr,
+          kDecodeName, "tensor data must not be null when batch_size > 0");
 }
 
 }  // namespace engine
