@@ -6,6 +6,8 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 
 - Part A: Next.js goes from 16.4.3 to 16.4.6 and the lint tools' own dependencies move to fixed versions, so `npm audit` reports nothing.
 - Part A: the token rain behind the title draws each letter once and moves the picture down, instead of writing every letter again in every frame. It looks the same and takes about an eighth of the time per frame.
+- Part A: every timeline entry has a part of one calculating engine after Babbage, with its words, notes and job in `web/src/content/engine-parts.ts`. What the old diagrams explained is in the words or in notes on the parts, and an entry without a part or a job fails the build.
+- Part A: `web/src/lib/rest-windows.ts` works out where the scroll holds still on a card and where it moves on to the next one.
 
 ## kernels/fp8-kv-cache
 

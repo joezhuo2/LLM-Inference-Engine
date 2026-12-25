@@ -41,7 +41,9 @@ const sweep = "batch-size-past-16";
 
 const secondModel = "a-second-model-qwen2-5-1-5b";
 const fp8Match = (cache: string) => tableValue("fp8-kv-cache", { model: "TinyLlama 1.1B", cache }, "argmax match %", 0, "results");
-const fp8Blocks = (cache: string) => tableValue("fp8-kv-cache", { run: "KV blocks in the pool" }, cache, 2, "results");
+const fp8Run = (run: string, cache: string) => tableValue("fp8-kv-cache", { run }, cache, 2, "results");
+const fp8Blocks = (cache: string) => fp8Run("KV blocks in the pool", cache);
+export const fp8Scene = { bf16: fp8Run("tokens/s, max batch 16", "BF16"), fp8: fp8Run("tokens/s, max batch 16", "FP8") };
 const qwenTokens = (batch: string) => tableValue(secondModel, { "max batch": batch }, "graphs tokens/s", 0, "results");
 const qwenNoise = (column: string) => tableValue(secondModel, { model: "Qwen2.5-1.5B" }, column, 4, "results");
 const qwenMatch = qwenNoise("argmax match %");

@@ -2859,3 +2859,7 @@
 
 - **ring buffers** => 
 - **copying pixels against drawing text again** => 
+
+### A story told by scrolling
+
+- **scroll positions mapped to steps** => 
