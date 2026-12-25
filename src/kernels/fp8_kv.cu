@@ -147,6 +147,11 @@ __global__ void paged_attention_decode_fp8_kernel(
         }
     }
     
+    if (lane_id == 0) {
+        smem_max[warp_id] = running_max;
+        smem_exp[warp_id] = running_softmax;
+    }
+    
     __syncthreads();
     
     float global_max = -INFINITY;
