@@ -59,4 +59,4 @@ docs/             the API contract, exercises and working notes
 
 ## What's next
 
-FP8 for the KV cache and the matrix multiplies, the grouped decode attention kernel on the tensor cores and split across blocks for fewer than 12 rows, then Llama-3.2-1B and other models.
+FP8 for the matrix multiplies (the FP8 KV cache is in, behind `--kv-dtype fp8`), an FP8 reader for the prefill kernel, the grouped decode attention kernel on the tensor cores and split across blocks for fewer than 12 rows, then Llama-3.2-1B and other models.

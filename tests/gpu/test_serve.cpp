@@ -75,8 +75,9 @@ protected:
                                                 int* preemptions = nullptr, bool graphs = false,
                                                 int token_budget = 0, int max_draft = 0,
                                                 engine::DraftCounts* drafts = nullptr,
-                                                engine::DraftModel* draft_model = nullptr) {
-        KvCache cache(w().config, num_blocks, kBlockSize);
+                                                engine::DraftModel* draft_model = nullptr,
+                                                engine::DType kv = engine::DType::BF16) {
+        KvCache cache(w().config, num_blocks, kBlockSize, kv);
         PagedRunner runner(w().config, w().weights, cache, context, max_batch, context, stream);
         Scheduler scheduler(SchedulerConfig{.num_blocks = num_blocks,
                                             .block_size = kBlockSize,
@@ -301,6 +302,24 @@ TEST_F(ServeTest, TokenBudgetsKeepTheOutputsThroughForcedPreemptionAndGraphsUpTo
                         graphs ? " with graphs" : "", preemptions, identical, kRequests);
         }
     }
+}
+
+TEST_F(ServeTest, AnFp8CacheKeepsItsOutputsThroughGraphsAndPreemption) {
+    const auto reqs = requests(SamplingParams{0.0f, 0});
+    const auto fp8 = [&](int blocks, bool graphs, int* preemptions) {
+        return run(reqs, blocks, kRequests, 512, preemptions, graphs, 0, 0, nullptr, nullptr,
+                   engine::DType::F8E4M3);
+    };
+    const auto roomy = fp8(1024, false, nullptr);
+    int preemptions = 0;
+    const auto tight = fp8(56, true, &preemptions);
+    EXPECT_GT(preemptions, 0);
+    ASSERT_EQ(tight.size(), size_t(kRequests));
+    size_t identical = 0;
+    for (const Request& r : reqs) identical += tight.at(r.id) == roomy.at(r.id);
+    std::printf("fp8 cache with graphs: %d preemptions, %zu of %d identical\n", preemptions,
+                identical, kRequests);
+    EXPECT_GE(identical, kMinIdenticalPreempted);
 }
 
 TEST_F(ServeTest, SpeculationKeepsTheGreedyOutputsOfEveryRequestUpToTies) {

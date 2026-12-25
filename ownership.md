@@ -69,7 +69,9 @@ Everything below has landed unless its row says stub.
 | Prefix caching in the scheduler (admission through `allocate_tokens`, prefill from the cached count, `publish` after the step, `prefix_counts`) and `BlockManager::truncate` taking a block out of the cache | C | written by Claude at Joe's request |
 | `--no-prefix-cache`, the prefix counters in `/metrics` and the bench summary, `bench --shared-prefix`, `scripts/prefix_cache_sweep.sh` and its report | A | Claude |
 | Grouped decode attention (`paged_attention_decode_grouped`) and the kernel helpers in `src/kernels/helpers.cuh` | C | Joe, from Claude's stub, spec and tests |
-| FP8 KV cache (`write_kv_fp8`, `paged_attention_decode_fp8`), `gemm_fp8` | C | stubs, specs and tests by Claude; not written yet |
+| FP8 KV cache (`write_kv_fp8`, `paged_attention_decode_fp8`) | C | Joe, from Claude's stub, spec and tests |
+| FP8 KV cache in `KvCache` and `PagedRunner`, its scales, `--kv-dtype` | A and B | Claude |
+| `gemm_fp8` | C | stub, spec and tests by Claude; not written yet |
 | Mixture-of-experts kernels (`route_topk`, `gather_rows`, `combine_experts`) | C | stubs, specs and tests by Claude; not written yet |
 | Mixture-of-experts layer: `plan_experts`, `ExpertMlp`, `normalize_qk` and their place in both runners | B | Claude |
 | Admission under memory pressure (`watermark_blocks`, `reserve_output`, `Scheduler::recomputed_tokens`) | C | stub, spec and tests by Claude; not written yet |

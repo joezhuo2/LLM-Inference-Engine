@@ -11,6 +11,7 @@
 #include "engine/kernels/add_rmsnorm.h"
 #include "engine/kernels/embedding.h"
 #include "engine/kernels/flash_prefill.h"
+#include "engine/kernels/fp8_kv.h"
 #include "engine/kernels/paged_attention_grouped.h"
 #include "engine/kernels/paged_attention_split.h"
 #include "engine/kernels/paged_attention_v2.h"
@@ -52,6 +53,7 @@ PagedRunner::PagedRunner(const ModelConfig& config, const ModelWeights& weights,
       max_context_(max_context),
       grouped_kernel_(config.head_dim % 16 == 0 && config.head_dim <= 128 &&
                       config.heads <= 32 * config.kv_heads),
+      flash_prefill_(cache.dtype() == DType::BF16),
       stream_(stream),
       workspace_(kWorkspaceBytes),
       blas_(stream, workspace_.data(), workspace_.size()) {
@@ -76,6 +78,11 @@ PagedRunner::PagedRunner(const ModelConfig& config, const ModelWeights& weights,
     logits_ = buffer(max_seqs, config.vocab, DType::BF16);
     if (config.experts > 0) expert_mlp_ = ExpertMlp(config, max_tokens);
     scratch_ = buffer(kSplitAttentionBlocks, config.head_dim + 2, DType::F32);
+}
+
+void PagedRunner::set_flash_prefill(bool on) {
+    require(!on || cache_->dtype() == DType::BF16, "flash prefill reads a BF16 cache only");
+    flash_prefill_ = on;
 }
 
 Tensor PagedRunner::logits(int64_t rows) {
@@ -150,7 +157,7 @@ void PagedRunner::stage(const PagedBatch& batch) {
 }
 
 AttentionPlan PagedRunner::attention_plan(std::span<const int32_t> decode_context_lens) const {
-    if (decode_context_lens.empty()) return {};
+    if (decode_context_lens.empty() || cache_->dtype() == DType::F8E4M3) return {};
     if (grouped_kernel_ && use_grouped_attention(decode_context_lens)) return {1, true};
     const int64_t longest =
         *std::max_element(decode_context_lens.begin(), decode_context_lens.end());
@@ -193,6 +200,8 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
     const Tensor decode_lens(ints + 3 * t, DType::I32, {d});
     const Tensor decode_tables(ints + 4 * t, DType::I32, {d, max_blocks_});
     const int64_t splits = plan_.splits;
+    const bool fp8 = cache_->dtype() == DType::F8E4M3;
+    const KvScales scales = cache_->scales();
     const Tensor scratch(scratch_.data(), DType::F32, {d, c.heads, splits, c.head_dim + 2});
 
     ranged("embedding", [&] { fast::embedding(x, input_ids, weights_.embed, stream_); });
@@ -207,9 +216,17 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
         ranged("rope", [&] {
             fast::rope(qkv, positions, c.heads, c.kv_heads, float(c.rope_theta), stream_);
         });
-        ranged("write_kv", [&] { write_kv(cache_->k(i), cache_->v(i), qkv, slots, stream_); });
+        ranged("write_kv", [&] {
+            if (fp8)
+                write_kv_fp8(cache_->k(i), cache_->v(i), qkv, slots, scales.k, scales.v, stream_);
+            else
+                write_kv(cache_->k(i), cache_->v(i), qkv, slots, stream_);
+        });
         ranged("attention", [&] {
-            if (d > 0 && plan_.grouped)
+            if (fp8)
+                paged_attention_decode_fp8(decode_attn, decode_qkv, cache_->k(i), cache_->v(i),
+                                           decode_tables, decode_lens, scales.k, scales.v, stream_);
+            else if (d > 0 && plan_.grouped)
                 paged_attention_decode_grouped(decode_attn, decode_qkv, cache_->k(i), cache_->v(i),
                                                decode_tables, decode_lens, stream_);
             else if (d > 0 && splits == 1)

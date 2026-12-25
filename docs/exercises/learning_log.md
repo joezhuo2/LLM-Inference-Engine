@@ -2833,3 +2833,11 @@
 
 - **random-weight models as test data** => 
 - **checking that a reference reacts to every setting** => 
+
+## FP8 KV cache in the engine (Branch 179)
+
+### Choosing a scale
+
+- **clipping error against rounding error** => 
+- **outlier dimensions in keys (massive activations)** => 
+- **one scale per tensor, per layer or per head** => 
