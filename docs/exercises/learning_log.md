@@ -2863,3 +2863,10 @@
 ### A story told by scrolling
 
 - **scroll positions mapped to steps** => 
+
+### Drawing one machine
+
+- **draw calls and merged geometry** => 
+- **instanced meshes and partial buffer updates** => 
+- **frustum culling** => 
+- **shadow maps** => 
