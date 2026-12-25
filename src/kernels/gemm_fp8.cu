@@ -37,9 +37,10 @@ __device__ __forceinline__ float4 fp8x4_e4m3_to_float4(__nv_fp8x4_storage_t pack
 }
 
 __global__ void gemm_fp8_kernel(__nv_bfloat16* __restrict__ y, const __nv_bfloat16* __restrict__ x,
-                           const __nv_fp8_storage_t* __restrict__ w,
-                           const float* __restrict__ row_scale, int64_t in_cols, int64_t out_rows,
-                           bool use_vec16) {}
+                                const __nv_fp8_storage_t* __restrict__ w,
+                                const float* __restrict__ row_scale, int64_t in_cols,
+                                int64_t out_rows, bool use_vec16) {
+    __shared__ float smem_x[kInTileSingle];
 
 }  // namespace
 
