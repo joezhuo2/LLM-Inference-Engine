@@ -2841,3 +2841,9 @@
 - **clipping error against rounding error** => 
 - **outlier dimensions in keys (massive activations)** => 
 - **one scale per tensor, per layer or per head** => 
+
+### What it costs
+
+- **capacity bound against compute bound attention** => 
+- **the cost of converting FP8 to FP32 on the general cores** => 
+- **rounding boundaries that amplify small differences** => 
