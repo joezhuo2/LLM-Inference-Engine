@@ -274,8 +274,10 @@ void write_kv_fp8(const Tensor& k_cache, const Tensor& v_cache, const Tensor& qk
     KERNEL_CHECK(stream);
 }
 
-void paged_attention_decode_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&,
-                                const Tensor&, const Tensor&, float, float, Stream) {
+void paged_attention_decode_fp8(const Tensor& out, const Tensor& qkv, const Tensor& k_cache,
+                                const Tensor& v_cache, const Tensor& block_tables,
+                                const Tensor& context_lens, float k_scale, float v_scale,
+                                Stream stream) {
     throw std::logic_error("unimplemented: paged_attention_decode_fp8");
 }
 
