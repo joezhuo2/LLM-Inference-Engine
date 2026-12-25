@@ -146,6 +146,16 @@ __global__ void paged_attention_decode_fp8_kernel(
             own_acc[dim_idx] = (own_acc[dim_idx] * alpha) + (beta * v_val);
         }
     }
+    
+    __syncthreads();
+    
+    float global_max = -INFINITY;
+    
+    for (int warp; warp < kDecodeWarps; ++warp) {
+        if (smem_max[warp] > global_max) {
+            global_max = smem_max[warp];
+        }
+    }
 }
 
 }  // namespace
