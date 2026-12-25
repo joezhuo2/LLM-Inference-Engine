@@ -50,6 +50,12 @@ __global__ void gemm_fp8_kernel(__nv_bfloat16* __restrict__ y, const __nv_bfloat
 
     const __nv_fp8_storage_t* weight_row =
         (out_row < out_rows) ? (w + (out_row * in_cols)) : nullptr;
+
+    float partial_dot = 0.0f;
+
+    for (int64_t col_start = 0; col_start < in_cols; col_start += kInTileSingle) {
+        const int64_t remaining_cols = in_cols - col_start;
+    }
 }
 
 }  // namespace
