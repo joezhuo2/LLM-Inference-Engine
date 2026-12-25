@@ -28,6 +28,14 @@ __device__ __forceinline__ float fp8_e4m3_to_float(__nv_fp8_storage_t byte) {
     return static_cast<float>(val);
 }
 
+__device__ __forceinline__ float4 fp8x4_e4m3_to_float4(__nv_fp8x4_storage_t packed4) {
+    __nv_fp8x4_e4m3 val;
+
+    val.__x = packed4;
+
+    return static_cast<float4>(val);
+}
+
 }
 
 void gemm_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&, Stream) {
