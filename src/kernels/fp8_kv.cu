@@ -180,7 +180,7 @@ __global__ void paged_attention_decode_fp8_kernel(
     for (int64_t dim_idx = threadIdx.x; dim_idx < head_dim; dim_idx += kDecodeThreads) {
         float out = 0.0f;
         
-        for (int warp = 0; warp > kDecodeWarps; ++warp) {
+        for (int warp = 0; warp < kDecodeWarps; ++warp) {
             if (warp_scale[warp] != 0.0f) {
                 out += smem_acc[(warp * head_dim) + dim_idx] * warp_scale[warp]; 
             }
