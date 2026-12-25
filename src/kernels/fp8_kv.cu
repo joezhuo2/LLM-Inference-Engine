@@ -190,6 +190,47 @@ __global__ void paged_attention_decode_fp8_kernel(
     }
 }
 
+void validate_caches_and_scales(std::string_view fn_name, const Tensor& k_cache,
+                                const Tensor& v_cache, float k_scale, float v_scale) {
+    check(k_cache.dtype == DType::F8E4M3 && v_cache.dtype == DType::F8E4M3, fn_name,
+          "k_cache and v_cache must be F8E4M3");
+
+    check(k_cache.ndim == 4 && v_cache.ndim == 4, fn_name,
+          "k_cache and v_cache must be 4-dimensional");
+
+    for (int i = 0; i < Tensor::kMaxDims; ++i) {
+        // Verify shape[i] matches between k_cache and v_cache.
+        check(k_cache.shape[i] == v_cache.shape[i], fn_name,
+              "k_cache and v_cache shapes must match");
+
+        check(k_cache.shape[i] > 0, fn_name, "cache dimensions must be positive");
+    }
+
+    check(std::isfinite(k_scale) && k_scale > 0.0f && std::isfinite(v_scale) && v_scale > 0.0f,
+          fn_name, "k_scale and v_scale must be finite and above 0");
+}
+
+int64_t validate_qkv_heads(std::string_view fn_name, const Tensor& qkv, int64_t kv_heads,
+                           int64_t head_dim) {
+    check(qkv.dtype == DType::BF16 && qkv.ndim == 2, fn_name, "qkv must be BF16 and 2-dimensional");
+
+    check(qkv.shape[0] >= 0, fn_name, "qkv rows must be non-negative");
+
+    const int64_t two_kv_width = 2 * kv_heads * head_dim;
+
+    check(qkv.shape[1] > two_kv_width, fn_name, "qkv width must be above 2 * kv_heads * head_dim");
+
+    const int64_t q_width = qkv.shape[1] - two_kv_width;
+
+    check(q_width % head_dim == 0, fn_name, "qkv query width must be a multiple of head_dim");
+
+    const int64_t heads = q_width / head_dim;
+
+    check(heads % kv_heads == 0, fn_name, "number of heads must be a multiple of kv_heads");
+
+    return heads;
+}
+
 }  // namespace
 
 void write_kv_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&, float, float,
