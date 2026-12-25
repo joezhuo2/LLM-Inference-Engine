@@ -30,6 +30,22 @@ npm run dev
 
 The numbers cannot drift from the engine's results: the build fails if the CSV medians disagree with `results.md`.
 
+## Add a timeline entry
+
+The timeline on the overview page is one calculating engine, and every entry in `src/content/build-log.ts` changes it. Work that adds something new to the inference engine gets a new part; work that improves something changes the part that already stands for it. An entry touches these files:
+
+| File | What the entry needs there |
+|---|---|
+| `src/content/build-log.ts` | The entry: branch, date, pull requests, text and bars |
+| `src/content/engine-parts.ts` | The part's name, words and notes, its line in `jobs`, and a pick in `tour` if it belongs in the explorer |
+| `src/components/engine/steps.ts` | A key in `S` for the branch |
+| `src/components/engine/machine.ts` | What the part looks like and how it arrives or changes at `S.<key>`, with an `anchor` for each note |
+| `src/components/engine/shots.ts` | Where the camera stands |
+
+The build fails without the words or the job, and `npm test` fails without the key, the change or the camera.
+
+Parts in `machine.ts` are joined into one shape unless told otherwise, so wrap anything that moves on its own in `live()`. Sets drawn with `kit.many` are written again only when something changed: guard the writes with `watch()`, and end with `settle()` if they rest or `flush()` if they move in every frame. Look at the new step in both themes, at 390 px and with reduced motion, and scroll through it in both directions.
+
 ## Deploy on Vercel
 
 1. On [vercel.com](https://vercel.com), choose Add New, then Project, and import this GitHub repository (allow the Vercel GitHub app access to it if asked).

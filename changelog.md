@@ -11,6 +11,11 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: the engine is drawn in three.js from `web/src/components/engine/`: a store, a mill, operation cards and a printer that start as loose parts. The FP8 cache (#268) splits the drawers of the KV pool in halves with a switch from 2 bytes to 1.
 - Part A: parts that do not move are joined into one shape, number wheels and drawers are written only when they change, and what the camera cannot see is not drawn.
 - Part A: a test fails when a timeline entry changes nothing on the engine or has no camera.
+- Part A: the timeline on the overview page is that engine, growing with the scroll. It opens with the finished engine at work, a prompt going in and text coming out, takes it apart before the first step, and adds, swaps or tests one part for each entry. The old figures and the `scene` field of the build log are gone.
+- Part A: a line drawing keeps the places of the parts still to come, and a small drawing under the engine shows where the current part sits on the way from prompt to text, with one line on its job.
+- Part A: the timeline ends in an explorer: turn the engine, choose a part to read what it does and which step added it, or run an example prompt through it.
+- Part A: without WebGL or scripts the timeline is a plain list with the same text, and reduced motion keeps the engine still between scrolls.
+- Part A: the links to the results, the kernels and the dashboard at the bottom of the overview page are gone; all three are in the top bar.
 
 ## kernels/fp8-kv-cache
 

@@ -18,7 +18,6 @@ export type Entry = {
   title: string;
   text: string;
   metric?: Metric;
-  scene?: "bandwidth" | "reduce" | "gemm" | "weights" | "smem" | "vram" | "warps" | "tokenize" | "generate" | "sample" | "roofline" | "chunked" | "buckets" | "sweep" | "lookup" | "tiles" | "speculate" | "rank" | "shards" | "prefix" | "rounded" | "cost" | "soak" | "grouped" | "mapped" | "experts" | "streamed" | "layers";
 };
 
 export type Milestone = { id: string; name: string; dates: string; goal: string; entries: Entry[] };
@@ -159,7 +158,6 @@ export const milestones: Milestone[] = [
         date: "Sep 30",
         prs: [2],
         branch: "exercises",
-        scene: "bandwidth",
         title: "Measure the hardware first",
         text: "A bandwidth benchmark sets the number every later kernel is judged against: how fast this laptop GPU can read its own memory.",
         metric: { kind: "value", value: "323.6 GB/s", label: "measured DRAM bandwidth, RTX 5060 laptop" },
@@ -168,7 +166,6 @@ export const milestones: Milestone[] = [
         date: "Oct 1",
         prs: [3],
         branch: "practice/reduction",
-        scene: "reduce",
         title: "Three ways to sum a vector",
         text: "The same reduction with global atomics, then shared memory, then warp shuffles: the building block of RMSNorm and softmax later on.",
       },
@@ -198,7 +195,6 @@ export const milestones: Milestone[] = [
         date: "Oct 5",
         prs: [8],
         branch: "kernel/cublas-gemm",
-        scene: "gemm",
         title: "BF16 matrix multiply",
         text: "cuBLAS is column-major and the model is row-major, so the engine asks it for the transposed product instead of copying anything.",
       },
@@ -206,7 +202,6 @@ export const milestones: Milestone[] = [
         date: "Oct 9",
         prs: [10, 12, 14],
         branch: "loader/safetensors-parser",
-        scene: "weights",
         title: "Loading 2.2 GB without a library",
         text: "Memory-map the safetensors file, parse its JSON header, and upload through two pinned buffers so reading the next chunk overlaps copying the last one.",
         metric: { kind: "value", value: "0.26 s", label: "to put 2.20 GB of weights on the GPU" },
@@ -231,7 +226,6 @@ export const milestones: Milestone[] = [
         date: "Oct 9",
         prs: [19],
         branch: "tokenizer/sentencepiece",
-        scene: "tokenize",
         title: "Tokenizer and chat template",
         text: "SentencePiece and TinyLlama's chat template, checked token for token against the Hugging Face tokenizer.",
       },
@@ -246,7 +240,6 @@ export const milestones: Milestone[] = [
         date: "Oct 9",
         prs: [22],
         branch: "model/forward",
-        scene: "generate",
         title: "First text out of the engine",
         text: "The forward pass, greedy decoding and engine generate, held to Hugging Face's logits on 20 reference prompts.",
       },
@@ -254,7 +247,6 @@ export const milestones: Milestone[] = [
         date: "Oct 10",
         prs: [23],
         branch: "sampling/temperature",
-        scene: "sample",
         title: "Sampling",
         text: "Temperature sampling with the Gumbel-max trick and Philox random numbers, so a seed reproduces a run exactly.",
       },
@@ -270,7 +262,6 @@ export const milestones: Milestone[] = [
         date: "Oct 11",
         prs: [24, 25, 29],
         branch: "kv/block-manager",
-        scene: "vram",
         title: "KV cache in fixed-size blocks",
         text: "Like pages of virtual memory: a block manager hands out blocks from one pool on the GPU, so a request only holds the memory its tokens use.",
       },
@@ -326,7 +317,6 @@ export const milestones: Milestone[] = [
         date: "Oct 15",
         prs: [37],
         branch: "tools/profiling",
-        scene: "smem",
         title: "Profile before optimizing",
         text: "NVTX ranges and Nsight Systems on one decode step. Even the naive kernels read the weights at 61 to 72% of peak; the rest goes to idle gaps between hundreds of small launches.",
         metric: { kind: "value", value: "267", label: "kernel launches per decode step" },
@@ -335,7 +325,6 @@ export const milestones: Milestone[] = [
         date: "Oct 16",
         prs: [39, 40, 42, 46],
         branch: "runtime/wire-fast-kernels",
-        scene: "smem",
         title: "Fused and vectorized kernels",
         text: "Residual add fused into RMSNorm, RoPE and SwiGLU rewritten with 16-byte loads, each tested against its naive oracle before it replaced it.",
         metric: {
@@ -370,7 +359,6 @@ export const milestones: Milestone[] = [
         date: "Oct 20",
         prs: [45, 47, 48],
         branch: "kernel/paged-attention-v2-impl",
-        scene: "warps",
         title: "Attention with an online softmax",
         text: "One pass over the keys with a running maximum: scores no longer sit in shared memory, so contexts are no longer capped, and the values are summed by every thread instead of a few.",
         metric: {
@@ -388,7 +376,6 @@ export const milestones: Milestone[] = [
         date: "Oct 20",
         prs: [49],
         branch: "kernel/add-rmsnorm-tune",
-        scene: "smem",
         title: "Tuning the fused norm",
         text: "128-bit loads and the row kept in registers between the sum of squares and the scaling.",
         metric: {
@@ -406,7 +393,6 @@ export const milestones: Milestone[] = [
         date: "Oct 23",
         prs: [50, 51, 52, 53],
         branch: "runtime/graphs-split-attention",
-        scene: "warps",
         title: "Splitting one long context",
         text: "At batch 1 each attention head walked its whole context in one thread block. Now a long context is cut across blocks and the partial softmaxes are merged, with one CUDA graph per split count.",
         metric: {
@@ -450,7 +436,6 @@ export const milestones: Milestone[] = [
         date: "Oct 25",
         prs: [55],
         branch: "tools/roofline",
-        scene: "roofline",
         title: "How close to the hardware",
         text: "A roofline from the measured peaks (323.6 GB/s, 34.5 TFLOP/s). At batch 1 the matrix-vector products run at 91 to 102% of the bandwidth roof; at batch 16 attention is what is left.",
         metric: { kind: "value", value: "82%", label: "of the bandwidth roof for a whole batch-1 step, measured Oct 25 (results commit b4b79bc), before later kernel work" },
@@ -474,7 +459,6 @@ export const milestones: Milestone[] = [
         date: "Nov 5",
         prs: [133, 134, 149],
         branch: "bench/chunked-prefill",
-        scene: "chunked",
         title: "A token budget for every step",
         text: `Every step used to be all prefill or all decode, so one long prompt stopped every running sequence. Now a step has a token budget: decode rows first, the rest for prompts in chunks. Joe wrote the scheduler, and engine bench and engine serve take the budget as a flag. Under Poisson arrivals a budget of 256 lifts goodput at 6 requests per second from ${goodputAt("engine + graphs", "6").toFixed(2)} to ${goodputAt("engine + graphs, budget 256", "6").toFixed(2)}. vLLM, at ${goodputAt("vLLM", "6").toFixed(2)}, is still ahead.`,
         metric: {
@@ -493,7 +477,6 @@ export const milestones: Milestone[] = [
         date: "Nov 10",
         prs: [176, 183, 187, 190],
         branch: "runtime/graph-steps-default",
-        scene: "buckets",
         title: "Graphs between the powers of two",
         text: `A CUDA Graph is captured for a fixed number of rows, so a step with ${paddedRows} sequences used to replay the graph for ${bucket("1")} and pay for the padding. Joe wrote decode_graph_buckets, and engine bench and engine serve take --graph-steps: at ${defaultSteps}, now the default, max batch ${sweepBatches[0]} gets graphs at ${graphBuckets(Number(sweepBatches[0]), defaultSteps).join(", ")} where it had only the powers of two. Padding ${paddedRows} rows to ${bucket("1")} cost about ${bucketScene.costPct.toFixed(0)}% per token against the graph for ${bucket(String(defaultSteps))} (calculated from the bars). Finer steps gained nothing.`,
         metric: {
@@ -508,7 +491,6 @@ export const milestones: Milestone[] = [
         date: "Nov 10",
         prs: [187],
         branch: "runtime/graph-buckets-wiring",
-        scene: "sweep",
         title: `Batch size past ${sweepBatches[0]}`,
         text: `Every earlier result stopped at max batch ${sweepBatches[0]}. A sweep up to ${sweepBatches[sweepBatches.length - 1]} shows where batching stops paying on this GPU: with the v2 attention kernel of the time, throughput with graphs climbs from ${whole(sweepTokens(sweepBatches[0]))} to ${whole(sweepTokens(knee))} tok/s at max batch ${knee}, then flattens to ${afterKnee.map((b) => whole(sweepTokens(b))).join(" and ")}. Past ${knee} the step time nearly doubles with the rows: at ${afterKnee[0]} attention is ${tableValue(sweep, { "max batch": afterKnee[0] }, "v2 share", 5, "results")}% of a step's GPU time and the GEMMs have turned compute bound.`,
         metric: {
@@ -523,7 +505,6 @@ export const milestones: Milestone[] = [
         date: "Nov 10",
         prs: [188],
         branch: "kernel/embedding-lookup",
-        scene: "lookup",
         title: "A faster kernel that moved nothing",
         text: `The embedding lookup copies one row of a table per token. Claude rewrote it at Joe's request: one thread per ${lookup.bytesPerThread} bytes over all the rows at once, where the naive kernel gave every token its own block and copied ${lookup.bytesPerThread / lookup.valuesPerLoad} bytes at a time. The output is bit-identical and a launch is ${(lookup.decodeUs.naive / lookup.decodeUs.fast).toFixed(1)}x faster (calculated). No end-to-end number moved, because the lookup is under ${lookup.underPct}% of a step either way. It was never where the time went.`,
         metric: {
@@ -541,7 +522,6 @@ export const milestones: Milestone[] = [
         date: "Nov 10",
         prs: [184, 185, 197],
         branch: "runtime/flash-prefill-wiring",
-        scene: "tiles",
         title: "Prefill in tiles on the tensor cores",
         text: `Prefill ran the decode attention once per prompt token, every row walking its whole context alone, so a ${tilesScene.prompt}-token prompt took about ${(tilesScene.paged / tilesScene.llama).toFixed(1)} times as long as in llama.cpp (calculated). Joe's first FlashAttention kernel read the prompt's keys from a new place but kept that walk, and once wired in it was slower: ${tilesScene.first.toLocaleString("en-US")} against ${tilesScene.paged.toLocaleString("en-US")} ms. The second version, written by Claude at Joe's request, gives each warp 16 query rows and streams the keys past them 16 at a time through the tensor cores. The first token of that prompt now arrives ${(tilesScene.paged / tilesScene.tiled).toFixed(1)} times sooner (calculated), ahead of llama.cpp.`,
         metric: {
@@ -561,7 +541,6 @@ export const milestones: Milestone[] = [
         date: "Nov 12",
         prs: [210, 211],
         branch: "sched/speculative-wire",
-        scene: "speculate",
         title: "Guess the next tokens in the rows a step has to spare",
         text: `Speculative decoding fills the empty rows of a decode step with guesses of the next tokens, copied from earlier in the context, and keeps the ones the model agrees with. On prompts whose answers repeat them a step yields ${specFmt(spec.best.tokensPerStep, 2)} tokens, ${specFmt(spec.best.speedup, 2)} times the tokens per second (measured). Chat prompts repeat less and gain less, and when the batch is full of requests there are no rows to spare. A draft model can guess anywhere, but the one tried here was too slow to pay: ${specFmt(specMore.draftSpeedup, 2)} times the tokens per second.`,
         metric: { kind: "value", value: `${specFmt(spec.best.speedup, 2)}×`, label: "measured tokens per second on prompts that repeat, against plain decoding" },
@@ -570,7 +549,6 @@ export const milestones: Milestone[] = [
         date: "Nov 14",
         prs: [212],
         branch: "loader/tensor-parallel-wire",
-        scene: "rank",
         title: "The weights of one GPU out of several",
         text: `Tensor parallelism splits every layer's weights across N GPUs, called ranks. The first step: plan_shard_layout, written by Joe, gives the weights of one rank, and the engine can load them. A rank of 2 holds ${shareOf("rank 0 of 2")}% of the model and not half, and a rank of 4 holds ${shareOf("rank 0 of 4")}% (calculated), because every rank keeps the embedding and the LM head whole. A slice of columns is one copy per row, ${whole(shardValue("rank 0 of 2", "copies"))} copies in place of ${shardValue("full model", "copies")}, so a rank of 2 first took ${(shardValue("rank 0 of 2", unpackedColumn, 1) / 1000).toFixed(1)} s to load. upload_weights now packs the copies of one tensor into one chunk: a rank of 2 loads in ${shardValue("rank 0 of 2", "upload ms").toFixed(0)} ms and a rank of 4 in ${shardValue("rank 0 of 4", "upload ms").toFixed(0)} ms, against ${shardValue("full model", "upload ms").toFixed(0)} ms for the whole model.`,
         metric: {
@@ -589,7 +567,6 @@ export const milestones: Milestone[] = [
         date: "Nov 14",
         prs: [213],
         branch: "runtime/tensor-parallel-forward",
-        scene: "shards",
         title: "Every rank runs, and the sums give the model back",
         text: `ShardedRunner runs the forward pass on the shards. Every rank has its own weights, K/V cache and scratch buffers, and each layer adds the partial results of the ranks into the residual stream twice. This laptop has one GPU, so the ranks take turns on it: it checks that the split computes the model, and it cannot be faster. One rank gives the whole model's logits bit for bit. With 2 and 4 ranks the logits come within ${forward.maxLogitDiff} and every greedy token is the same (measured). A token takes ${forward.msPerToken[1].toFixed(2)} ms with 2 ranks and ${forward.msPerToken[2].toFixed(2)} with 4, against ${forward.wholeMsPerToken.toFixed(2)} for the whole model. The late upload calls that took 130 to 180 ms more are explained too: when a process mostly waits on pinned memory, the driver lowers the GPU's clocks after some seconds. A real load uploads once, before that. What a second GPU would gain is still not measured.`,
         metric: {
@@ -608,7 +585,6 @@ export const milestones: Milestone[] = [
         date: "Nov 21",
         prs: [226],
         branch: "kv/prefix-cache-impl",
-        scene: "prefix",
         title: "Requests that start the same way share their first blocks",
         text: `Prefix caching keeps the keys and values of every full block a finished step wrote, keyed by all the tokens up to the end of the block. A later request whose prompt starts with those blocks puts the same physical blocks into its own block table and prefills only the rest. Joe wrote it in the block manager: a count of holders per block, a map from keys to blocks and a list of released blocks to evict from, oldest first. Claude wired it into the scheduler at his request, on by default. At a ${pcFmt(prefix.largest.shared)}-token shared prefix a later request's time to the first token fell from ${pcFmt(prefix.largest.quiet.off.later_ttft_ms)} to ${pcFmt(prefix.largest.quiet.on.later_ttft_ms)} ms, and with ${prefix.requests} requests at once the engine wrote ${pcFmt(prefix.speedup(prefix.largest), 1)} times the tokens per second (measured). The reused keys and values are bit-identical; ${prefix.sameOut.same} of ${prefix.sameOut.outputs} greedy outputs are identical and the rest split at near ties, as with chunked prefill.`,
         metric: {
@@ -634,7 +610,6 @@ export const milestones: Milestone[] = [
         date: "Dec 12",
         prs: [230, 231],
         branch: "bench/compare-vllm-sglang",
-        scene: "sweep",
         title: "Seven tests against vLLM and SGLang",
         text: "One client streams the same token ids to all three servers, at the same memory share, three runs each. With 1 to 4 requests in flight the engine keeps up, and its prefix cache gives the fastest first token on a shared prompt. With 64 in flight vLLM makes 55% and SGLang 44% more tokens per second. At 8 requests per second the engine answers first but takes more than twice as long per token.",
         metric: {
@@ -653,7 +628,6 @@ export const milestones: Milestone[] = [
         date: "Dec 15",
         prs: [235],
         branch: "sched/chunked-default",
-        scene: "chunked",
         title: "Chunks and mixed steps by default",
         text: `Chunked prefill had been a flag since November. Now every step holds at most 512 tokens unless told otherwise: decode rows first, prompts in chunks beside them. When a long prompt arrives, the longest wait between two tokens falls from ${Math.round(prefillMs("whole", (p) => p.t5.gap_s_max))} to ${Math.round(prefillMs("chunked", (p) => p.t5.gap_s_max))} ms, and the long prompt's own first token comes ${Math.round(prefillMs("chunked", (p) => p.t5.long_ttft_s) - prefillMs("whole", (p) => p.t5.long_ttft_s))} ms later. Time per token at 8 requests per second only goes from ${prefillMs("whole", (p) => p.t2["8"].tpot_s_p50).toFixed(1)} to ${prefillMs("chunked", (p) => p.t2["8"].tpot_s_p50).toFixed(1)} ms. The rest of the gap to vLLM was the decode step, where attention was the part with room.`,
         metric: {
@@ -671,7 +645,6 @@ export const milestones: Milestone[] = [
         date: "Dec 16",
         prs: [236],
         branch: "model/qwen2.5",
-        scene: "rounded",
         title: "Qwen2.5-1.5B on the same kernels",
         text: `Qwen2.5 ties its output head to the embedding table, adds a bias to the query, key and value projections, and cuts text with byte-level BPE instead of SentencePiece. The loader, one GEMM and the tokenizer learned those; the scheduler and the paged cache did not change. Its first answers were wrong, though: 12 times 12 was 4. The attention kernels rounded every score to BF16, copied from Hugging Face's eager attention, and Qwen's scores are too large for that. With the scores kept in FP32 it answers 144 and matches Hugging Face on ${qwenMatch.toFixed(2)}% of tokens. With CUDA Graphs it makes ${Math.round(qwenTokens("1"))} tokens per second alone and ${Math.round(qwenTokens("16")).toLocaleString("en-US")} at 16 requests.`,
         metric: {
@@ -689,7 +662,6 @@ export const milestones: Milestone[] = [
         date: "Dec 18",
         prs: [241],
         branch: "bench/business-metrics",
-        scene: "cost",
         title: "What a token costs",
         text: `The old target, 50 ms per token, was so loose that all three servers always met it. Now it is ${compare?.slo.tpot_ms} ms, and the requests are real: questions people asked ChatGPT, with answers as long as the ones they got. The engine keeps nine in ten of them inside the target up to ${perSecond(chat.engine.rate)}, vLLM and SGLang up to ${chat.vllm.rate}, the highest rate tried. On a GPU rented at $${compare?.price.gpu_hour_usd.toFixed(2)} an hour, a million tokens inside the target cost ${(chat.engine.usd / chat.vllm.usd).toFixed(1)} times what they cost on vLLM. Long answers overlap more, and the engine's decode step slows down most when many requests run at once.`,
         metric: {
@@ -708,7 +680,6 @@ export const milestones: Milestone[] = [
         date: "Dec 18",
         prs: [242],
         branch: "server/hardening",
-        scene: "soak",
         title: "Nearly four hours of clients that walk away",
         text: `A server also has to survive its clients. A client that gives up now frees its request at the next step, also when it was not streaming; before, the engine wrote the whole answer for nobody. Past 256 waiting requests a new one is told to come back later instead of joining a queue without end, and Prometheus can read the metrics. Then 3 hours and 42 minutes of real chat traffic: ${whole(soak("requests sent"))} requests, ${whole(soak("left by the client"))} of them abandoned midway, with a burst of 400 every 15 minutes that got ${whole(soak("refused with 429"))} turned away. No block of the cache stayed behind, and the server's memory ended ${(soakMemory("at the end") - soakMemory("after 10 minutes")).toFixed(1)} MiB above where it was after ten minutes.`,
         metric: { kind: "value", value: `${soak("failed")} failed`, label: `of ${whole(soak("requests sent"))} chat requests, with none preempted` },
@@ -717,7 +688,6 @@ export const milestones: Milestone[] = [
         date: "Dec 21",
         prs: [256],
         branch: "kernels/paged-attention-grouped",
-        scene: "grouped",
         title: "One read of the cache for a whole group of heads",
         text: `TinyLlama's ${shape.heads} query heads share ${shape.kv_heads} key and value heads, but decode attention gave every query head its own block, so the ${groupSize} heads of a group each read the same keys and values. Joe's grouped kernel gives one block to a row and its key head: the block copies a tile of the cache into shared memory, and its ${groupSize} warps, one per query head, all score from that copy. In a ${wide}-row step attention fell from ${whole(grouped.v2Us)} to ${whole(grouped.groupedUs)} µs, from ${grouped.v2Share}% to ${grouped.groupedShare}% of the GPU time, and the sweep writes ${Math.round(100 * (grouped.tokens / sweepTokens(wide) - 1))}% more tokens per second. Below ${groupedRows} equal rows, or with one long row among short ones, its smaller grid leaves part of the GPU idle, so the engine keeps the old kernels there. The GEMMs are now ${grouped.gemmPct}% of the step and close to one read of the weights, so the next lever is fewer weight bytes, not attention.`,
         metric: {
@@ -735,7 +705,6 @@ export const milestones: Milestone[] = [
         date: "Dec 21",
         prs: [257],
         branch: "loader/gguf",
-        scene: "mapped",
         title: "Opening a 304 GB model on a laptop",
         text: "DeepSeek V4.1 Flash is a mixture of experts: 384 small MLPs per layer, of which a token uses six. Compressed to about 2 bits it is still 304 GB in seven files, about ten times the laptop's memory. The engine cannot run it yet, but it can now open it: the files are mapped rather than read, so a weight only leaves the disk when something touches it. The loader reads the model's shape and its tokenizer out of the files themselves, and writes prompts the way DeepSeek's own template does. Next come kernels for the compressed weights, then experts streamed from disk.",
         metric: { kind: "value", value: "1,043 / 1,043", label: "tensors found where llama.cpp's own reader finds them" },
@@ -744,7 +713,6 @@ export const milestones: Milestone[] = [
         date: "Dec 21",
         prs: [258],
         branch: "model/olmoe",
-        scene: "experts",
         title: "Everything around a mixture of experts",
         text: "OLMoE is a mixture of experts small enough to learn on: 64 small MLPs per layer, of which a token uses eight. The engine now loads it, reads its tokenizer, and sorts the tokens of a batch by expert so that each expert runs one matrix product over all its tokens. Three kernels are still to be written by hand: picking the experts, gathering their tokens, and adding the results back together. Until then no such model runs. The real one also has to wait for compressed weights, since it needs 13.8 GB and the laptop's GPU has 8.",
         metric: { kind: "value", value: "36", label: "tests waiting for the three kernels" },
@@ -753,7 +721,6 @@ export const milestones: Milestone[] = [
         date: "Dec 22",
         prs: [259],
         branch: "bench/llamacpp-v41",
-        scene: "streamed",
         title: "A 304 GB model at one token per second",
         text: "Before writing a runner for DeepSeek V4.1 Flash, llama.cpp sets the bar on the same laptop: about one token per second, with most experts read from disk as they are needed. A 1 GB cache of experts on the GPU makes the difference; without it the speed is 0.15 tokens per second. The tokens it picks for five fixed prompts are saved, so the engine's own runner can be checked against them.",
         metric: { kind: "value", value: "1.0 tok/s", label: "llama.cpp on DeepSeek V4.1 Flash, 8 GB GPU, short prompts" },
@@ -762,7 +729,6 @@ export const milestones: Milestone[] = [
         date: "Dec 23",
         prs: [267],
         branch: "tests/llamacpp-layers",
-        scene: "layers",
         title: "Checking every layer against llama.cpp",
         text: `A wrong answer at the end of a model does not say where it went wrong. A small program now runs llama.cpp once and saves what comes out of every layer, and a test compares the engine with it after each of TinyLlama's ${layersScene.layers} layers. DeepSeek V4.1 Flash has no runner yet, so its check is prepared: a ${layersScene.tinyKb} KB model with random weights and the same architecture, saved with its layers from llama.cpp. It is small enough to keep in the repository, and the automatic checks on GitHub read it on every change.`,
         metric: { kind: "value", value: `${layersScene.layers} / ${layersScene.layers}`, label: "TinyLlama layers that agree with llama.cpp within the test's limits" },

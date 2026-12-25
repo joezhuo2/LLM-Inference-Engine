@@ -2870,3 +2870,7 @@
 - **instanced meshes and partial buffer updates** => 
 - **frustum culling** => 
 - **shadow maps** => 
+
+### An engine as a drawing
+
+- **Babbage's store and mill** => 
