@@ -21,6 +21,7 @@
 #include "engine/bench/trace.h"
 #include "engine/bench/workload.h"
 #include "engine/core/version.h"
+#include "engine/kv/cache_size.h"
 #include "engine/model/config.h"
 #include "engine/tokenizer/text_stream.h"
 #include "engine/tokenizer/tokenizer.h"
@@ -61,6 +62,7 @@ struct Options {
     bool no_prefix_cache = false;
     std::filesystem::path draft_model;
     std::string prefill_attention = "flash";
+    DType kv_dtype = DType::BF16;
     int warmup = 3;
     uint64_t seed = 0;
     float temperature = 0.0f;
@@ -173,6 +175,8 @@ void run(const Options& o) {
         throw std::invalid_argument("--draft-model needs --speculate of at least 1");
     if (o.prefill_attention != "flash" && !batched)
         throw std::invalid_argument("--prefill-attention needs --max-batch of at least 1");
+    if (o.kv_dtype != DType::BF16 && !batched)
+        throw std::invalid_argument("--kv-dtype needs --max-batch of at least 1");
     if (o.graph_steps < 1 || (o.graph_steps & (o.graph_steps - 1)) != 0)
         throw std::invalid_argument("--graph-steps must be a power of two");
 
@@ -194,7 +198,8 @@ void run(const Options& o) {
         draft.emplace(*draft_weights, int(context), o.max_batch, nullptr);
     }
     if (batched) {
-        num_blocks = kv_cache_blocks(w.config, kKvBlockSize, device_free_bytes());
+        num_blocks = kv_cache_blocks(w.config, kKvBlockSize, device_free_bytes(), kKvCacheFraction,
+                                     o.kv_dtype);
         const int64_t max_prefill = std::max<int64_t>(longest_prompt, 2048);
         sc = {.num_blocks = num_blocks,
               .block_size = kKvBlockSize,
@@ -206,11 +211,12 @@ void run(const Options& o) {
               .adaptive_draft = o.speculate_adaptive,
               .prefix_cache = !o.no_prefix_cache};
         if (o.graphs) owned_stream.emplace();
-        cache.emplace(w.config, num_blocks, kKvBlockSize);
+        cache.emplace(w.config, num_blocks, kKvBlockSize, o.kv_dtype);
         paged_runner.emplace(w.config, w.weights, *cache,
                              std::max<int64_t>(max_prefill, token_budget), o.max_batch, context,
                              o.graphs ? owned_stream->stream : nullptr);
-        paged_runner->set_flash_prefill(o.prefill_attention == "flash");
+        paged_runner->set_flash_prefill(o.prefill_attention == "flash" &&
+                                        o.kv_dtype == DType::BF16);
         sampler.emplace(o.max_batch);
         if (o.graphs)
             graphs.emplace(*paged_runner, decode_graph_buckets(o.max_batch, o.graph_steps));
@@ -296,7 +302,8 @@ void run(const Options& o) {
         fields.emplace_back("preemptions", std::to_string(preemptions));
         fields.emplace_back("token_budget", std::to_string(token_budget));
         fields.emplace_back("graph_steps", std::to_string(o.graphs ? o.graph_steps : 0));
-        fields.emplace_back("prefill_attention", o.prefill_attention);
+        fields.emplace_back("prefill_attention", paged_runner->flash_prefill() ? "flash" : "paged");
+        fields.emplace_back("kv_dtype", o.kv_dtype == DType::BF16 ? "bf16" : "fp8");
         fields.emplace_back("speculate", std::to_string(o.speculate));
         fields.emplace_back("speculate_adaptive", o.speculate_adaptive ? "1" : "0");
         fields.emplace_back("draft_model", o.draft_model.filename().string());
@@ -441,6 +448,13 @@ void add_bench_command(CLI::App& app) {
                     "2026-11-10; paged needs --max-batch")
         ->capture_default_str()
         ->check(CLI::IsMember({"paged", "flash"}));
+    cmd->add_option_function<std::string>(
+           "--kv-dtype", [opts](const std::string& name) { opts->kv_dtype = kKvDtypes.at(name); },
+           "Type of the cached keys and values: bf16, or fp8 for half the bytes and twice "
+           "the cached tokens, with slower prefill and slightly different logits; needs "
+           "--max-batch")
+        ->default_str("bf16")
+        ->check(CLI::IsMember({"bf16", "fp8"}));
     cmd->add_option("--num-requests", opts->num_requests, "Requests to time")
         ->capture_default_str()
         ->check(CLI::PositiveNumber);

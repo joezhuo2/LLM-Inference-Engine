@@ -11,13 +11,13 @@
 #include <vector>
 
 #include "commands.h"
+#include "engine/kv/cache_size.h"
 #include "engine/tokenizer/chat.h"
 #include "engine/tokenizer/text_stream.h"
 #include "engine/tokenizer/tokenizer.h"
 
 #if ENGINE_HAS_CUDA
 #include "engine/core/clock.h"
-#include "engine/kv/cache_size.h"
 #include "engine/runtime/device_buffer.h"
 #include "engine/runtime/draft_model.h"
 #include "engine/runtime/generate.h"
@@ -47,12 +47,15 @@ struct Options {
     bool speculate_adaptive = false;
     std::filesystem::path draft_model;
     int tensor_parallel = 0;
+    DType kv_dtype = DType::BF16;
 };
 
 #if ENGINE_HAS_CUDA
 void run(const Options& o) {
     if (o.tensor_parallel > 0 && o.speculate > 0)
         throw std::invalid_argument("--tensor-parallel cannot be combined with --speculate");
+    if (o.tensor_parallel > 0 && o.kv_dtype != DType::BF16)
+        throw std::invalid_argument("--tensor-parallel cannot be combined with --kv-dtype fp8");
     std::random_device entropy;
     const SamplingParams sampling{
         o.temperature, o.seed.value_or(uint64_t(entropy()) << 32 | entropy()), o.top_k, o.top_p};
@@ -89,7 +92,7 @@ void run(const Options& o) {
     const int max_new = int(context - prompt_len);
     std::vector<int32_t> out;
     ServeStats stats;
-    if (o.speculate > 0) {
+    if (o.speculate > 0 || o.kv_dtype != DType::BF16) {
         const int rows = o.speculate + 1;
         const int max_prefill = int(std::max<int64_t>(context, 2048));
         const int num_blocks = int(context / kKvBlockSize) + 2;
@@ -101,7 +104,7 @@ void run(const Options& o) {
                              .eos_id = w.config.eos_id,
                              .max_draft = o.speculate,
                              .adaptive_draft = o.speculate_adaptive});
-        KvCache cache(w.config, num_blocks, kKvBlockSize);
+        KvCache cache(w.config, num_blocks, kKvBlockSize, o.kv_dtype);
         PagedRunner runner(w.config, w.weights, cache, max_prefill, rows, context, nullptr);
         Sampler sampler(rows);
         DeviceBuffer next(size_t(rows) * sizeof(int32_t));
@@ -220,6 +223,12 @@ void add_generate_command(CLI::App& app) {
                     "checks the split and cannot be faster than one model; 0 is off")
         ->capture_default_str()
         ->check(CLI::NonNegativeNumber);
+    cmd->add_option_function<std::string>(
+           "--kv-dtype", [opts](const std::string& name) { opts->kv_dtype = kKvDtypes.at(name); },
+           "Type of the cached keys and values: bf16, or fp8 for half the bytes and twice "
+           "the cached tokens, with slower prefill and slightly different logits")
+        ->default_str("bf16")
+        ->check(CLI::IsMember({"bf16", "fp8"}));
     cmd->callback([opts] { run(*opts); });
 }
 
