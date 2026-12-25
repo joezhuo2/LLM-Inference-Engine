@@ -606,3 +606,9 @@ Open:
 - Branch 179 `kernels/fp8-kv-cache`, on top of Joe's `fp8_kv-impl`: Joe's two FP8 kernels, the cache dtype and runner wiring, `--kv-dtype fp8` (off by default), `results.md` "FP8 KV cache", the quantization chapter and a timeline entry with no PR number yet.
 - Result: twice the blocks, slower attention (1.3 to 1.7 times v2 from 8 rows up) and slower prefill, which runs one row per token through the decode kernel. TinyLlama never fills the BF16 pool, so BF16 stays the default and the full benchmark set was not rerun.
 - Left if a model needs the room: an FP8 reader for `flash_attention_prefill` and a grouped FP8 kernel, both Part C.
+
+## Snapshot 2026-12-25 (the timeline is one engine)
+
+- Branch 180 `web/engine-timeline`: the timeline Joe designed in the premium-feel folder replaces the separate figures, with the FP8 cache (#268) added as its newest step. Joe asked Claude to open and merge this pull request, which is an exception to the usual rule.
+- Shadows are drawn in every second frame. Reduced motion draws one frame per step, so it draws them every time; otherwise three.js keeps the old positions of the instanced parts on screen.
+- Speed on the laptop's integrated GPU at 1440 by 900: about 120 frames per second at rest and 81 while scrolling, against 34 to 110 and 43 before the tuning. Screenshots of all 55 stops in both themes match the untuned page apart from single edge pixels.

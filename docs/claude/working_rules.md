@@ -69,6 +69,7 @@ GPU access from Claude's process is flaky even with the sandbox disabled: `cudaE
 - The gate builds the working tree, not the commit. When one turn makes several commits, build each commit alone afterwards in a temporary detached worktree (`git worktree add --detach`, `cp -al web/node_modules`, copy untracked `results/traces/*.json`; a symlinked node_modules makes Turbopack fail), then remove the worktree.
 - Pin exact npm versions released at least two weeks earlier, and check `npm audit` before adding one.
 - Numbers on the site come from `results/`, `results.md`, `profiling.md` or the recorded trace at build time, never typed into the page. Illustrations that are not measurements say so in their caption.
+- Every new timeline entry builds onto the engine on the overview page: new work gets a new part, and an improvement changes the part it improves. `web/README.md` ("Add a timeline entry") lists the five files. Never add a separate figure to the timeline.
 - Verify in a browser before saying something works: headless Windows Chrome over CDP (see `technical_notes.md`), dark and light, 390 px, reduced motion. Joe watches the dev server on port 3000; test against it as well as the static build, and never kill it.
 - Joe often sends fixes while a turn is running; address each one, and confirm with a measurement (for example sampled transforms during a transition), not only a screenshot.
 - `web/AGENTS.md` (written by `next dev`) is tracked; commit it when `next dev` rewrites it.

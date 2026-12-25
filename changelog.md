@@ -16,6 +16,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: the timeline ends in an explorer: turn the engine, choose a part to read what it does and which step added it, or run an example prompt through it.
 - Part A: without WebGL or scripts the timeline is a plain list with the same text, and reduced motion keeps the engine still between scrolls.
 - Part A: the links to the results, the kernels and the dashboard at the bottom of the overview page are gone; all three are in the top bar.
+- Part A: `docs/claude/working_rules.md` and `web/README.md` say how a new timeline entry adds to the engine.
 
 ## kernels/fp8-kv-cache
 
