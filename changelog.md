@@ -6,6 +6,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 
 - Part C: Joe wrote `write_kv_fp8` and `paged_attention_decode_fp8` (`src/kernels/fp8_kv.cu`), the write and the decode attention of a KV cache in FP8 (#126). Their 33 tests move from `tests/todo/gpu/` to `tests/gpu/`.
 - Part B: `KvCache` takes a dtype and one scale each for keys and values, and `PagedRunner` uses the FP8 pair when the cache is FP8. Prompts then go through the decode kernel, because the prefill kernel reads BF16 only.
+- Part A: `--kv-dtype fp8` on `engine generate`, `serve` and `bench`, off by default.
 
 ## tests/llamacpp-layers
 

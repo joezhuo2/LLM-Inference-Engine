@@ -54,13 +54,14 @@ SchedulerConfig scheduler_config(const ModelConfig& config, int num_blocks, int 
 
 int kv_blocks(const ModelConfig& config, const GpuBackendOptions& o) {
     if (o.gpu_memory_utilization <= 0.0)
-        return kv_cache_blocks(config, kKvBlockSize, device_free_bytes());
+        return kv_cache_blocks(config, kKvBlockSize, device_free_bytes(), kKvCacheFraction,
+                               o.kv_dtype);
     size_t free = 0, total = 0;
     if (cudaMemGetInfo(&free, &total) != cudaSuccess)
         throw std::runtime_error("cannot read the GPU's memory");
     const double held = double(o.free_at_start) - double(free);
     const double budget = o.gpu_memory_utilization * double(total) - held;
-    return kv_cache_blocks(config, kKvBlockSize, size_t(std::max(budget, 0.0)), 1.0);
+    return kv_cache_blocks(config, kKvBlockSize, size_t(std::max(budget, 0.0)), 1.0, o.kv_dtype);
 }
 
 class GpuBackend final : public Backend {
@@ -70,7 +71,7 @@ public:
                                    o.speculate_adaptive, o.prefix_cache)),
           scheduler_(config_),
           stream_(o.graphs),
-          cache_(w.config, config_.num_blocks, kKvBlockSize),
+          cache_(w.config, config_.num_blocks, kKvBlockSize, o.kv_dtype),
           runner_(w.config, w.weights, cache_, std::max(config_.max_prefill_tokens, o.token_budget),
                   o.max_batch, config_.max_context, stream_.stream),
           sampler_(o.max_batch),

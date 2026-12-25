@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "commands.h"
+#include "engine/kv/cache_size.h"
 #include "engine/server/chat_api.h"
 #include "engine/server/cors.h"
 
@@ -45,6 +46,7 @@ struct Options {
     bool speculate_adaptive = false;
     bool no_prefix_cache = false;
     double gpu_memory_utilization = 0.0;
+    DType kv_dtype = DType::BF16;
     std::vector<std::string> cors_origins = server::kDefaultCorsOrigins;
     std::vector<std::string> allow_hosts;
     server::SamplingDefaults defaults{};
@@ -122,7 +124,8 @@ void run(const Options& o) {
             .speculate_adaptive = o.speculate_adaptive,
             .prefix_cache = !o.no_prefix_cache,
             .gpu_memory_utilization = o.gpu_memory_utilization,
-            .free_at_start = free_at_start});
+            .free_at_start = free_at_start,
+            .kv_dtype = o.kv_dtype});
     std::fprintf(stderr, "built the KV cache, runner and graphs in %.2f s\n",
                  Seconds(Clock::now() - loaded).count());
     server::ServingLoop loop(
@@ -217,6 +220,12 @@ void add_serve_command(CLI::App& app) {
                     "the weights; 0 gives the KV cache 90% of the memory free after loading")
         ->capture_default_str()
         ->check(CLI::Range(0.0, 1.0));
+    cmd->add_option_function<std::string>(
+           "--kv-dtype", [opts](const std::string& name) { opts->kv_dtype = kKvDtypes.at(name); },
+           "Type of the cached keys and values: bf16, or fp8 for half the bytes and twice "
+           "the cached tokens, with slower prefill and slightly different logits")
+        ->default_str("bf16")
+        ->check(CLI::IsMember({"bf16", "fp8"}));
     cmd->add_option("--cors-origin", opts->cors_origins,
                     "Origin allowed to call the server from a browser, such as "
                     "https://example.vercel.app; repeat for several (default: "
