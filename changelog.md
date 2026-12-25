@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## web/engine-timeline
+
+- Part A: Next.js goes from 16.4.3 to 16.4.6 and the lint tools' own dependencies move to fixed versions, so `npm audit` reports nothing.
+
 ## kernels/fp8-kv-cache
 
 - Part C: Joe wrote `write_kv_fp8` and `paged_attention_decode_fp8` (`src/kernels/fp8_kv.cu`), the write and the decode attention of a KV cache in FP8 (#126). Their 33 tests move from `tests/todo/gpu/` to `tests/gpu/`.
