@@ -105,5 +105,6 @@ Site name and domain; whether to add privacy-friendly analytics; the exact copy 
 | Timeline, OLMoE | The wiring entry is Dec 21 in M7, PR 258. A new model gets its own results and accuracy; the TinyLlama tables stay. |
 | Timeline, V4.1 baseline | The llama.cpp entry is Dec 22 in M7, PR 259. |
 | Timeline, layer checks | The llama.cpp layer comparison and the tiny V4.1 model are Dec 23 in M7, PR 267. |
-| Timeline, scenes | Every entry from Dec 18 on has its own scene, in `scene-figures-m7.tsx`. A new entry gets one too, because an entry without a `scene` keeps showing the previous one. Their numbers come from `timeline-scenes.mjs` or the results tables, and an illustrative part says so in the figure. |
+| Timeline, engine | The timeline is one calculating engine that grows with the scroll. Every entry adds or improves a part; `web/README.md` ("Add a timeline entry") lists the files. The parts of the explorer at the end are the `tour` in `src/content/engine-parts.ts`. The numbers come from `timeline-scenes.mjs` or the results tables, and an illustrative part says so in its text. |
+| Timeline, FP8 cache | The FP8 entry is Dec 25 in M7, PR 268. It changes an existing part, the drawers of the KV pool, instead of adding one: an improvement to something the engine has goes on the part it improves. |
 | Re-measured sweeps | When a results table is measured again with a new kernel, text about an older event reads the side-by-side columns of the kernel it ran with, never the new numbers. |

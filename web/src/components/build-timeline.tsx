@@ -1,150 +1,27 @@
 "use client";
 
-import { AnimatePresence, motion, type MotionValue, useMotionValueEvent, useScroll, useTransform } from "motion/react";
-import { createElement, useRef, useState } from "react";
-import { ChunkedFigure } from "@/components/chunked-scene";
-import { GemmTilesFigure, GpuFloorplan, ReductionRaceFigure } from "@/components/gpu-floorplan";
-import { BucketsFigure, GenerateFigure, RankFigure, RooflineFigure, RoundedScoresFigure, SampleFigure, ShardsFigure, SpeculateFigure, SweepFigure, TokenizeFigure } from "@/components/scene-figures";
-import { CostFigure, ExpertsFigure, GroupedFigure, LayersFigure, MappedFigure, SoakFigure, StreamedFigure } from "@/components/scene-figures-m7";
-import { LookupScene } from "@/components/kernels/embedding-lookup";
-import { TileSweepFigure } from "@/components/kernels/flash-prefill/figures";
-import { TablesFigure } from "@/components/kernels/prefix-caching/figures";
-import { useActiveStep } from "@/components/kernels/use-active-step";
+import { motion } from "motion/react";
+import { memo, type PointerEvent as ReactPointerEvent, type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Scramble } from "@/components/scramble";
-import { bucketScene, costScene, type Entry, expertsScene, groupedScene, layersScene, lookup, mappedScene, type Metric, type Milestone, milestones, rankScene, repoUrl, soakScene, streamedScene, sweepScene, tilesScene } from "@/content/build-log";
-import { flashShape } from "@/content/kernels/flash-prefill";
-import { spec } from "@/content/kernels/speculative-decoding";
+import { type Entry, type Metric, type Milestone, milestones, repoUrl } from "@/content/build-log";
+import { type PartNote, type Station, stepJobs, stepParts, tour } from "@/content/engine-parts";
 import { usePrefersReducedMotion } from "@/lib/reduced-motion";
+import { type Rest, restWindows, scrollFor, stickTop, stopAt } from "@/lib/rest-windows";
+import { preferredTraceFile, type Trace } from "@/lib/trace";
+import styles from "./engine/engine.module.css";
+import { Explorer, nextRun, type Run, running, samePart } from "./engine/explorer";
+import type { Stage } from "./engine/stage";
+import { entries, stopOfChapter, stopOfStep, stops } from "./engine/steps";
+import { Label, type LabelItem, placeLabels } from "./engine/label";
+import { Tag, type TagHandle, type TagItem } from "./engine/tag";
+import { Way } from "./engine/way";
 import { gloss } from "./glossed";
 
 const ease = [0.23, 1, 0.32, 1] as const;
 const inView = { once: true, margin: "0px 0px -15% 0px" };
-
-type Scene = NonNullable<Entry["scene"]>;
-
-const entries = milestones.flatMap((m) => m.entries);
 const starts = milestones.map((m) => entries.indexOf(m.entries[0]));
-const sceneAt = entries.map((_, i) => entries.slice(0, i + 1).reverse().find((e) => e.scene)?.scene);
-
-const captions: Record<Scene | "idle", string> = {
-  idle: "The engine has not reached the GPU memory hierarchy yet.",
-  bandwidth: "A bandwidth benchmark streams global VRAM into the SMs: the read speed every later kernel is judged against.",
-  reduce: "One sum three ways: global atomics, a tree in shared memory, then warp shuffles that stay in registers.",
-  gemm: "BF16 tiles of A and B pass through the tensor cores into C; cuBLAS gets the transposed product, so nothing is copied.",
-  weights: "The safetensors file goes from disk into VRAM through pinned buffers, then every tensor is checksummed against PyTorch.",
-  smem: "The row is read into one SM once; its sum of squares stays in registers and shared memory instead of a round trip through VRAM.",
-  vram: "write_kv_kernel looks up the block table and writes each new K and V into a KV page block; a full block gets a fresh one from the pool.",
-  tokenize: "The prompt is wrapped in TinyLlama's chat template, cut into SentencePiece pieces, and each piece becomes an integer id.",
-  generate: "The prompt goes in, then each decode step picks the most likely next token from the model's probabilities until the reply is complete.",
-  sample: "Temperature reshapes the logits, Gumbel noise is added to each, and the largest sum wins; the same seed makes the same pick.",
-  roofline: "On a log-log roofline the batch-1 matrix-vector products sit right under the bandwidth roof, which is why the whole step reaches most of it.",
-  chunked: "One prompt and the running decoders, before and after a per-step token budget: the prompt is cut into chunks that share each step with the decode rows, so the decoders never stop.",
-  buckets: `A step replays the smallest captured graph that fits its rows and computes the padded rows for nothing. With ${bucketScene.ladders[1].steps} graphs per power of two, ${bucketScene.rows} sequences replay the graph for ${bucketScene.ladders[1].size} where they used to replay the one for ${bucketScene.ladders[0].size}.`,
-  sweep: `Tokens per second with v2 attention as the max batch doubles from ${sweepScene.points[0].batch} to ${sweepScene.points[sweepScene.points.length - 1].batch}: the curve flattens after ${sweepScene.knee}, while attention's share of a step's GPU time keeps growing.`,
-  lookup: `Each token id picks one row of the embedding table and the row is copied into the hidden state. The fast kernel copies it in ${lookup.bytesPerThread}-byte loads; the launch got shorter and the step, which spends under ${lookup.underPct}% of its time here, did not.`,
-  tiles: `A prompt's rows only look back, so the score table is a triangle. One warp holds ${flashShape.tile} query rows and the keys pass it ${flashShape.tile} at a time, each tile read once for all of them: ${tilesScene.tiled.toLocaleString("en-US")} ms to the first token of a ${tilesScene.prompt}-token prompt where one row at a time took ${tilesScene.paged.toLocaleString("en-US")} (measured).`,
-  speculate: `A decode step of one request has rows to spare. The last tokens appeared earlier, so the ${spec.missStep.draft.length} after them fill the rows as guesses; the model agrees with ${spec.missStep.kept}, the first wrong guess and the rows after it are dropped, and the step writes ${spec.missStep.kept + 1} tokens.`,
-  rank: `The fused QKV weight is cut by rows and the output projection by columns, so each rank gets half the heads; the embedding and the LM head stay whole in every rank, so a rank of ${rankScene.n} holds ${rankScene.pct}% of the model.`,
-  prefix: "Two block tables point at the same four blocks of the pool: the second request starts with the first one's prompt, so it prefills only its own last block, and each shared block counts the sequences that hold it.",
-  rounded: "Scores this large are 16 apart in BF16. Rounded, three different scores become one and share the weight; kept in FP32, the largest takes almost all of it.",
-  shards: "Each rank computes a partial result with its own weights, one rank after the other on the one GPU, and the partials are summed into the residual stream after attention and after the MLP.",
-  cost: `A GPU hour costs the same whatever it makes. The engine keeps ${costScene.target}% of real chat requests inside the target only up to ${costScene.systems[0].best} per second, so its hour is spread over fewer tokens (measured; tokens per hour calculated).`,
-  soak: `A client that leaves frees its row at the next step, and past ${soakScene.maxQueue} waiting requests a new one is told to come back later. Over ${soakScene.length} of chat traffic the server's memory stayed level (measured).`,
-  grouped: `${groupedScene.groupSize} query heads use the same keys and values. In v2 every head's block reads them itself; the grouped kernel reads each tile once into shared memory and its ${groupedScene.groupSize} warps score from that copy.`,
-  mapped: `Opening the model reads only the headers of its ${mappedScene.files} files. The weights are mapped, so the pages of a weight leave the disk when something touches it, and the rest stay there.`,
-  experts: `Tokens are sorted by the experts they picked, so each expert runs one matrix product over all its rows. OLMoE has ${expertsScene.experts} experts a layer and a token uses ${expertsScene.perToken}; the picks drawn here are illustrative.`,
-  streamed: `A token uses ${streamedScene.perToken} of the ${streamedScene.experts} experts in a layer. llama.cpp keeps some in a cache on the GPU and reads the others from disk, which sets the speed.`,
-  layers: `The same tokens go through llama.cpp and the engine, and the two are compared after each of the ${layersScene.layers} layers, so a mistake shows up at the layer that makes it.`,
-  warps: "Warps read the KV blocks a chunk at a time with a running max and sum in registers, so shared memory never holds the whole context.",
-};
-
-function TilesScene() {
-  return <TileSweepFigure mode="kernel" tile={flashShape.tile} warps={flashShape.warps} />;
-}
-
-const figures = { reduce: ReductionRaceFigure, gemm: GemmTilesFigure, tokenize: TokenizeFigure, generate: GenerateFigure, sample: SampleFigure, roofline: RooflineFigure, chunked: ChunkedFigure, buckets: BucketsFigure, sweep: SweepFigure, lookup: LookupScene, tiles: TilesScene, speculate: SpeculateFigure, rank: RankFigure, shards: ShardsFigure, prefix: TablesFigure, rounded: RoundedScoresFigure, cost: CostFigure, soak: SoakFigure, grouped: GroupedFigure, mapped: MappedFigure, experts: ExpertsFigure, streamed: StreamedFigure, layers: LayersFigure };
-
-const isStandalone = (s: Scene | "idle"): s is keyof typeof figures => s in figures;
-
-type Go = (t: number, behavior: ScrollBehavior) => void;
-
-function Scrubber({ progress, active, reduced, go }: { progress: MotionValue<number>; active: number; reduced: boolean; go: Go }) {
-  const [value, setValue] = useState(0);
-  const down = useRef(0);
-  const target = useRef(0);
-  const last = entries.length - 1;
-  const behavior: ScrollBehavior = reduced ? "instant" : "smooth";
-  const held = () => performance.now() - down.current > 250;
-  useMotionValueEvent(progress, "change", setValue);
-  return (
-    <>
-      <input
-        type="range"
-        min={0}
-        max={last}
-        step="any"
-        value={value}
-        onChange={(e) => {
-          target.current = Number(e.target.value);
-          if (!down.current) go(target.current, behavior);
-          else if (held()) go(target.current, "instant");
-        }}
-        onPointerDown={() => {
-          down.current = performance.now();
-        }}
-        onPointerUp={() => {
-          if (!held()) go(target.current, behavior);
-          down.current = 0;
-        }}
-        onPointerCancel={() => {
-          down.current = 0;
-        }}
-        aria-label="timeline position"
-        aria-valuetext={entries[active].title}
-        className="mt-3 block w-full accent-accent"
-      />
-      <div className="relative mt-1 h-4 tabular-nums text-[10px] text-muted">
-        {milestones.map((m, i) => (
-          <button
-            key={m.id}
-            type="button"
-            title={m.name}
-            aria-label={`${m.id} ${m.name}`}
-            onClick={() => go(starts[i], behavior)}
-            className="link-hover absolute -translate-x-1/2 tabular-nums"
-            style={{ left: `calc(${(100 * starts[i]) / last}% + ${0.5 - starts[i] / last}rem)` }}
-          >
-            {m.id}
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function GpuPanel({ active, progress, reduced, go }: { active: number; progress: MotionValue<number>; reduced: boolean; go: Go }) {
-  const scene = sceneAt[active] ?? "idle";
-  return (
-    <div className="mx-auto max-w-md rounded border border-border bg-surface p-3 sm:p-4 md:max-w-none">
-      <div className="grid aspect-[14/10] w-full">
-        <AnimatePresence>
-          <motion.div
-            key={isStandalone(scene) ? scene : "floorplan"}
-            className="col-start-1 row-start-1 min-w-0"
-            initial={reduced ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduced ? 0 : 0.3, ease }}
-          >
-            {isStandalone(scene) ? createElement(figures[scene]) : <GpuFloorplan flow={scene} />}
-          </motion.div>
-        </AnimatePresence>
-      </div>
-      <p className="mt-3 min-h-10 border-t border-border pt-3 tabular-nums text-[11px] leading-relaxed text-muted">{captions[scene]}</p>
-      <Scrubber progress={progress} active={active} reduced={reduced} go={go} />
-    </div>
-  );
-}
+const HEADER = 48;
+const milestoneOf = (step: number) => milestones[starts.filter((s) => s <= step).length - 1];
 
 export function MetricView({ metric, reduced }: { metric: Metric; reduced: boolean }) {
   if (metric.kind === "value") {
@@ -192,20 +69,93 @@ export function MetricView({ metric, reduced }: { metric: Metric; reduced: boole
   );
 }
 
-function EntryView({ entry, reduced, stepRef }: { entry: Entry; reduced: boolean; stepRef: (el: HTMLLIElement | null) => void }) {
+type Picked = { step: number; note: number; pinned?: boolean };
+type Pick = (picked: Picked | null) => void;
+
+const anchorOf = (step: number, note: PartNote) => (note.at === "bench" ? `bench${step}` : note.at);
+const latest = (active: number) => {
+  const seen = new Map<string, Picked>();
+  for (let step = 0; step <= active; step++) stepParts[step].notes.forEach((n, note) => seen.get(anchorOf(step, n))?.step !== step && seen.set(anchorOf(step, n), { step, note }));
+  return seen;
+};
+const whole = new Map(tour.flatMap((t) => t.parts).map((p) => [anchorOf(p.step, stepParts[p.step].notes[p.note]), p] as const));
+type Spot = Omit<LabelItem, "open"> & { part?: Picked; group?: number };
+const noteSpot = (part: Picked, name: string, dated: boolean): Spot => {
+  const note = stepParts[part.step].notes[part.note];
+  return { at: anchorOf(part.step, note), name, text: note.text, from: dated ? `${entries[part.step].date}: ${entries[part.step].title}` : undefined, part };
+};
+const stageSpot = (at: string, name: string, id: Station): Spot => {
+  const group = tour.findIndex((t) => t.id === id);
+  return { at, name, text: tour[group].text, group };
+};
+const prompt = { ...stageSpot("feed", "a prompt goes in", "prompt"), main: true };
+const reply = { ...stageSpot("paper", "text comes out", "text"), main: true };
+const callouts: Record<"intro" | "end", Spot[]> = {
+  intro: [prompt, noteSpot(whole.get("plates")!, "memory: what the model has learned", true), stageSpot("rack", "the operations", "kernels"), noteSpot(whole.get("batch")!, "the layers of the model", true), reply],
+  end: [prompt, reply],
+};
+const canDraw = () => {
+  try {
+    return !!document.createElement("canvas").getContext("webgl2");
+  } catch {
+    return false;
+  }
+};
+
+function PartInfo({ step, flat, picked, locked, pick }: { step: number; flat: boolean; picked: Picked | null; locked: boolean; pick: Pick }) {
+  const part = stepParts[step];
+  const id = useId();
   return (
-    <motion.li
-      ref={stepRef}
-      className="relative pb-12 pl-8 last:pb-0"
-      initial={reduced ? { opacity: 0 } : { opacity: 0, transform: "translateY(8px)" }}
-      whileInView={reduced ? { opacity: 1 } : { opacity: 1, transform: "translateY(0px)" }}
-      viewport={inView}
-      transition={{ duration: 0.35, ease }}
-    >
-      <span aria-hidden="true" className="absolute left-[-4px] top-1.5 h-[9px] w-[9px] rounded-full border border-accent bg-bg" />
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums text-xs text-muted">
-        <span className="tabular-nums">{entry.date}</span>
-        <span className="text-accent">{entry.branch}</span>
+    <div className="mt-5 border-t border-border pt-4 text-[13px] leading-relaxed text-muted">
+      <p>
+        <span className="text-text">{part.name[0].toUpperCase() + part.name.slice(1)}.</span> {part.text}
+        {part.caveat && ` ${part.caveat}`}
+      </p>
+      <p className={flat ? "mt-2" : "sr-only"}>{stepJobs[step].text}</p>
+      <ul className={flat ? "mt-3 space-y-2" : "mt-3 flex flex-wrap gap-2"}>
+        {part.notes.map((n, note) => {
+          const on = picked?.note === note;
+          return (
+            <li key={n.name}>
+              {flat ? (
+                <span className="text-text">{n.name}: </span>
+              ) : (
+                <button
+                  type="button"
+                  aria-describedby={`${id}-${note}`}
+                  onPointerEnter={(e) => e.pointerType === "mouse" && !locked && pick({ step, note })}
+                  onPointerLeave={(e) => e.pointerType === "mouse" && !locked && pick(null)}
+                  onFocus={(e) => e.currentTarget.matches(":focus-visible") && pick({ step, note })}
+                  onBlur={() => pick(null)}
+                  onClick={() => pick(on && picked.pinned ? null : { step, note, pinned: true })}
+                  className={`pressable rounded-full border px-3 py-1 text-xs max-sm:px-4 max-sm:py-2.5 transition-colors duration-200 ${on ? "border-accent bg-accent-dim text-text" : "border-border text-text hover:border-accent"}`}
+                >
+                  {n.name}
+                </button>
+              )}
+              <span id={`${id}-${note}`} className={flat ? undefined : "sr-only"}>
+                {n.text}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const EntryCard = memo(function EntryCard({ entry, milestone, step, reduced, flat, picked, locked, pick }: { entry: Entry; milestone: Milestone; step: number; reduced: boolean; flat: boolean; picked: Picked | null; locked: boolean; pick: Pick }) {
+  return (
+    <div data-card className={`${styles.card} rounded border border-border bg-surface p-5`}>
+      <div className="text-xs text-muted">
+        {milestone.id} · {milestone.name} · {milestone.dates}
+      </div>
+      <h3 className="mt-2 font-serif text-2xl leading-tight text-text">
+        <Scramble text={entry.title} trigger="view" durationMs={700} />
+      </h3>
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums text-xs text-muted">
+        <span>{entry.date}</span>
+        <span className="break-all text-accent">{entry.branch}</span>
         <span>
           {entry.prs.map((n, i) => (
             <span key={n}>
@@ -217,82 +167,436 @@ function EntryView({ entry, reduced, stepRef }: { entry: Entry; reduced: boolean
           ))}
         </span>
       </div>
-      <h3 className="mt-2 font-serif text-2xl text-text">
-        <Scramble text={entry.title} trigger="view" durationMs={900} />
-      </h3>
-      <p className="mt-1 max-w-xl text-muted">{gloss(entry.text)}</p>
+      <p className="mt-3 text-[15px] leading-normal text-muted">{gloss(entry.text)}</p>
       {entry.metric && (
-        <div className="mt-4 max-w-xl">
+        <div className="mt-4">
           <MetricView metric={entry.metric} reduced={reduced} />
         </div>
       )}
-    </motion.li>
+      <PartInfo step={step} flat={flat} picked={picked} locked={locked} pick={pick} />
+    </div>
+  );
+});
+
+const icons = {
+  left: "M9 3 4 8l5 5M4 8h9",
+  right: "M7 3l5 5-5 5M12 8H3",
+  closer: "M8 3v10M3 8h10",
+  farther: "M3 8h10",
+  back: "M4 6a5 5 0 1 1-.6 4M4 2v4h4",
+};
+
+function Turn({ icon, label, onClick }: { icon: keyof typeof icons; label: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} data-hint={label} onClick={onClick} className={`${styles.hint} pressable relative grid size-9 place-items-center rounded-full border border-border text-text transition-colors duration-200 hover:border-accent max-sm:size-11`}>
+      <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d={icons[icon]} />
+      </svg>
+    </button>
   );
 }
 
-function MilestoneView({ milestone, reduced, start, refs }: { milestone: Milestone; reduced: boolean; start: number; refs: { current: (HTMLElement | null)[] } }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 70%", "end 70%"] });
-  const fill = useTransform(scrollYProgress, (p) => `scaleY(${p})`);
+type ScrubberProps = { stop: number; station: Station | null; turn: (az: number, el: number, zoom?: number) => void; straighten: () => void; go: (stop: number) => void };
+
+function Scrubber({ stop, station, turn, straighten, go }: ScrubberProps) {
+  const { kind, step, milestone: chapter } = stops[stop];
+  const ahead = kind === "chapter" || kind === "intro";
+  const last = entries.length - 1;
+  const [ghost, setGhost] = useState<number | null>(null);
+  const aim = useRef({ step: 0, at: 0 });
+  const along = (i: number, unit: string) => `calc(${(100 * i) / last}${unit} + ${8 - (16 * i) / last}px)`;
+  const left = (i: number) => along(i, "%");
+  const to = (next: number) => {
+    aim.current = { step: next, at: performance.now() };
+    go(stopOfStep(next));
+  };
+  const at = ghost ?? (kind === "step" ? step : null);
+  const milestone = at === null ? milestones[chapter] : milestoneOf(at);
+  const [title, job] =
+    at !== null
+      ? [entries[at].title, stepJobs[at].text]
+      : kind === "chapter"
+        ? [milestone.name, chapter ? "The machine so far. The thin lines are the parts still to come." : "The raw parts. The thin lines show the machine they will become."]
+        : ["", kind === "intro" ? "The finished machine. Scroll to take it apart and see it built." : "Drag to turn the machine, choose a part to go to it."];
   return (
-    <section aria-labelledby={`milestone-${milestone.id}`} className="space-y-6">
-      <header>
-        <div className="tabular-nums text-xs text-muted">
-          {milestone.id} · {milestone.dates}
+    <div>
+      <div className="mb-3 flex items-end gap-6 max-sm:gap-3">
+        <Way station={at === null ? station : stepJobs[at].station} spare={kind === "end" && ghost === null} />
+        <div aria-hidden="true" className={`${styles.job} min-w-0 text-xs leading-snug text-muted`} data-end={kind === "end" || undefined}>
+          {title && (
+            <div className={ghost === null ? "truncate max-sm:hidden" : "truncate"}>
+              <span className="text-accent">{milestone.id}</span> {title}
+            </div>
+          )}
+          <div className="mt-0.5 text-[13px] text-text max-sm:text-xs">{job}</div>
         </div>
-        <h2 id={`milestone-${milestone.id}`} className="mt-1 font-serif text-3xl text-text">
-          <Scramble text={milestone.name} trigger="view" durationMs={900} />
-        </h2>
-        <p className="mt-2 text-sm text-muted">{gloss(milestone.goal)}</p>
-      </header>
-      <div ref={ref} className="relative">
-        <div aria-hidden="true" className="absolute bottom-0 left-0 top-2 w-px bg-border" />
-        {reduced ? (
-          <div aria-hidden="true" className="absolute bottom-0 left-0 top-2 w-px bg-accent" />
-        ) : (
-          <motion.div
-            aria-hidden="true"
-            className="absolute bottom-0 left-0 top-2 w-px origin-top bg-accent"
-            style={{ transform: fill }}
-          />
+        {kind === "end" && ghost === null && (
+          <div role="group" aria-label="turn the machine" className="ml-auto flex shrink-0 gap-1.5">
+            <Turn icon="left" label="turn left" onClick={() => turn(-30, 0)} />
+            <Turn icon="right" label="turn right" onClick={() => turn(30, 0)} />
+            <Turn icon="closer" label="closer" onClick={() => turn(0, 0, 0.75)} />
+            <Turn icon="farther" label="farther" onClick={() => turn(0, 0, 1.33)} />
+            <Turn icon="back" label="back to the front" onClick={straighten} />
+          </div>
         )}
-        <ol>
-          {milestone.entries.map((entry, i) => (
-            <EntryView
-              key={entry.branch}
-              entry={entry}
-              reduced={reduced}
-              stepRef={(el) => {
-                refs.current[start + i] = el;
-              }}
-            />
-          ))}
-        </ol>
       </div>
-    </section>
+      <div
+        className={`${styles.bed} relative h-6`}
+        onPointerMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          if (e.pointerType === "mouse") setGhost(Math.max(0, Math.min(last, Math.round(((e.clientX - r.left - 8) / (r.width - 16)) * last))));
+        }}
+        onPointerLeave={() => setGhost(null)}
+      >
+        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-border" />
+        {entries.map((e, i) => (
+          <span key={e.branch} aria-hidden="true" className={styles.tick} style={{ left: left(i) }} data-first={starts.includes(i) || undefined} data-past={(kind !== "intro" && i <= step) || undefined} data-near={i === ghost || undefined} />
+        ))}
+        <svg aria-hidden="true" viewBox="0 0 20 20" className={styles.head} style={{ translate: along(step, "cqw"), transform: `rotate(${step * 36}deg)` }}>
+          <circle cx="10" cy="10" r="8.5" className="fill-surface stroke-accent" strokeWidth="2.5" />
+          <path d="M10 2.5v7.5" className="stroke-accent" strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+        <input
+          type="range"
+          min={0}
+          max={last}
+          step={1}
+          value={step}
+          onChange={(e) => to(Number(e.target.value))}
+          onKeyDown={(e) => {
+            const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+            if (!by) return;
+            e.preventDefault();
+            const from = performance.now() - aim.current.at < 900 ? aim.current.step : ahead && by > 0 ? step - 1 : step;
+            to(Math.max(0, Math.min(last, from + by)));
+          }}
+          aria-label="timeline position"
+          aria-valuetext={`${milestoneOf(step).id}: ${entries[step].title}`}
+          className={styles.range}
+        />
+      </div>
+      <div className="relative mt-2 h-6 tabular-nums text-xs text-muted">
+        {milestones.map((m, i) => (
+          <button key={m.id} type="button" data-hint={m.name} data-edge={i ? undefined : "left"} aria-label={`${m.id} ${m.name}`} onClick={() => go(stopOfChapter(i))} className={`${styles.hint} link-hover pressable absolute -translate-x-1/2 px-1 py-1 tabular-nums max-sm:py-3`} style={{ left: left(starts[i]) }}>
+            {m.id}
+          </button>
+        ))}
+        <button type="button" data-hint="the finished engine" data-edge="right" aria-label="end: the finished engine" onClick={() => go(stops.length - 1)} className={`${styles.hint} link-hover pressable absolute right-0 px-1 py-1 max-sm:py-3`}>
+          end
+        </button>
+      </div>
+    </div>
   );
 }
+
+function useStops(root: RefObject<HTMLDivElement | null>, stage: RefObject<Stage | null>, flat: boolean) {
+  const rests = useRef<Rest[]>([]);
+  const [stop, setStop] = useState(0);
+  useEffect(() => {
+    const el = root.current;
+    if (!el || flat) return;
+    const list = [...el.querySelectorAll<HTMLElement>("[data-stop]")];
+    const cards = list.map((s) => s.querySelector<HTMLElement>("[data-card]")!);
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const u = stopAt(window.scrollY, rests.current);
+      stage.current?.go(u);
+      setStop(Math.round(u));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    const measure = () => {
+      const pinned = getComputedStyle(cards[0]).position === "sticky";
+      const ceiling = pinned ? HEADER : HEADER + (el.querySelector<HTMLElement>("[data-stage]")?.offsetHeight ?? 0);
+      const view = { height: window.innerHeight, ceiling, pinned };
+      const boxes = list.map((s, i) => {
+        const r = s.getBoundingClientRect();
+        return { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY, card: cards[i].offsetHeight, stick: pinned && i === list.length - 1 ? HEADER + 24 : undefined };
+      });
+      rests.current = restWindows(boxes, view);
+      if (pinned) cards.forEach((c, i) => c.style.setProperty("--stick", `${Math.round(boxes[i].stick ?? stickTop(boxes[i].card, view))}px`));
+      read();
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    cards.forEach((c) => observer.observe(c));
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    measure();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [root, stage, flat]);
+  return { rests, stop };
+}
+
+const STACKED = "(max-width: 1023px) and (orientation: portrait), (max-width: 639px)";
+const NARROW = "(max-width: 960px)";
+const useMedia = (query: string) =>
+  useSyncExternalStore(
+    (change) => {
+      const media = matchMedia(query);
+      media.addEventListener("change", change);
+      return () => media.removeEventListener("change", change);
+    },
+    () => matchMedia(query).matches,
+    () => false,
+  );
 
 export function BuildTimeline() {
   const reduced = usePrefersReducedMotion();
-  const panel = useRef<HTMLDivElement>(null);
-  const { active, progress, refs, scrollTo } = useActiveStep(panel);
+  const root = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
+  const markers = useRef<(HTMLDivElement | null)[]>([]);
+  const tag = useRef<TagHandle>(null);
+  const drag = useRef<{ x: number; y: number; far: number } | null>(null);
+  const dragged = useRef(false);
+  const stage = useRef<Stage | null>(null);
+  const [flat, setFlat] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [held, setHeld] = useState<{ stop: number; picked: Picked | null; over?: { at: string; pinned?: boolean } }>({ stop: 0, picked: null });
+  const [group, setGroup] = useState(0);
+  const [run, setRun] = useState<Run | null>(null);
+  const { rests, stop } = useStops(root, stage, flat);
+  const { kind, step: active } = stops[stop];
+  const picked = held.stop === stop ? held.picked : null;
+  const over = held.stop === stop ? held.over : undefined;
+  const pinned = !!(picked?.pinned || over?.pinned);
+  const stacked = useMedia(STACKED);
+  const narrow = useMedia(NARROW);
+  const setPicked = useCallback((next: Picked | null) => setHeld({ stop: Number(host.current?.dataset.now), picked: next }), []);
+  const wide = kind === "intro" || kind === "end";
+  const busy = kind === "end" && running(run);
+  const part = tour[busy ? run.at : group];
+  const spots: Spot[] = busy ? [] : wide ? callouts[kind].filter((l) => !(stacked || narrow) || l.main) : kind === "step" && !stacked ? stepParts[active].notes.map((n, note) => noteSpot({ step: active, note }, n.name, false)) : [];
+  const isOpen = (l: Spot) => (l.part ? samePart(picked, l.part) : over?.at === l.at);
+  const labels = wide && picked?.pinned ? spots.filter(isOpen) : spots;
+  const labelled = labels.some(isOpen);
+  const known = useMemo<Map<string, Picked>>(() => (wide ? whole : latest(active)), [active, wide]);
+  const names = useMemo(() => new Set(known.keys()), [known]);
   const prs = new Set(entries.flatMap((e) => e.prs)).size;
+  const shown = picked && stepParts[picked.step].notes[picked.note];
+  const lit = busy ? part.lead : over ? over.at : shown ? anchorOf(picked.step, shown) : null;
+  const view = kind === "end" && picked?.pinned ? picked.step : null;
+  const item = ((): TagItem | null => {
+    if (busy) return { key: part.name, at: part.lead, name: part.name, text: part.text };
+    if (!picked || !shown || labelled) return null;
+    const from = wide || picked.step !== active ? `${entries[picked.step].date}: ${entries[picked.step].title}` : undefined;
+    return { key: `${picked.step}-${picked.note}`, at: anchorOf(picked.step, shown), name: shown.name, text: shown.text, from, brief: kind === "end" && picked.pinned };
+  })();
+
+  const place = useCallback((s: Stage, dt: number) => {
+    const el = host.current;
+    if (!el) return;
+    const moving = Math.abs(s.at - Math.round(s.at)) > 0.06;
+    const on = !moving && el.dataset.now === String(Math.round(s.at));
+    const c = controls.current;
+    const room = { right: c ? c.offsetLeft + c.offsetWidth : el.clientWidth, floor: (c?.offsetTop ?? el.clientHeight) - 8 };
+    const at = tag.current?.at();
+    const p = at && s.spot(at);
+    if (p) tag.current!.place(p, room, dt);
+    placeLabels(markers.current, (name) => s.spot(name), room, on, tag.current?.box() ?? null);
+  }, []);
+
+  useEffect(() => {
+    const el = host.current;
+    if (!el || !canvas.current) return;
+    let alive = true;
+    const load = async () => {
+      if (!canDraw()) return setFlat(true);
+      const file = preferredTraceFile();
+      const [{ Stage: Make }, trace] = await Promise.all([import("./engine/stage"), file ? fetch(file).then((r) => (r.ok ? (r.json() as Promise<Trace>) : null), () => null) : null]);
+      if (!alive || !canvas.current) return;
+      const region = () => {
+        const c = controls.current;
+        if (!c) return { left: 0, top: 0, width: el.clientWidth, height: el.clientHeight };
+        return { left: c.offsetLeft, top: 8, width: c.offsetWidth, height: Math.max(80, c.offsetTop - 32) };
+      };
+      let made: Stage;
+      try {
+        made = new Make({ canvas: canvas.current, host: el, trace, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, region, onFrame: place });
+        stage.current = made;
+        await made.start();
+      } catch {
+        return alive ? setFlat(true) : undefined;
+      }
+      if (!alive) return;
+      made.go(stopAt(window.scrollY, rests.current));
+      setReady(true);
+    };
+    const near = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        near.disconnect();
+        void load();
+      },
+      { rootMargin: "20% 0px" },
+    );
+    near.observe(el);
+    return () => {
+      alive = false;
+      near.disconnect();
+      stage.current?.dispose();
+      stage.current = null;
+    };
+  }, [place, rests]);
+
+  useEffect(() => stage.current?.still(reduced), [reduced, ready]);
+  useEffect(() => stage.current?.focus(lit), [lit, ready]);
+  useEffect(() => stage.current?.look(view), [view, ready]);
+  useEffect(() => stage.current?.carry(busy), [busy, ready]);
+  useEffect(() => {
+    if (!busy) return;
+    if (run.words > 1) stage.current?.kick();
+    const t = setTimeout(() => setRun(nextRun(run)), run.words > 1 ? 450 : 3400);
+    return () => clearTimeout(t);
+  }, [busy, run]);
+
+  const go = (i: number) => {
+    setPicked(null);
+    if (rests.current[i]) window.scrollTo({ top: scrollFor(i, rests.current), behavior: reduced ? "instant" : "smooth" });
+  };
+  const choose = (part: { step: number; note: number } | null) => {
+    setRun(null);
+    setPicked(part && { ...part, pinned: true });
+    const i = tour.findIndex((t) => t.parts.some((p) => samePart(part, p)));
+    if (i >= 0) setGroup(i);
+  };
+  const under = (e: { clientX: number; clientY: number }) => {
+    const r = host.current!.getBoundingClientRect();
+    return known.get(stage.current?.hit(e.clientX - r.left, e.clientY - r.top, names) ?? "") ?? null;
+  };
+  const onMove = (e: ReactPointerEvent) => {
+    if (!stage.current) return;
+    const d = drag.current;
+    if (d) {
+      const [dx, dy] = [e.clientX - d.x, e.clientY - d.y];
+      drag.current = { x: e.clientX, y: e.clientY, far: d.far + Math.abs(dx) + Math.abs(dy) };
+      if (drag.current.far < 6) return;
+      if (!dragged.current && e.pointerType === "mouse") e.currentTarget.setPointerCapture(e.pointerId);
+      dragged.current = true;
+      if (picked && !picked.pinned) setPicked(null);
+      return stage.current.turn(-dx * 0.35, e.pointerType === "mouse" ? dy * 0.25 : 0);
+    }
+    if (e.pointerType !== "mouse") return;
+    const r = host.current!.getBoundingClientRect();
+    stage.current.lean((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
+    if (pinned || busy) return;
+    const next = under(e);
+    if (next?.step !== picked?.step || next?.note !== picked?.note) setPicked(next);
+  };
+
   return (
-    <div className="md:grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-10">
-      <div ref={panel} className="sticky top-12 z-10 -mx-4 mb-8 border-b border-border bg-bg px-4 pb-3 pt-2 sm:mx-0 sm:px-0 md:top-20 md:mb-0 md:self-start md:border-0 md:bg-transparent md:p-0">
-        <GpuPanel active={active} progress={progress} reduced={reduced} go={scrollTo} />
-      </div>
-      <div className="space-y-20">
-        {milestones.map((m, i) => (
-          <MilestoneView key={m.id} milestone={m} reduced={reduced} start={starts[i]} refs={refs} />
+    <div ref={root} className={`${styles.root} ${flat ? styles.flat : ""} ${ready ? styles.ready : ""}`} onKeyDown={(e) => e.key === "Escape" && setPicked(null)}>
+      <noscript>
+        <style>{`.${styles.stage}{display:none}.${styles.cards}{width:auto;max-width:42rem;margin:0 auto;padding:0 1rem}.${styles.stop}{padding-bottom:1.5rem}.${styles.card}{position:static}.${styles.drawn}{display:none}.${styles.card} ul .sr-only{position:static;margin-left:.5rem;width:auto;height:auto;clip-path:none;white-space:normal;overflow:visible}`}</style>
+      </noscript>
+      <div ref={host} data-stage data-now={stop} className={styles.stage}>
+        <canvas
+          ref={canvas}
+          aria-hidden="true"
+          className={styles.canvas}
+          data-turn={kind === "end" || undefined}
+          style={{ cursor: picked ? "pointer" : undefined }}
+          onPointerDown={(e) => {
+            dragged.current = false;
+            drag.current = kind === "end" && e.button === 0 ? { x: e.clientX, y: e.clientY, far: 0 } : null;
+          }}
+          onPointerUp={() => (drag.current = null)}
+          onPointerCancel={() => (drag.current = null)}
+          onPointerMove={onMove}
+          onPointerLeave={() => !pinned && setPicked(null)}
+          onClick={(e) => {
+            if (dragged.current) return;
+            const next = under(e);
+            stage.current?.kick();
+            const part = next && !(picked?.pinned && samePart(picked, next)) ? next : null;
+            if (kind === "end") choose(part);
+            else setPicked(part && { ...part, pinned: true });
+          }}
+        />
+        {labels.map((l, i) => (
+          <Label
+            key={`${stop}-${l.name}`}
+            ref={(el) => {
+              markers.current[i] = el;
+            }}
+            item={{ ...l, open: isOpen(l), brief: kind === "end" && picked?.pinned }}
+            onOver={(on) => {
+              if (pinned) return;
+              if (!on) setPicked(null);
+              else if (l.part) setPicked(l.part);
+              else setHeld({ stop, picked: null, over: { at: l.at } });
+            }}
+            onPress={() => {
+              const close = pinned && isOpen(l);
+              if (l.group !== undefined) setGroup(l.group);
+              if (l.part && kind === "end") choose(close ? null : l.part);
+              else if (l.part) setPicked(close ? null : { ...l.part, pinned: true });
+              else setHeld({ stop, picked: null, over: close ? undefined : { at: l.at, pinned: true } });
+            }}
+          />
         ))}
-        <p className="tabular-nums text-xs text-muted">
-          {prs} of the pull requests shown;{" "}
-          <a href={`${repoUrl}/pulls?q=is%3Apr+is%3Amerged`} className="link-underline text-text">
-            all of them on GitHub
-          </a>
-        </p>
+        <Tag ref={tag} item={item} quick={labelled} reduced={reduced} />
+        <div ref={controls} className={styles.controls}>
+          <Scrubber stop={stop} station={kind === "end" && (busy || group >= 0) ? part.id : null} turn={(...by) => stage.current?.turn(...by)} straighten={() => stage.current?.straighten()} go={go} />
+        </div>
+      </div>
+      <div className={styles.cards}>
+        <div data-stop className={`${styles.stop} ${styles.intro}`}>
+          <header data-card className={`${styles.card} rounded bg-bg/90 p-5`}>
+            <div className="text-xs text-muted">what is being built</div>
+            <h2 className="mt-1 font-serif text-4xl leading-tight text-text">an engine that turns a prompt into text</h2>
+            <p className="mt-3 text-muted">
+              An inference engine is the program that runs a language model. A prompt goes in. The engine works out the next word from what the model has learned, prints it, and starts again until the reply is complete.
+            </p>
+            <p className="mt-3 text-muted">This one is written from scratch in C++ and CUDA, and runs on one GPU.</p>
+            <p className={`${styles.drawn} mt-3 text-muted`}>Here it is drawn as a calculating machine, finished and at work. Scroll, and it comes apart into the pieces it was built from.</p>
+          </header>
+        </div>
+        {milestones.map((m, k) => (
+          <section key={m.id} aria-labelledby={`milestone-${m.id}`}>
+            <div data-stop className={`${styles.stop} ${styles.chapter}`}>
+              <header data-card className={`${styles.card} rounded bg-bg/90 p-5`}>
+                <div className="tabular-nums text-xs text-muted">
+                  {m.id} · {m.dates}
+                </div>
+                <h2 id={`milestone-${m.id}`} className="mt-1 font-serif text-4xl leading-tight text-text">
+                  <Scramble text={m.name} trigger="view" durationMs={900} />
+                </h2>
+                <p className="mt-2 text-muted">{gloss(m.goal)}</p>
+              </header>
+            </div>
+            <ol>
+              {m.entries.map((entry, i) => (
+                <li key={entry.branch} id={`step-${starts[k] + i + 1}`} data-stop className={styles.stop}>
+                  <EntryCard entry={entry} milestone={m} step={starts[k] + i} reduced={reduced} flat={flat} picked={picked?.step === starts[k] + i ? picked : null} locked={!!picked?.pinned} pick={setPicked} />
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+        <div data-stop className={`${styles.stop} ${styles.last}`}>
+          <div data-card className={styles.card}>
+            <Explorer flat={flat} picked={picked?.pinned ? picked : null} group={group} run={run} choose={choose} open={setGroup} go={go} start={() => {
+              setPicked(null);
+              setRun(busy ? null : { at: 0, words: 0 });
+            }} />
+            <p className="p-5 tabular-nums text-xs text-muted">
+            {prs} of the pull requests shown;{" "}
+            <a href={`${repoUrl}/pulls?q=is%3Apr+is%3Amerged`} className="link-underline text-text">
+              all of them on GitHub
+            </a>
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );
