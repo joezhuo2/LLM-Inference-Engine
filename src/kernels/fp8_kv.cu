@@ -233,8 +233,8 @@ int64_t validate_qkv_heads(std::string_view fn_name, const Tensor& qkv, int64_t 
 
 }  // namespace
 
-void write_kv_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&, float, float,
-                  Stream) {
+void write_kv_fp8(const Tensor& k_cache, const Tensor& v_cache, const Tensor& qkv,
+                  const Tensor& slot_mapping, float k_scale, float v_scale, Stream stream) {
     throw std::logic_error("unimplemented: write_kv_fp8");
 }
 
