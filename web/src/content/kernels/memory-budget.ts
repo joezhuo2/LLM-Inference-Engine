@@ -123,7 +123,7 @@ export const memoryBudget: KernelStory = {
   excerpts: [
     {
       file: "src/kv/cache_size.cpp",
-      from: "int64_t kv_block_bytes(const ModelConfig& config, int block_size) {",
+      from: "int64_t kv_block_bytes(const ModelConfig& config, int block_size, DType dtype) {",
       to: "    return int(std::min<int64_t>(blocks, INT_MAX));",
       caption: "The whole budget in two functions: the bytes of one block, and how many blocks a fraction of the free memory buys",
     },

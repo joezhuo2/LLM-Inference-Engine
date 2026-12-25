@@ -41,7 +41,7 @@ public:
 
     AttentionPlan attention_plan(std::span<const int32_t> decode_context_lens) const;
 
-    void set_flash_prefill(bool on) { flash_prefill_ = on; }
+    void set_flash_prefill(bool on);
     bool flash_prefill() const { return flash_prefill_; }
 
     int64_t max_tokens() const { return max_tokens_; }

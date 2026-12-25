@@ -2,6 +2,11 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## kernels/fp8-kv-cache
+
+- Part C: Joe wrote `write_kv_fp8` and `paged_attention_decode_fp8` (`src/kernels/fp8_kv.cu`), the write and the decode attention of a KV cache in FP8 (#126). Their 33 tests move from `tests/todo/gpu/` to `tests/gpu/`.
+- Part B: `KvCache` takes a dtype and one scale each for keys and values, and `PagedRunner` uses the FP8 pair when the cache is FP8. Prompts then go through the decode kernel, because the prefill kernel reads BF16 only.
+
 ## tests/llamacpp-layers
 
 - Part A: `scripts/llamacpp_layers.py` runs a GGUF model once in llama.cpp on the CPU and saves the named tensors of every layer (#246). `ModelRunner` is compared with it after each of TinyLlama's 22 layers and on the logits, within the limits already used against Hugging Face.

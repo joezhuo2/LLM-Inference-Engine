@@ -76,6 +76,21 @@ TEST(KvCache, LayersTileTheBufferWithoutOverlap) {
     for (size_t i = 1; i < starts.size(); ++i) EXPECT_EQ(size_t(starts[i] - starts[i - 1]), plane);
 }
 
+TEST(KvCache, AnFp8CacheTakesHalfTheBytes) {
+    KvCache bf16(small(), 5, 4);
+    KvCache fp8(small(), 5, 4, engine::DType::F8E4M3);
+    EXPECT_EQ(2 * fp8.bytes(), bf16.bytes());
+    for (int l = 0; l < fp8.layers(); ++l) {
+        for (const Tensor& t : {fp8.k(l), fp8.v(l)}) {
+            EXPECT_EQ(t.dtype, engine::DType::F8E4M3);
+            EXPECT_EQ(t.numel(), bf16.k(l).numel());
+        }
+    }
+    const auto last = fp8.v(fp8.layers() - 1);
+    EXPECT_EQ(static_cast<std::byte*>(last.data) + last.bytes(),
+              static_cast<std::byte*>(fp8.k(0).data) + fp8.bytes());
+}
+
 TEST(KvCache, WritingOnePlaneLeavesTheOthers) {
     KvCache cache(small(), 3, 2);
     for (int l = 0; l < cache.layers(); ++l) {
@@ -117,6 +132,7 @@ TEST(KvCache, FitsInAFractionOfFreeMemory) {
 TEST(KvCache, RejectsBadArguments) {
     EXPECT_THROW(KvCache(small(), 1), std::invalid_argument);
     EXPECT_THROW(KvCache(small(), 4, 0), std::invalid_argument);
+    EXPECT_THROW(KvCache(small(), 4, 4, engine::DType::F32), std::invalid_argument);
     KvCache cache(small(), 2);
     EXPECT_THROW(cache.k(-1), std::invalid_argument);
     EXPECT_THROW(cache.v(3), std::invalid_argument);

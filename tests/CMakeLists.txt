@@ -94,6 +94,7 @@ if(ENGINE_CUDA)
     gpu/test_embedding_fast.cpp
     gpu/test_flash_prefill.cpp
     gpu/test_forward_golden.cpp
+    gpu/test_fp8_kv.cpp
     gpu/test_gemm.cpp
     gpu/test_generate.cpp
     gpu/test_generate_command.cpp
@@ -133,7 +134,6 @@ if(ENGINE_CUDA)
   gtest_discover_tests(gpu_tests DISCOVERY_MODE PRE_TEST PROPERTIES LABELS gpu)
 
   add_executable(todo_gpu_tests
-    todo/gpu/test_fp8_kv.cpp
     todo/gpu/test_experts.cpp
     todo/gpu/test_gemm_fp8.cpp
     todo/gpu/test_gemm_quant.cpp

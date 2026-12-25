@@ -35,6 +35,8 @@ namespace {
 
 constexpr int kBlockSize = 16;
 constexpr int kMaxContext = 128;
+constexpr double kFp8ArgmaxMatch = 0.95;
+constexpr double kFp8MeanAbsLogitError = 0.35;
 
 std::vector<uint16_t> to_host(const Tensor& t) {
     std::vector<uint16_t> out(size_t(t.numel()));
@@ -59,8 +61,86 @@ protected:
     const engine::DeviceWeights& w() const { return engine::test::weights_of(GetParam()); }
     int64_t vocab() const { return w().config.vocab; }
 
+    void teacher_force(engine::DType dtype, int budget, double* match_rate, double* mean_abs);
+
     CudaStream stream;
 };
+
+void PagedRunnerTest::teacher_force(engine::DType dtype, int budget, double* match_rate,
+                                    double* mean_abs) {
+    struct Item {
+        std::vector<int32_t> ids;
+        std::vector<uint16_t> logits;
+        int prompt_len;
+    };
+    std::vector<Item> items;
+    for (const auto& prompt : engine::test::load_reference_manifest(GetParam())) {
+        const engine::test::SafetensorsFile ref(prompt.file);
+        items.push_back(
+            {ref.read<int32_t>("input_ids"), ref.read<uint16_t>("logits"), prompt.prompt_len});
+    }
+    ASSERT_FALSE(items.empty());
+
+    constexpr int kMaxBatch = 16;
+    constexpr int kContext = 2048;
+    const int num_blocks = 1024;
+    KvCache cache(w().config, num_blocks, kBlockSize, dtype);
+    PagedRunner runner(w().config, w().weights, cache, kContext, kMaxBatch, kContext, stream);
+    Scheduler scheduler(SchedulerConfig{.num_blocks = num_blocks,
+                                        .block_size = kBlockSize,
+                                        .max_batch = kMaxBatch,
+                                        .max_prefill_tokens = kContext,
+                                        .max_context = kContext});
+    for (size_t i = 0; i < items.size(); ++i) {
+        const Item& item = items[i];
+        Request r{.id = int64_t(i), .max_new_tokens = int(item.ids.size()) - item.prompt_len + 1};
+        r.prompt.assign(item.ids.begin(), item.ids.begin() + item.prompt_len);
+        scheduler.submit(r);
+    }
+
+    size_t positions = 0, matches = 0;
+    double abs_error = 0.0;
+    int max_running = 0;
+    while (scheduler.num_waiting() + scheduler.num_running() > 0) {
+        std::vector<engine::SeqId> sampled;
+        engine::PagedBatch batch;
+        if (budget > 0) {
+            const auto step = scheduler.schedule_chunked(budget);
+            ASSERT_FALSE(step.empty());
+            sampled = step.sampled;
+            batch = engine::build_chunked_batch(step, scheduler, int(runner.max_blocks()));
+        } else {
+            const auto step = scheduler.schedule();
+            ASSERT_FALSE(step.seqs.empty());
+            sampled = step.seqs;
+            batch = engine::build_paged_batch(step, scheduler, int(runner.max_blocks()));
+        }
+        max_running = std::max(max_running, scheduler.num_running());
+        const auto logits = to_host(runner.forward(batch));
+        std::vector<int32_t> tokens;
+        for (size_t i = 0; i < sampled.size(); ++i) {
+            const Item& item = items[size_t(sampled[i])];
+            const size_t generated = scheduler.request(sampled[i]).output.size();
+            const size_t row = size_t(item.prompt_len) - 1 + generated;
+            ASSERT_LT(row, item.ids.size());
+            const std::vector<uint16_t> ours(logits.begin() + int64_t(i) * vocab(),
+                                             logits.begin() + int64_t(i + 1) * vocab());
+            const std::vector<uint16_t> theirs(item.logits.begin() + int64_t(row) * vocab(),
+                                               item.logits.begin() + int64_t(row + 1) * vocab());
+            matches += argmax_rows(ours, vocab())[0] == argmax_rows(theirs, vocab())[0];
+            abs_error += engine::test::mean_abs_diff(ours, theirs);
+            ++positions;
+            tokens.push_back(row + 1 < item.ids.size() ? item.ids[row + 1] : 0);
+        }
+        scheduler.update(tokens);
+        if (budget > 0) scheduler.take_finished();
+    }
+    *match_rate = double(matches) / double(positions);
+    *mean_abs = abs_error / double(positions);
+    std::printf(
+        "paged teacher-forced argmax %zu/%zu (%.2f%%), mean |dlogit| %.4f, up to %d running\n",
+        matches, positions, 100.0 * *match_rate, *mean_abs, max_running);
+}
 
 }  // namespace
 
@@ -488,69 +568,33 @@ TEST_P(PagedRunnerTest, RejectsBadPrefillChunks) {
 TEST_P(PagedRunnerTest, ConcurrentSequencesMatchHuggingFaceTeacherForced) {
     if (const auto why = engine::test::reference_skip_reason(GetParam()); !why.empty())
         GTEST_SKIP() << why;
-    struct Item {
-        std::vector<int32_t> ids;
-        std::vector<uint16_t> logits;
-        int prompt_len;
-    };
-    std::vector<Item> items;
-    for (const auto& prompt : engine::test::load_reference_manifest(GetParam())) {
-        const engine::test::SafetensorsFile ref(prompt.file);
-        items.push_back(
-            {ref.read<int32_t>("input_ids"), ref.read<uint16_t>("logits"), prompt.prompt_len});
-    }
-    ASSERT_FALSE(items.empty());
-
-    constexpr int kMaxBatch = 16;
-    constexpr int kContext = 2048;
-    const int num_blocks = 1024;
-    KvCache cache(w().config, num_blocks, kBlockSize);
-    PagedRunner runner(w().config, w().weights, cache, kContext, kMaxBatch, kContext, stream);
-    Scheduler scheduler(SchedulerConfig{.num_blocks = num_blocks,
-                                        .block_size = kBlockSize,
-                                        .max_batch = kMaxBatch,
-                                        .max_prefill_tokens = kContext,
-                                        .max_context = kContext});
-    for (size_t i = 0; i < items.size(); ++i) {
-        const Item& item = items[i];
-        Request r{.id = int64_t(i), .max_new_tokens = int(item.ids.size()) - item.prompt_len + 1};
-        r.prompt.assign(item.ids.begin(), item.ids.begin() + item.prompt_len);
-        scheduler.submit(r);
-    }
-
-    size_t positions = 0, matches = 0;
-    double abs_error = 0.0;
-    int max_running = 0;
-    while (scheduler.num_waiting() + scheduler.num_running() > 0) {
-        const auto step = scheduler.schedule();
-        ASSERT_FALSE(step.seqs.empty());
-        max_running = std::max(max_running, scheduler.num_running());
-        const auto logits = to_host(
-            runner.forward(engine::build_paged_batch(step, scheduler, int(runner.max_blocks()))));
-        std::vector<int32_t> tokens;
-        for (size_t i = 0; i < step.seqs.size(); ++i) {
-            const Item& item = items[size_t(step.seqs[i])];
-            const size_t generated = scheduler.request(step.seqs[i]).output.size();
-            const size_t row = size_t(item.prompt_len) - 1 + generated;
-            ASSERT_LT(row, item.ids.size());
-            const std::vector<uint16_t> ours(logits.begin() + int64_t(i) * vocab(),
-                                             logits.begin() + int64_t(i + 1) * vocab());
-            const std::vector<uint16_t> theirs(item.logits.begin() + int64_t(row) * vocab(),
-                                               item.logits.begin() + int64_t(row + 1) * vocab());
-            matches += argmax_rows(ours, vocab())[0] == argmax_rows(theirs, vocab())[0];
-            abs_error += engine::test::mean_abs_diff(ours, theirs);
-            ++positions;
-            tokens.push_back(row + 1 < item.ids.size() ? item.ids[row + 1] : 0);
-        }
-        scheduler.update(tokens);
-    }
-    const double match_rate = double(matches) / double(positions);
-    const double mean_abs = abs_error / double(positions);
-    std::printf(
-        "paged teacher-forced argmax %zu/%zu (%.2f%%), mean |dlogit| %.4f, up to %d running\n",
-        matches, positions, 100.0 * match_rate, mean_abs, max_running);
+    double match_rate = 0.0, mean_abs = 0.0;
+    ASSERT_NO_FATAL_FAILURE(teacher_force(engine::DType::BF16, 0, &match_rate, &mean_abs));
     EXPECT_GE(match_rate, GetParam().argmax_match);
     EXPECT_LT(mean_abs, GetParam().mean_abs_logit_error);
+}
+
+TEST_P(PagedRunnerTest, AnFp8CacheStaysCloseToHuggingFaceTeacherForced) {
+    if (const auto why = engine::test::reference_skip_reason(GetParam()); !why.empty())
+        GTEST_SKIP() << why;
+    double match_rate = 0.0, mean_abs = 0.0;
+    for (const int budget : {0, 40}) {
+        SCOPED_TRACE("token budget " + std::to_string(budget));
+        ASSERT_NO_FATAL_FAILURE(
+            teacher_force(engine::DType::F8E4M3, budget, &match_rate, &mean_abs));
+        EXPECT_GE(match_rate, kFp8ArgmaxMatch);
+        EXPECT_LT(mean_abs, kFp8MeanAbsLogitError);
+    }
+}
+
+TEST_P(PagedRunnerTest, AnFp8CacheRunsWithoutFlashPrefillAndTheOtherDecodeKernels) {
+    KvCache cache(w().config, 32, kBlockSize, engine::DType::F8E4M3);
+    PagedRunner runner(w().config, w().weights, cache, 32, 32, kMaxContext, stream);
+    EXPECT_FALSE(runner.flash_prefill());
+    EXPECT_THROW(runner.set_flash_prefill(true), std::invalid_argument);
+    const std::vector<int32_t> contexts(32, 100);
+    EXPECT_FALSE(runner.attention_plan(contexts).grouped);
+    EXPECT_EQ(runner.attention_plan(contexts).splits, 1);
 }
 
 TEST_P(PagedRunnerTest, StagingAndRunningADecodeBatchIsBitIdenticalToForward) {

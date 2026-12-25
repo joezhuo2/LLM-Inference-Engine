@@ -46,6 +46,11 @@ TEST(KvCacheSize, TakesTheFractionOfFreeMemory) {
     EXPECT_EQ(kv_cache_blocks(tinyllama(), 16, 4 * kGiB, 0.5), 5'957);
 }
 
+TEST(KvCacheSize, AnFp8CacheHoldsTwiceTheBlocks) {
+    EXPECT_EQ(kv_block_bytes(tinyllama(), 16, engine::DType::F8E4M3), 180'224);
+    EXPECT_EQ(kv_cache_blocks(tinyllama(), 16, 4 * kGiB, 0.9, engine::DType::F8E4M3), 21'448);
+}
+
 TEST(KvCacheSize, NeedsTheNullBlockAndOneMore) {
     const int64_t block = kv_block_bytes(tinyllama(), 16);
     EXPECT_EQ(kv_cache_blocks(tinyllama(), 16, size_t(2 * block), 1.0), 2);

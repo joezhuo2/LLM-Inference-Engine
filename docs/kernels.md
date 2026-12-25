@@ -22,6 +22,7 @@ In the order a token meets them:
 - [`paged_attention_v2`](../src/kernels/paged_attention_v2.cu): online softmax with 8 lanes per key, no context limit, 1.4x to 3.6x faster than v1.
 - [`paged_attention_split`](../src/kernels/paged_attention_split.cu): one long context cut across several blocks, partial results merged at the end.
 - [`paged_attention_grouped`](../src/kernels/paged_attention_grouped.cu): one block per KV head that reads its keys and values once for the 8 query heads sharing them, 1.3x to 2.1x faster than v2 from 16 rows up.
+- [`fp8_kv`](../src/kernels/fp8_kv.cu): the write and the decode attention of a cache stored in FP8, one byte per value and twice the tokens (`--kv-dtype fp8`).
 - [`flash_prefill`](../src/kernels/flash_prefill.cu): tiled attention for prompt tokens that never stores the full score matrix.
 
 ## Sampling and multi-GPU
@@ -31,4 +32,4 @@ In the order a token meets them:
 - [`all_reduce`](../src/kernels/all_reduce.cu): sum the partial outputs of the tensor-parallel ranks.
 
 > [!NOTE]
-> Not implemented yet: [`gemm_fp8`](../src/kernels/gemm_fp8.cu) and [`fp8_kv`](../src/kernels/fp8_kv.cu).
+> Not implemented yet: [`gemm_fp8`](../src/kernels/gemm_fp8.cu).
