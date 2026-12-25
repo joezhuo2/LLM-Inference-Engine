@@ -20,6 +20,14 @@ constexpr int kBatchTile = 16;
 constexpr int kInTileBatched = 256;
 constexpr std::string_view kGemmFp8Name = "gemm_fp8";
 
+__device__ __forceinline__ float fp8_e4m3_to_float(__nv_fp8_storage_t byte) {
+    __nv_fp8_e4m3 val;
+
+    val.__x = byte;
+
+    return static_cast<float>(val);
+}
+
 }
 
 void gemm_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&, Stream) {
