@@ -5,7 +5,7 @@ import type { ChapterReview } from "./types";
 const fmt = qFmt;
 
 export const review: ChapterReview = {
-  lesson: "The batch-1 floor is the weights' bytes over the bandwidth, so storing each weight in fewer bits moves the floor itself. This is the plan and the arithmetic: the engine's FP8 kernels are stubs, and nothing here is measured yet.",
+  lesson: "The batch-1 floor is the weights' bytes over the bandwidth, so storing each weight in fewer bits moves the floor itself. FP8 weights are still arithmetic here, because their kernel is a stub. The FP8 KV cache runs: it holds twice the tokens, and attention and prefill get slower.",
   why: "It is the one lever left after the kernels: no kernel can beat the floor, but fewer bytes per weight lower it.",
   takeaways: [
     `A token reads ${qGb(bf16Floor.gb * 1e9)} of BF16 weights, a floor of ${qMs(bf16Floor.ms)}; in FP8 ${qGb(fp8Floor.gb * 1e9)} and ${qMs(fp8Floor.ms)}; at 4 bits ${qMs(q4Floor.ms)} (calculated). The parts that are not weights do not shrink.`,

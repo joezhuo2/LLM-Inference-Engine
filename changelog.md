@@ -8,6 +8,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part B: `KvCache` takes a dtype and one scale each for keys and values, and `PagedRunner` uses the FP8 pair when the cache is FP8. Prompts then go through the decode kernel, because the prefill kernel reads BF16 only.
 - Part A: `--kv-dtype fp8` on `engine generate`, `serve` and `bench`, off by default.
 - Part A: `results.md` has the FP8 cache against BF16: agreement with HuggingFace on both models, attention time, tokens per second, time to first token and blocks in the pool. `scripts/paged_attention_bench.cu` times the FP8 kernel.
+- Part A: the quantization chapter, on its page and in Every Byte, shows the FP8 cache as running and measured; FP8 weights stay calculated.
 
 ## tests/llamacpp-layers
 
