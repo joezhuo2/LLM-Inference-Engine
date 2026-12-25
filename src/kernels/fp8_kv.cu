@@ -279,13 +279,13 @@ void paged_attention_decode_fp8(const Tensor& out, const Tensor& qkv, const Tens
                                 const Tensor& context_lens, float k_scale, float v_scale,
                                 Stream stream) {
     validate_caches_and_scales(kDecodeName, k_cache, v_cache, k_scale, v_scale);
-    
+
     const int64_t kv_heads = k_cache.shape[1];
     const int64_t block_size = k_cache.shape[2];
     const int64_t head_dim = k_cache.shape[3];
-    
-    const int64_t heads = validate_qkv_heads(kDecodeName, qkv, kv_heads, head_dim);\
-    
+
+    const int64_t heads = validate_qkv_heads(kDecodeName, qkv, kv_heads, head_dim);
+
     check(out.dtype == DType::BF16 && out.ndim == 2, kDecodeName,
           "out must be BF16 and 2-dimensional");
 
@@ -311,6 +311,34 @@ void paged_attention_decode_fp8(const Tensor& out, const Tensor& qkv, const Tens
               v_cache.data != nullptr && block_tables.data != nullptr &&
               context_lens.data != nullptr,
           kDecodeName, "tensor data must not be null when batch_size > 0");
+
+    const int64_t group_size = heads / kv_heads;
+
+    const float inv_sqrt_head_dim = 1.0f / std::sqrt(static_cast<float>(head_dim));
+
+    const size_t smem_bytes =
+        static_cast<size_t>(head_dim + (2 * kDecodeWarps) + (kDecodeWarps * head_dim)) *
+        sizeof(float);
+
+    if (smem_bytes > 48 * 1024) {
+        CUDA_CHECK(cudaFuncSetAttribute(paged_attention_decode_fp8_kernel,
+                                        cudaFuncAttributeMaxDynamicSharedMemorySize,
+                                        static_cast<int>(smem_bytes)));
+    }
+    
+    const dim3 grid(static_cast<unsigned int>(heads), static_cast<unsigned int>(batch_size));
+    const dim3 block(static_cast<unsigned int>(kDecodeThreads));
+    
+    paged_attention_decode_fp8_kernel<<<grid, block, smem_bytes, stream>>>(
+        static_cast<__nv_bfloat16*>(out.data), static_cast<const __nv_bfloat16*>(qkv.data),
+        static_cast<const __nv_fp8_storage_t*>(k_cache.data),
+        static_cast<const __nv_fp8_storage_t*>(v_cache.data),
+        static_cast<const int32_t*>(block_tables.data),
+        static_cast<const int32_t*>(context_lens.data), qkv.shape[1], out.shape[1],
+        block_tables.shape[1], kv_heads, group_size, block_size, head_dim, inv_sqrt_head_dim,
+        k_scale, v_scale);
+
+    KERNEL_CHECK(stream);
 }
 
 }  // namespace engine
