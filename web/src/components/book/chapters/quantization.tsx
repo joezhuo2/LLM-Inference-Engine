@@ -5,7 +5,7 @@ import { quantAbout, quantAboutCaption } from "@/components/kernels/quantization
 import { QuantSandbox } from "@/components/kernels/quantization/sandbox";
 import { quantCaptions, quantSteps } from "@/components/kernels/quantization/story";
 import { chapterNumber } from "@/content/book-order";
-import { arithmetic, bf16Bits, binade, e4m3, floorMs, floors, kvPool, kvToken, ladder, matrices, normalReach, qFmt, qGb, qMs, quantization, ridge } from "@/content/kernels/quantization";
+import { arithmetic, bf16Bits, binade, e4m3, floorMs, floors, fp8Kv, kvPool, kvToken, ladder, matrices, normalReach, qFmt, qGb, qMs, quantization, ridge } from "@/content/kernels/quantization";
 import type { Beat } from "../book-scene";
 import { type ChapterDef, close, type OverlayProps, overview, type WorkbenchPage, withLead } from "../chapter";
 import { createQuantModel, type QuantNumbers, setExhibit } from "./quantization-model";
@@ -33,7 +33,7 @@ const beats: Beat[][] = [
   setBeats("E4M3's ladder, one cell per power of two", "the full-precision cells under the glass", "drag to pick a power of two"),
   setBeats("Between 1 and 2: BF16's 128 steps over FP8's 8", "the comb of BF16 over the eight FP8 steps", "drag to pick a step"),
   setBeats("The same pool, two widths of cache", "the glass pool over the tokens it holds", "drag to switch the width"),
-  setBeats("The plan, piece by piece", "three stubs under one bar", "drag to pick a piece"),
+  setBeats("What runs, and what is left", "the pieces under one bar", "drag to pick a piece"),
 ];
 
 const instructions = [
@@ -42,7 +42,7 @@ const instructions = [
   "Drag the pink ball down the ladder: each cell is a power of two, and the card says how finely E4M3 cuts it.",
   "Drag the pink ball from step to step: a weight inside a step rounds to its nearer end.",
   "Drag the pink ball between the two widths: the same bytes hold twice the tokens in FP8.",
-  "Drag the pink ball to a piece of the plan: the card says what it must promise.",
+  "Drag the pink ball to a piece: the card says what it does, or what is missing.",
 ];
 
 const fp8 = (w: number) => qMs(floorMs(w));
@@ -112,22 +112,22 @@ const numbers: QuantNumbers = {
     row: { label: "the tokens it holds", text: `${fmt(kvPool.fp8)} in FP8` },
     segments: [
       { label: "BF16", value: kvPool.bf16, tone: "ink", headline: `BF16: ${fmt(kvPool.bf16)} tokens, ${fmt(kvPool.contextsBf16)} full contexts`, lines: [`${fmt(kvToken.bf16)} bytes a token`, "the pool the engine allocates today (measured)"] },
-      { label: "what FP8 adds", value: kvPool.fp8 - kvPool.bf16, tone: "blue", headline: `FP8: ${fmt(kvPool.fp8)} tokens, ${fmt(kvPool.contextsFp8)} full contexts`, lines: [`${fmt(kvToken.fp8)} bytes a token, twice the blocks`, "calculated: write_kv_fp8 is a stub"] },
+      { label: "what FP8 adds", value: kvPool.fp8 - kvPool.bf16, tone: "blue", headline: `FP8: ${fmt(kvPool.fp8)} tokens, ${fmt(kvPool.contextsFp8)} full contexts`, lines: [`${fmt(kvToken.fp8)} bytes a token, twice the blocks`, `with --kv-dtype fp8; decode attention ${fmt(fp8Kv.attention.slower, 1)}× slower`] },
     ],
     rail: "which width",
     rest: 1,
   },
   plan: {
-    title: "the plan, piece by piece",
+    title: "what runs, and what is left",
     sub: "from the specs in src/kernels; equal widths, illustrative",
-    refs: [{ label: "stubs that throw, each with a spec and tests", text: "#126, #104", value: 3, tone: "blue", count: 3 }],
+    refs: [{ label: "running: the dtype, the write and the read", text: "#126", value: 3, tone: "blue", count: 3 }],
     row: { label: "the pieces of FP8 in the engine", text: "pick one" },
     segments: [
       { label: "the write", value: 1, tone: "blue", headline: "write_kv_fp8: new keys and values in", lines: [`byte = e4m3(x ÷ scale), nearest, held at ±${e4m3.max}`, "one scale for all keys, one for all values"] },
       { label: "the read", value: 1, tone: "blue", headline: "paged_attention_decode_fp8: read back", lines: ["value = byte × scale, exact in FP32", "then attention, to the paged kernels' tolerance"] },
-      { label: "the product", value: 1, tone: "blue", headline: "gemm_fp8: BF16 activations, FP8 weights", lines: ["y = bf16(row_scale × Σ x · w), summed in FP32", "one scale per output row"] },
-      { label: "the dtype", value: 1, tone: "ink", headline: "DType::F8E4M3: one byte per element", lines: ["named F8_E4M3, as safetensors spells it", "done and tested: the one piece that is"] },
-      { label: "the wiring", value: 1, tone: "glass", headline: "the wiring: not started", lines: ["scales written at load, a flag, the cache's dtype", "then measured: bytes, step time, logit error"] },
+      { label: "the product", value: 1, tone: "blue", headline: "gemm_fp8: BF16 activations, FP8 weights", lines: ["y = bf16(row_scale × Σ x · w), summed in FP32", "a stub that throws, with a spec and tests (#104)"] },
+      { label: "the dtype", value: 1, tone: "ink", headline: "DType::F8E4M3: one byte per element", lines: ["named F8_E4M3, as safetensors spells it", "done and tested"] },
+      { label: "prefill", value: 1, tone: "glass", headline: "an FP8 prefill kernel: not started", lines: ["prompts go through the decode kernel instead", `first token of 2,000: ${fmt(fp8Kv.firstToken.fp8)} ms, BF16 ${fmt(fp8Kv.firstToken.bf16)}`] },
     ],
     rail: "which piece",
     rest: 2,
@@ -143,7 +143,7 @@ const workbench: WorkbenchPage[] = [
       "Answer the question at the top first, then use the four switches: the bits per weight, the width of the KV cache, the model and the GPU. The bar is the GPU's memory, and the numbers under it are what that choice leaves you.",
       "Start with TinyLlama on this GPU and step from 16 to 8 to 4 bits. The weights halve each time and so does the floor per token, while the pool grows into the room they leave. Then switch the cache to FP8 and watch the tokens double with nothing else moving.",
       "Then pick a published model. On this GPU it does not fit in BF16, and the readout says by how much. On the H100 everything fits, and the question becomes how many tokens the pool holds at each width.",
-      "All of it is arithmetic on published shapes and the engine's own rule of a 90% pool. None of it has run: the FP8 kernels are stubs, and no 4-bit kernel exists in this engine at all.",
+      "All of it is arithmetic on published shapes and the engine's own rule of a 90% pool. The engine itself runs one row of it: TinyLlama in BF16, with the cache in BF16 or FP8. The FP8 kernel for the weights is a stub, and there is no 4-bit kernel.",
     ],
   },
 ];

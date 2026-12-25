@@ -40,6 +40,8 @@ function goodputAt(system: string, qps: string) {
 const sweep = "batch-size-past-16";
 
 const secondModel = "a-second-model-qwen2-5-1-5b";
+const fp8Match = (cache: string) => tableValue("fp8-kv-cache", { model: "TinyLlama 1.1B", cache }, "argmax match %", 0, "results");
+const fp8Blocks = (cache: string) => tableValue("fp8-kv-cache", { run: "KV blocks in the pool" }, cache, 2, "results");
 const qwenTokens = (batch: string) => tableValue(secondModel, { "max batch": batch }, "graphs tokens/s", 0, "results");
 const qwenNoise = (column: string) => tableValue(secondModel, { model: "Qwen2.5-1.5B" }, column, 4, "results");
 const qwenMatch = qwenNoise("argmax match %");
@@ -762,6 +764,23 @@ export const milestones: Milestone[] = [
         title: "Checking every layer against llama.cpp",
         text: `A wrong answer at the end of a model does not say where it went wrong. A small program now runs llama.cpp once and saves what comes out of every layer, and a test compares the engine with it after each of TinyLlama's ${layersScene.layers} layers. DeepSeek V4.1 Flash has no runner yet, so its check is prepared: a ${layersScene.tinyKb} KB model with random weights and the same architecture, saved with its layers from llama.cpp. It is small enough to keep in the repository, and the automatic checks on GitHub read it on every change.`,
         metric: { kind: "value", value: `${layersScene.layers} / ${layersScene.layers}`, label: "TinyLlama layers that agree with llama.cpp within the test's limits" },
+      },
+      {
+        date: "Dec 25",
+        prs: [],
+        branch: "kernels/fp8-kv-cache",
+        title: "Twice the tokens in the same cache",
+        text: `The KV cache can now store each key and value in one byte (FP8) instead of two, so the same memory holds twice the tokens. TinyLlama still picks the same next token as HuggingFace ${fp8Match("FP8")}% of the time, against ${fp8Match("BF16")}% before. It is slower: turning each byte back into a number is extra work, and memory was not what attention was waiting for. So it is off unless asked for.`,
+        metric: {
+          kind: "bars",
+          label: "blocks of 16 tokens the KV cache holds",
+          unit: "",
+          digits: 0,
+          bars: [
+            { label: "BF16", value: fp8Blocks("BF16") },
+            { label: "FP8", value: fp8Blocks("FP8"), highlight: true },
+          ],
+        },
       },
     ],
   },

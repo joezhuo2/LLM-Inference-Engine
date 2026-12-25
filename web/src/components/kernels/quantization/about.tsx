@@ -22,12 +22,12 @@ export const quantAbout: StoryStep = {
       <p>
         Quantization is storing the weights in such a narrower format. <span className="text-accent">Fewer bytes per weight means fewer bytes per token</span>, and the floor moves with them. The price is precision: {e4m3.mantissa} mantissa bits hold {e4m3.perPower} steps in each power of two, where BF16 holds {bf16Bits.perPower}.
       </p>
-      <p>The engine does not run quantized yet. FP8 for its weights and its KV cache is in the tree as stubs with specs and tests, for Joe to write. So this chapter is the plan and the arithmetic: every number in it is calculated, and the measurements arrive when the kernels do.</p>
+      <p>The engine can keep its KV cache in FP8, and this chapter measures what that costs and gains. Its weights are still BF16: their FP8 kernel is a stub with a spec and tests, so every number about weights here is calculated.</p>
     </>
   ),
 };
 
-export const quantAboutCaption = `to scale in bits; BF16 and E4M3 fields as the spec in src/kernels/fp8_kv.cu describes E4M3; a GGUF Q4 weight is 4 bits before its block's scale; not measured: the engine does not run quantized`;
+export const quantAboutCaption = `to scale in bits; BF16 and E4M3 fields as the spec in src/kernels/fp8_kv.cu describes E4M3; a GGUF Q4 weight is 4 bits before its block's scale; the engine stores its KV cache in E4M3 on request, its weights only in BF16`;
 
 export function QuantAboutStory() {
   return <StickyStory kicker="the idea" steps={[quantAbout]} caption={() => quantAboutCaption} figure={() => <BitsFigure />} />;

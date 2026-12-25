@@ -1,7 +1,7 @@
 import { ceilings, hardware, modelShape } from "@/lib/data";
 import { published } from "../published";
 import { budget } from "./memory-budget";
-import type { KernelStory } from "./types";
+import { type KernelStory, measured } from "./types";
 
 export const qFmt = (v: number, d = 0) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 export const qGb = (bytes: number, d = 2) => `${qFmt(bytes / 1e9, d)} GB`;
@@ -64,6 +64,27 @@ const tokensIn = (pool: number, perToken: number) => Math.max(0, Math.floor(pool
 export const kvPool = { bytes: budget.pool, bf16: budget.poolTokens, fp8: tokensIn(budget.pool, kvToken.fp8), contextsBf16: budget.reservedFit, contextsFp8: Math.floor(tokensIn(budget.pool, kvToken.fp8) / budget.fullContext) };
 if (tokensIn(budget.pool, kvToken.bf16) !== budget.poolTokens) throw new Error("quantization: the calculated BF16 pool no longer matches the engine's; check the reserved block in serving.ts");
 
+const fp8Section = "fp8-kv-cache";
+const agreement = (model: string, cache: string) => ({
+  match: measured(fp8Section, { model, cache }, "argmax match %", 0, "results"),
+  error: measured(fp8Section, { model, cache }, "mean logit error", 0, "results"),
+});
+const attentionAt = (rows: string, context: string) => {
+  const us = (kernel: string) => measured(fp8Section, { rows, context }, kernel, 1, "results");
+  return { v2: us("v2"), grouped: us("grouped"), fp8: us("FP8"), slower: us("FP8") / us("v2") };
+};
+const runOf = (run: string) => ({ bf16: measured(fp8Section, { run }, "BF16", 2, "results"), fp8: measured(fp8Section, { run }, "FP8", 2, "results") });
+export const fp8Kv = {
+  tiny: { bf16: agreement("TinyLlama 1.1B", "BF16"), fp8: agreement("TinyLlama 1.1B", "FP8") },
+  qwen: { bf16: agreement("Qwen2.5-1.5B", "BF16"), fp8: agreement("Qwen2.5-1.5B", "FP8") },
+  attention: attentionAt("16", "2,048"),
+  blocks: runOf("KV blocks in the pool"),
+  single: runOf("tokens/s, max batch 1"),
+  many: runOf("tokens/s, max batch 64"),
+  firstToken: runOf("ms to first token, 2,000-token prompt"),
+};
+if (fp8Kv.blocks.fp8 !== 2 * fp8Kv.blocks.bf16) throw new Error("quantization: the FP8 pool no longer holds exactly twice the blocks; rewrite the cache step");
+
 export type QModel = { id: string; name: string; params: number; read: number; layers: number; kvHeads: number; headDim: number; source: string };
 export const qModels: QModel[] = [
   { id: "tiny", name: "TinyLlama", params: budget.params, read: readWeights, layers: shape.layers, kvHeads: shape.kv_heads, headDim, source: "TinyLlama config.json" },
@@ -94,34 +115,40 @@ export const quantization: KernelStory = {
   book: true,
   about: true,
   title: "quantization",
-  short: `The next lever after the floor: store each weight in fewer bytes, and a decoded token reads fewer of them. FP8 would take TinyLlama's batch-1 floor from ${qMs(bf16Floor.ms)} to ${qMs(fp8Floor.ms)}. The plan and the arithmetic: the kernels are stubs, so nothing here is measured yet.`,
+  short: `The next lever after the floor: store each weight in fewer bytes, and a decoded token reads fewer of them. FP8 would take TinyLlama's batch-1 floor from ${qMs(bf16Floor.ms)} to ${qMs(fp8Floor.ms)}. The FP8 KV cache runs and is measured; the weights are still arithmetic, because their kernel is a stub.`,
   formula: "floor per token = weights read × bytes per weight ÷ bandwidth",
   headline: {
     value: qMs(fp8Floor.ms),
-    label: `the batch-1 floor with every weight in FP8, where BF16's is ${qMs(bf16Floor.ms)} (calculated, not measured: the kernels are stubs)`,
+    label: `the batch-1 floor with every weight in FP8, where BF16's is ${qMs(bf16Floor.ms)} (calculated, not measured: gemm_fp8 is a stub)`,
   },
   sandbox: {
     title: "fit it yourself",
-    intro: "Pick the bits per weight, the bytes per cached value, a model and a GPU. Every number is calculated from the model's shape, the GPU's memory and bandwidth, and the engine's rule of a 90% pool; none of it has run.",
+    intro: "Pick the bits per weight, the bytes per cached value, a model and a GPU. Every number is calculated from the model's shape, the GPU's memory and bandwidth, and the engine's rule of a 90% pool. Of these choices the engine runs one: TinyLlama in BF16, with the cache in either width.",
   },
   sources: [
     { path: "src/kernels/gemm_fp8.cu", label: "gemm_fp8: the spec of the FP8 weight product (a stub)" },
-    { path: "src/kernels/fp8_kv.cu", label: "write_kv_fp8 and paged_attention_decode_fp8: the spec of the FP8 cache (stubs)" },
+    { path: "src/kernels/fp8_kv.cu", label: "write_kv_fp8 and paged_attention_decode_fp8: the FP8 cache's write and read" },
     { path: "include/engine/kernels/gemm_fp8.h", label: "the weight product's interface" },
     { path: "include/engine/kernels/fp8_kv.h", label: "the cache's write and read" },
+    { path: "src/runtime/paged_runner.cpp", label: "the runner picks the FP8 pair when the cache is FP8" },
     { path: "include/engine/core/tensor.h", label: "DType::F8E4M3, one byte per element" },
   ],
   tests: [
     { path: "tests/todo/gpu/test_gemm_fp8.cpp", label: "what gemm_fp8 must pass" },
-    { path: "tests/todo/gpu/test_fp8_kv.cpp", label: "what the FP8 cache must pass" },
+    { path: "tests/gpu/test_fp8_kv.cpp", label: "the FP8 cache's write and read" },
+    { path: "tests/gpu/test_paged_runner.cpp", label: "the whole model with an FP8 cache, against HuggingFace" },
     { path: "tests/support/fp8.h", label: "the host's reference rounding" },
     { path: "tests/unit/test_tensor.cpp", label: "the new dtype's size and name" },
   ],
   testing: "",
   excerpts: [
     { file: "include/engine/kernels/gemm_fp8.h", from: "void gemm_fp8(", to: "Stream stream);", caption: "The weight product to write: BF16 activations, FP8 weights, one FP32 scale per output row" },
-    { file: "include/engine/kernels/fp8_kv.h", from: "void write_kv_fp8(", to: "Stream stream);", caption: "The cache's write: the same tensors as write_kv, an FP8 cache and one scale for keys, one for values" },
+    { file: "src/kernels/fp8_kv.cu", from: "const float k_f32 =", to: "v_cache[cache_idx] =", caption: "The cache's write: divide by the scale, round to the nearest E4M3 value, hold at 448" },
   ],
-  measurements: [],
+  measurements: [
+    { section: fp8Section, table: 0, doc: "results", caption: "teacher-forced on the reference prompts: the share of tokens where the engine and HuggingFace pick the same one, and the mean difference of a logit", command: "build/debug/bin/gpu_tests --gtest_filter='*TeacherForced*'" },
+    { section: fp8Section, table: 1, doc: "results", caption: "µs per launch of decode attention, every row at the full context", command: "/tmp/pa_bench" },
+    { section: fp8Section, table: 2, doc: "results", caption: "the engine with CUDA Graphs, the same runs with each cache", command: "engine bench --graphs --kv-dtype fp8" },
+  ],
   timeline: [],
 };

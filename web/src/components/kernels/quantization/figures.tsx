@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { arithmetic, bf16Bits, binade, e4m3, floors, kvPool, kvToken, ladder, qFmt, qGb, qMs, ridge } from "@/content/kernels/quantization";
+import { arithmetic, bf16Bits, binade, e4m3, floors, fp8Kv, kvPool, kvToken, ladder, qFmt, qGb, qMs, ridge } from "@/content/kernels/quantization";
 import { Frame, Label } from "../frame";
 import { useLoop } from "../loop";
 
@@ -81,7 +81,7 @@ export function FloorFigure() {
       <motion.g {...on(0.6)}>
         <Label x={X} y={352} className="fill-accent">half the bytes, half the floor: the floor is bytes ÷ bandwidth</Label>
       </motion.g>
-      <Label x={X} y={384}>calculated from TinyLlama&apos;s shapes and the measured bandwidth; not measured: the kernels are stubs</Label>
+      <Label x={X} y={384}>calculated from TinyLlama&apos;s shapes and the measured bandwidth; not measured: gemm_fp8 is a stub</Label>
     </Frame>
   );
 }
@@ -177,7 +177,7 @@ export function RoundFigure() {
       <motion.g {...on(0.62)}>
         <Label x={X} y={256} className="fill-accent">{`a weight moves at most half a step: 1/${2 * e4m3.perPower} of its power of two in FP8`}</Label>
         <Label x={X} y={278}>{`in BF16 at most 1/${2 * bf16Bits.perPower}: FP8's bound is ${bf16Bits.perPower / e4m3.perPower} times larger`}</Label>
-        <Label x={X} y={300}>what that does to the model&apos;s answers is not measured</Label>
+        <Label x={X} y={300}>{`with an FP8 cache TinyLlama agrees with HuggingFace on ${fmt(fp8Kv.tiny.fp8.match, 2)}% of tokens; BF16: ${fmt(fp8Kv.tiny.bf16.match, 2)}%`}</Label>
       </motion.g>
       <Label x={X} y={384}>calculated from the formats: 3 and 7 mantissa bits</Label>
     </Frame>
@@ -209,27 +209,27 @@ export function PoolFigure() {
       })}
       <motion.g {...on(0.62)}>
         <Label x={X} y={300} className="fill-accent">half the bytes per token, twice the blocks in the same memory</Label>
-        <Label x={X} y={322}>attention does not get faster: it is about room first</Label>
+        <Label x={X} y={322}>{`attention gets slower: ${fmt(fp8Kv.attention.v2)} to ${fmt(fp8Kv.attention.fp8)} µs at 16 rows of 2,048 tokens`}</Label>
       </motion.g>
-      <Label x={X} y={384}>calculated from the measured pool; not measured: the kernels are stubs</Label>
+      <Label x={X} y={384}>tokens calculated from the measured pool; attention time measured</Label>
     </Frame>
   );
 }
 
 const pieces = [
   { name: "DType::F8E4M3", what: "one byte per element", state: "done", cls: "fill-text/70" },
-  { name: "write_kv_fp8", what: "round new keys and values into the cache", state: "stub, with tests", cls: "fill-accent" },
-  { name: "paged_attention_decode_fp8", what: "read them back, byte × scale", state: "stub, with tests", cls: "fill-accent" },
+  { name: "write_kv_fp8", what: "round new keys and values into the cache", state: "done", cls: "fill-text/70" },
+  { name: "paged_attention_decode_fp8", what: "read them back, byte × scale", state: "done", cls: "fill-text/70" },
   { name: "gemm_fp8", what: "BF16 activations × FP8 weights, a scale per row", state: "stub, with tests", cls: "fill-accent" },
-  { name: "the wiring", what: "a flag, the scales, the measurements", state: "not started", cls: "fill-border" },
+  { name: "an FP8 prefill kernel", what: "read an FP8 cache for a whole prompt at once", state: "not started", cls: "fill-border" },
 ];
 
 export function PlanFigure() {
   const { on } = useLoop(14);
   return (
-    <Frame label={`The plan: ${pieces.map((p) => `${p.name}, ${p.state}`).join("; ")}`}>
+    <Frame label={`What runs and what is left: ${pieces.map((p) => `${p.name}, ${p.state}`).join("; ")}`}>
       <Label x={X} y={22} className="fill-text">
-        the plan, piece by piece
+        what runs, and what is left
       </Label>
       {pieces.map((p, i) => {
         const y = 44 + i * 62;
@@ -246,7 +246,7 @@ export function PlanFigure() {
           </motion.g>
         );
       })}
-      <Label x={X} y={384}>from the specs in src/kernels/gemm_fp8.cu and src/kernels/fp8_kv.cu</Label>
+      <Label x={X} y={384}>from src/kernels/fp8_kv.cu and the spec in src/kernels/gemm_fp8.cu</Label>
     </Frame>
   );
 }
