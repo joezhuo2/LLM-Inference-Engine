@@ -600,3 +600,9 @@ Branch `tests/llamacpp-layers`, opened and merged by Claude at Joe's request.
 
 Open:
 - CI has no GPU, so it checks the tiny model's config, shapes, embeddings and logits, not the engine's layers. The runner (#253) has to add that comparison as a GPU test.
+
+## Snapshot 2026-12-25 (FP8 KV cache, #126)
+
+- Branch 179 `kernels/fp8-kv-cache`, on top of Joe's `fp8_kv-impl`: Joe's two FP8 kernels, the cache dtype and runner wiring, `--kv-dtype fp8` (off by default), `results.md` "FP8 KV cache", the quantization chapter and a timeline entry with no PR number yet.
+- Result: twice the blocks, slower attention (1.3 to 1.7 times v2 from 8 rows up) and slower prefill, which runs one row per token through the decode kernel. TinyLlama never fills the BF16 pool, so BF16 stays the default and the full benchmark set was not rerun.
+- Left if a model needs the room: an FP8 reader for `flash_attention_prefill` and a grouped FP8 kernel, both Part C.
