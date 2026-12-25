@@ -2847,3 +2847,10 @@
 - **capacity bound against compute bound attention** => 
 - **the cost of converting FP8 to FP32 on the general cores** => 
 - **rounding boundaries that amplify small differences** => 
+
+## A timeline that builds one machine (Branch 180)
+
+### Dependencies
+
+- **transitive dependencies** => 
+- **lockfiles and pinned versions** => 
