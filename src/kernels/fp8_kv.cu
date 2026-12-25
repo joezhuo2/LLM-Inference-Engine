@@ -169,6 +169,8 @@ __global__ void paged_attention_decode_fp8_kernel(
             global_sum += smem_exp[warp] * warp_scale[warp];
         }
     }
+    
+    __nv_bfloat16* out_ptr = out + (row * out_stride) + (q_head * head_dim);
 }
 
 }  // namespace
