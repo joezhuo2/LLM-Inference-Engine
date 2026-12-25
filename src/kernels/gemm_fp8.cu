@@ -57,6 +57,13 @@ __global__ void gemm_fp8_kernel(__nv_bfloat16* __restrict__ y, const __nv_bfloat
         const int64_t remaining_cols = in_cols - col_start;
         const int64_t chunk_width =
             (remaining_cols < kInTileSingle) ? remaining_cols : kInTileSingle;
+
+        for (int64_t col_offset = threadIdx.x; col_offset < chunk_width;
+             col_offset += kThreadsPerBlock) {
+            smem_x[col_offset] = __bfloat162float(x[col_start + col_offset]);
+        }
+        
+        __syncthreads();
     }
 }
 
