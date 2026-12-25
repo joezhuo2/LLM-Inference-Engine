@@ -767,7 +767,7 @@ export const milestones: Milestone[] = [
       },
       {
         date: "Dec 25",
-        prs: [],
+        prs: [268],
         branch: "kernels/fp8-kv-cache",
         title: "Twice the tokens in the same cache",
         text: `The KV cache can now store each key and value in one byte (FP8) instead of two, so the same memory holds twice the tokens. TinyLlama still picks the same next token as HuggingFace ${fp8Match("FP8")}% of the time, against ${fp8Match("BF16")}% before. It is slower: turning each byte back into a number is extra work, and memory was not what attention was waiting for. So it is off unless asked for.`,
