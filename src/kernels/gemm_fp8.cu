@@ -55,6 +55,8 @@ __global__ void gemm_fp8_kernel(__nv_bfloat16* __restrict__ y, const __nv_bfloat
 
     for (int64_t col_start = 0; col_start < in_cols; col_start += kInTileSingle) {
         const int64_t remaining_cols = in_cols - col_start;
+        const int64_t chunk_width =
+            (remaining_cols < kInTileSingle) ? remaining_cols : kInTileSingle;
     }
 }
 
