@@ -156,6 +156,19 @@ __global__ void paged_attention_decode_fp8_kernel(
             global_max = smem_max[warp];
         }
     }
+    
+    float global_sum = 0.0f;
+    float warp_scale[kDecodeWarps];
+    
+    for (int warp = 0; warp < kDecodeWarps; ++warp) {
+        if (smem_exp[warp] == 0.0f) {
+            warp_scale[warp] = 0.0f;
+        } else {
+            warp_scale[warp] = expf(smem_max[warp] - global_max);
+            
+            global_sum += smem_exp[warp] * warp_scale[warp];
+        }
+    }
 }
 
 }  // namespace
