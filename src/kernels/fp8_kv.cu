@@ -151,7 +151,7 @@ __global__ void paged_attention_decode_fp8_kernel(
     
     float global_max = -INFINITY;
     
-    for (int warp; warp < kDecodeWarps; ++warp) {
+    for (int warp = 0; warp < kDecodeWarps; ++warp) {
         if (smem_max[warp] > global_max) {
             global_max = smem_max[warp];
         }
