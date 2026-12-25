@@ -36,7 +36,7 @@ __device__ __forceinline__ float4 fp8x4_e4m3_to_float4(__nv_fp8x4_storage_t pack
     return static_cast<float4>(val);
 }
 
-}
+} // namespace
 
 void gemm_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&, Stream) {
     throw std::logic_error("unimplemented: gemm_fp8");
