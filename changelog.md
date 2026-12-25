@@ -8,6 +8,9 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part A: the token rain behind the title draws each letter once and moves the picture down, instead of writing every letter again in every frame. It looks the same and takes about an eighth of the time per frame.
 - Part A: every timeline entry has a part of one calculating engine after Babbage, with its words, notes and job in `web/src/content/engine-parts.ts`. What the old diagrams explained is in the words or in notes on the parts, and an entry without a part or a job fails the build.
 - Part A: `web/src/lib/rest-windows.ts` works out where the scroll holds still on a card and where it moves on to the next one.
+- Part A: the engine is drawn in three.js from `web/src/components/engine/`: a store, a mill, operation cards and a printer that start as loose parts. The FP8 cache (#268) splits the drawers of the KV pool in halves with a switch from 2 bytes to 1.
+- Part A: parts that do not move are joined into one shape, number wheels and drawers are written only when they change, and what the camera cannot see is not drawn.
+- Part A: a test fails when a timeline entry changes nothing on the engine or has no camera.
 
 ## kernels/fp8-kv-cache
 

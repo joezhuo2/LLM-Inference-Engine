@@ -1,0 +1,615 @@
+.root {
+  --card: 26rem;
+  --side: max(1.5rem, calc((100% - 88rem) / 2));
+  position: relative;
+}
+
+.stage {
+  position: sticky;
+  top: 3rem;
+  height: calc(100svh - 3rem);
+  overflow: hidden;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 900ms var(--ease-out);
+}
+
+.ready .canvas {
+  opacity: 1;
+}
+
+.cards {
+  position: relative;
+  pointer-events: none;
+  width: var(--card);
+  margin-left: auto;
+  margin-right: var(--side);
+  margin-top: calc(3rem - 100svh);
+}
+
+.stop {
+  scroll-margin-top: 4.5rem;
+  padding-bottom: 22svh;
+}
+
+.card {
+  position: sticky;
+  top: var(--stick, 5rem);
+  pointer-events: auto;
+}
+
+.chapter {
+  padding-bottom: 28svh;
+}
+
+.last {
+  padding-bottom: 46svh;
+}
+
+.controls {
+  position: absolute;
+  left: var(--side);
+  right: calc(var(--side) + var(--card) + 2.5rem);
+  bottom: 1.25rem;
+  container-type: inline-size;
+}
+
+.controls::before {
+  content: "";
+  position: absolute;
+  inset: -2rem -100vw -1.25rem calc(-1 * var(--side));
+  background: linear-gradient(to top, var(--bg) 82%, transparent);
+  pointer-events: none;
+}
+
+.controls > * {
+  position: relative;
+}
+
+.label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 180ms ease,
+    visibility 0s 180ms;
+}
+
+.label[data-on] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 180ms ease;
+}
+
+.label[data-on][data-under] {
+  opacity: 0;
+}
+
+.label[data-open] {
+  z-index: 2;
+}
+
+.dot {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--bg);
+  transition:
+    transform 240ms var(--ease-out),
+    background-color 240ms ease;
+}
+
+.label[data-open] .dot {
+  background: var(--accent);
+  transform: scale(1.2);
+}
+
+.fold {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: 17rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 93%, transparent);
+  box-shadow: inset 0 0 0 1px transparent;
+  clip-path: inset(var(--t, 0) var(--r, 100%) var(--b, 100%) var(--l, 0) round 4px);
+  transition:
+    clip-path 220ms cubic-bezier(0.4, 0, 0.6, 1) 60ms,
+    background-color 220ms ease 60ms,
+    box-shadow 220ms ease 60ms;
+}
+
+.label[data-up] .fold {
+  flex-direction: column-reverse;
+}
+
+.name {
+  align-self: flex-start;
+  padding: 0.125rem 0.5rem;
+  white-space: nowrap;
+  color: var(--text);
+  cursor: pointer;
+  transform: translateX(var(--l, 0));
+}
+
+.label[data-on] .name {
+  pointer-events: auto;
+}
+
+.label[data-main] .name {
+  font-family: var(--font-serif);
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+
+.more {
+  padding: 0.125rem 0.75rem 0.625rem 0.5rem;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.label[data-up] .more {
+  padding: 0.625rem 0.75rem 0.125rem 0.5rem;
+}
+
+.label[data-open]:not([data-brief]) .fold {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+  clip-path: inset(0 0 0 0 round 6px);
+  transition:
+    clip-path 380ms var(--ease-out),
+    background-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.label[data-open]:not([data-brief]) .more {
+  opacity: 1;
+  transition: opacity 260ms ease 110ms;
+}
+
+.canvas[data-turn] {
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.canvas[data-turn]:active {
+  cursor: grabbing;
+}
+
+.tag {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0s 240ms;
+}
+
+.tag[data-open] {
+  visibility: visible;
+  transition: none;
+}
+
+.rod {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+.rod i {
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--bg);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 110ms ease-in 110ms;
+}
+
+.rod b {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--bg);
+  transform: scale(0);
+  transition: transform 110ms ease-in 130ms;
+}
+
+.tag[data-open] .rod i {
+  transform: scaleX(1);
+  transition: transform 170ms var(--ease-out) 40ms;
+}
+
+.tag[data-open] .rod b {
+  transform: scale(1);
+  transition: transform 200ms var(--ease-out);
+}
+
+.tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 17rem;
+  max-width: calc(100% - 2rem);
+  transform-origin: 0 50%;
+}
+
+.tag[data-brief] p {
+  display: none;
+}
+
+.tag[data-side="left"] .tip {
+  transform-origin: 100% 50%;
+}
+
+.sheet {
+  overflow: hidden;
+  border-left: 3px solid var(--accent);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.16);
+  clip-path: inset(0 100% 0 0);
+  transition:
+    clip-path 150ms ease-in,
+    height 260ms var(--ease-out);
+}
+
+.tag[data-side="left"] .sheet {
+  border-left: 1px solid var(--border);
+  border-right: 3px solid var(--accent);
+  clip-path: inset(0 0 0 100%);
+}
+
+.tag[data-open] .sheet {
+  clip-path: inset(-40px);
+  transition:
+    clip-path 380ms var(--ease-out) 130ms,
+    height 260ms var(--ease-out);
+}
+
+.station {
+  stroke: var(--text-muted);
+  opacity: 0.75;
+  transition:
+    stroke 260ms ease,
+    fill 260ms ease,
+    opacity 260ms ease;
+}
+
+.station[data-on] {
+  stroke: var(--accent);
+  fill: var(--accent-dim);
+  opacity: 1;
+}
+
+.way span[data-on] {
+  color: var(--accent);
+}
+
+.path {
+  stroke: var(--accent);
+  opacity: 0.35;
+}
+
+.pulse {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 7 93;
+  animation: pass 5s linear infinite;
+}
+
+@keyframes pass {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+.caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 0.15em;
+  vertical-align: -0.15em;
+  background: var(--accent);
+}
+
+.group {
+  border-bottom: 1px solid var(--border);
+}
+
+.group summary {
+  list-style: none;
+  transition: color 200ms ease;
+}
+
+.group summary::-webkit-details-marker {
+  display: none;
+}
+
+.group[data-now] summary,
+.group summary:hover {
+  color: var(--accent);
+}
+
+.group::details-content {
+  height: 0;
+  overflow: clip;
+  transition:
+    height 280ms var(--ease-out),
+    content-visibility 280ms allow-discrete;
+  interpolate-size: allow-keywords;
+}
+
+.group[open]::details-content {
+  height: auto;
+}
+
+.reading {
+  animation: read 260ms var(--ease-out);
+}
+
+@keyframes read {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.hint::after {
+  content: attr(data-hint) / "";
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.16);
+  color: var(--text);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%);
+}
+
+.hint[data-edge="left"]::after {
+  left: 0;
+  transform: none;
+}
+
+.hint[data-edge="right"]::after {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.hint:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  .hint:hover::after {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 160ms ease 200ms;
+  }
+}
+
+.range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.bed:has(.range:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.tick {
+  position: absolute;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--baseline);
+  opacity: 0.55;
+  transition:
+    height 240ms var(--ease-out),
+    background-color 240ms ease,
+    opacity 240ms ease;
+}
+
+.tick[data-first] {
+  height: 16px;
+}
+
+.tick[data-past] {
+  background: var(--accent);
+  opacity: 1;
+}
+
+.tick[data-near] {
+  height: 20px;
+}
+
+.head {
+  position: absolute;
+  left: 0;
+  bottom: -5px;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  transition: translate 260ms var(--ease-out);
+}
+
+@media (min-width: 640px) {
+  @container (max-width: 760px) {
+    .job[data-end] {
+      display: none;
+    }
+  }
+
+  @container (max-width: 460px) {
+    .way {
+      display: none;
+    }
+  }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .way,
+  .job {
+    display: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .root {
+    --card: 20rem;
+  }
+}
+
+@media (max-width: 1023px) and (orientation: portrait), (max-width: 639px) {
+  .stage {
+    height: 46svh;
+    z-index: 10;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cards {
+    width: auto;
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 0;
+  }
+
+  .card {
+    position: relative;
+    top: auto;
+    scroll-margin-top: calc(46svh + 4rem);
+  }
+
+  .card a,
+  .card button {
+    scroll-margin-top: calc(46svh + 4rem);
+  }
+
+  .stop {
+    padding-bottom: 4.5rem;
+  }
+
+  .last {
+    padding-bottom: 20svh;
+  }
+
+  .controls {
+    left: 1rem;
+    right: 1rem;
+    bottom: 0.5rem;
+  }
+
+  .label[data-main] .name {
+    font-size: 1rem;
+  }
+
+  .fold {
+    width: 14rem;
+  }
+
+  .tip {
+    width: 14rem;
+  }
+
+  .tag[data-brief] p {
+    display: block;
+  }
+
+  .job[data-end] {
+    display: none;
+  }
+
+  .range {
+    inset: -10px 0;
+    height: calc(100% + 20px);
+  }
+
+  .tick {
+    width: 2px;
+    margin-left: -1px;
+  }
+}
+
+.flat .stage,
+.flat .drawn {
+  display: none;
+}
+
+.flat .cards {
+  width: auto;
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+.flat .stop {
+  padding-bottom: 1.5rem;
+}
+
+.flat .card {
+  position: static;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas,
+  .label,
+  .label *,
+  .tick,
+  .head,
+  .tag,
+  .tag *,
+  .hint::after,
+  .station,
+  .group::details-content {
+    transition: none !important;
+  }
+
+  .pulse,
+  .reading {
+    animation: none;
+  }
+}
