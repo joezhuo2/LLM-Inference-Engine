@@ -10,9 +10,9 @@
 #include "kernels/cuda_check.h"
 
 namespace engine {
-    
+
 namespace {
-    
+
 constexpr int kWarpsPerBlock = 8;
 constexpr int kThreadsPerBlock = kWarpsPerBlock * fast::kWarpSize;
 constexpr int kInTileSingle = 1024;
@@ -36,7 +36,12 @@ __device__ __forceinline__ float4 fp8x4_e4m3_to_float4(__nv_fp8x4_storage_t pack
     return static_cast<float4>(val);
 }
 
-} // namespace
+__global__ void gemm_fp8_kernel(__nv_bfloat16* __restrict__ y, const __nv_bfloat16* __restrict__ x,
+                           const __nv_fp8_storage_t* __restrict__ w,
+                           const float* __restrict__ row_scale, int64_t in_cols, int64_t out_rows,
+                           bool use_vec16) {}
+
+}  // namespace
 
 void gemm_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&, Stream) {
     throw std::logic_error("unimplemented: gemm_fp8");
