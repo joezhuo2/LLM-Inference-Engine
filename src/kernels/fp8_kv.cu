@@ -178,15 +178,15 @@ __global__ void paged_attention_decode_fp8_kernel(
     __nv_bfloat16* out_ptr = out + (row * out_stride) + (q_head * head_dim);
     
     for (int64_t dim_idx = threadIdx.x; dim_idx < head_dim; dim_idx += kDecodeThreads) {
-        float out = 0.0f;
+        float out_val = 0.0f;
         
         for (int warp = 0; warp < kDecodeWarps; ++warp) {
             if (warp_scale[warp] != 0.0f) {
-                out += smem_acc[(warp * head_dim) + dim_idx] * warp_scale[warp]; 
+                out_val += smem_acc[(warp * head_dim) + dim_idx] * warp_scale[warp]; 
             }
         }
         
-        out_ptr[dim_idx] = __float2bfloat16(out / global_sum);
+        out_ptr[dim_idx] = __float2bfloat16(out_val / global_sum);
     }
 }
 
