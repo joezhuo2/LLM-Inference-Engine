@@ -41,6 +41,10 @@ __global__ void gemm_fp8_kernel(__nv_bfloat16* __restrict__ y, const __nv_bfloat
                                 const float* __restrict__ row_scale, int64_t in_cols,
                                 int64_t out_rows, bool use_vec16) {
     __shared__ float smem_x[kInTileSingle];
+    
+    const int warp_id = threadIdx.x / fast::kWarpSize;
+    const int lane_id = threadIdx.x % fast::kWarpSize;
+}
 
 }  // namespace
 
