@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useCanvasLoop } from "@/lib/canvas";
+import { type Palette, useCanvasLoop } from "@/lib/canvas";
 import { useIntroDone } from "@/lib/intro";
 import { type Trace, traceDuration, useTrace } from "@/lib/trace";
 
-type Drop = { col: number; spawn: number; chars: string; first: boolean };
+type Drop = { col: number; spawn: number; chars: string; first: boolean; inked?: string };
 
 const cell = 16;
 const speed = 420;
@@ -21,7 +21,57 @@ const span = 4;
 const holdMs = 350;
 const fadeMs = 300;
 const rowSpan = 4096;
+const tail = 12 * cell;
+const fade = (k: number) => 1 - k * 0.14;
+const mod = (a: number, n: number) => ((a % n) + n) % n;
 const glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*";
+
+function createStrip() {
+  const canvas = document.createElement("canvas");
+  const ink = canvas.getContext("2d")!;
+  let key = "";
+  let from = 0;
+  return (ctx: CanvasRenderingContext2D, height: number, t: number, drops: Drop[], palette: Palette) => {
+    const dpr = ctx.getTransform().a;
+    const { width } = ctx.canvas;
+    const font = `14px ${palette.mono}`;
+    const rows = Math.ceil((height + tail + cell) * dpr);
+    const ncols = Math.max(1, Math.floor(width / dpr / cell));
+    const now = Math.round(t * speed * dpr);
+    const next = [width, rows, dpr, palette.text, palette.warn, palette.accent, font, document.fonts.check(font)].join();
+    const band = (y: number, h: number, each: (row: number, h: number, y: number) => void) => {
+      const row = mod(y - now, rows);
+      const first = Math.min(h, rows - row);
+      each(row, first, y);
+      if (first < h) each(0, h - first, y + first);
+    };
+    if (next !== key || now < from || now - from > rows) {
+      if (now < from || now - from > rows) for (const d of drops) d.inked = undefined;
+      key = next;
+      canvas.width = width;
+      canvas.height = rows;
+      ink.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ink.font = font;
+      ink.textBaseline = "top";
+    } else if (now > from) band(-Math.round(tail * dpr), now - from, (row, h) => ink.clearRect(0, row / dpr, width / dpr, h / dpr));
+    from = now;
+    const y = (d: Drop, k: number) => (now - (d.spawn * speed + k * cell) * dpr) / dpr;
+    for (const d of drops) {
+      if (d.inked === key) continue;
+      d.inked = key;
+      for (let i = d.chars.length - 1, k = 0; i >= 0 && fade(k) > 0; i--, k++) {
+        if (y(d, k) > height) continue;
+        const row = mod(y(d, k) * dpr - now, rows) / dpr;
+        ink.globalAlpha = fade(k);
+        ink.fillStyle = k === 0 ? (d.first ? palette.warn : palette.text) : palette.accent;
+        ink.fillText(d.chars[i], (d.col % ncols) * cell, row);
+        if (row + 2 * cell > rows / dpr) ink.fillText(d.chars[i], (d.col % ncols) * cell, row - rows / dpr);
+      }
+    }
+    band(0, Math.round(height * dpr), (row, h, top) => ctx.drawImage(canvas, 0, row, width, h, 0, top / dpr, width / dpr, h / dpr));
+    return y;
+  };
+}
 
 type Cursor = { cycle: number; done: number; counts: Map<number, number> };
 
@@ -58,6 +108,7 @@ function RainCanvas({ trace }: { trace: Trace }) {
   const advance = useRef<((t: number) => void) | null>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const lit = useRef(new Map<number, number>());
+  const strip = useRef<ReturnType<typeof createStrip>>(undefined);
   const { canvasRef, playing, play } = useCanvasLoop(({ ctx, width, height, elapsedS, palette }) => {
     const t = elapsedS;
     advance.current ??= createRain(trace, drops);
@@ -66,7 +117,7 @@ function RainCanvas({ trace }: { trace: Trace }) {
     const ncols = Math.max(1, Math.floor(width / cell));
     ctx.font = `14px ${palette.mono}`;
     ctx.textBaseline = "top";
-    const life = (height + 12 * cell) / speed;
+    const life = (height + tail) / speed;
     const now = performance.now();
     const p = pointer.current;
     if (p) {
@@ -87,23 +138,21 @@ function RainCanvas({ trace }: { trace: Trace }) {
     const white = parseInt(palette.bg.slice(1, 3), 16) < 128 ? palette.onMark : palette.text;
     const covered = new Set<number>();
     drops.current = drops.current.filter((d) => t - d.spawn < life && t >= d.spawn);
+    strip.current ??= createStrip();
+    const place = strip.current(ctx, height, t, drops.current, palette);
+    if (!lit.current.size) return;
     for (const d of drops.current) {
       const col = d.col % ncols;
-      const x = col * cell;
-      const head = (t - d.spawn) * speed;
       for (let i = d.chars.length - 1, k = 0; i >= 0; i--, k++) {
-        const y = head - k * cell;
+        const y = place(d, k);
         if (y < -cell || y > height) continue;
-        ctx.globalAlpha = Math.max(0, 1 - k * 0.14);
-        ctx.fillStyle = k === 0 ? (d.first ? palette.warn : palette.text) : palette.accent;
-        ctx.fillText(d.chars[i], x, y);
         const key = col * rowSpan + Math.round(y / cell);
         const g = glow(key);
         if (g === 0) continue;
         covered.add(key);
         ctx.globalAlpha = g;
         ctx.fillStyle = white;
-        ctx.fillText(d.chars[i], x, y);
+        ctx.fillText(d.chars[i], col * cell, y);
       }
     }
     for (const key of lit.current.keys()) {
