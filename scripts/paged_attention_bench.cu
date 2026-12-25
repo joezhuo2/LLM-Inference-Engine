@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "engine/core/tensor.h"
+#include "engine/kernels/fp8_kv.h"
 #include "engine/kernels/paged_attention.h"
 #include "engine/kernels/paged_attention_grouped.h"
 #include "engine/kernels/paged_attention_split.h"
@@ -77,8 +78,18 @@ int main(int argc, char** argv) {
         }
         float grouped =
             timeit([&] { paged_attention_decode_grouped(To, Tq, Tk, Tv, Tb, Tc, nullptr); });
-        printf("rows %2d ctx %5d: v1 %8.1f us  v2 %8.1f us  grouped %8.1f us  split", rows, ctx, v1,
-               v2, grouped);
+        Tensor Fk(k, DType::F8E4M3, {nblocks, kvh, bs, hd}),
+            Fv(v, DType::F8E4M3, {nblocks, kvh, bs, hd});
+        std::vector<unsigned char> bytes(cache_n);
+        for (auto& x : bytes) x = 0x38 + (rand() & 7);
+        cudaMemcpy(k, bytes.data(), cache_n, cudaMemcpyHostToDevice);
+        cudaMemcpy(v, bytes.data(), cache_n, cudaMemcpyHostToDevice);
+        float fp8 = timeit(
+            [&] { paged_attention_decode_fp8(To, Tq, Fk, Fv, Tb, Tc, 1.0f, 1.0f, nullptr); });
+        cudaMemcpy(k, h.data(), cache_n * 2, cudaMemcpyHostToDevice);
+        cudaMemcpy(v, h.data(), cache_n * 2, cudaMemcpyHostToDevice);
+        printf("rows %2d ctx %5d: v1 %8.1f us  v2 %8.1f us  grouped %8.1f us  fp8 %8.1f us  split",
+               rows, ctx, v1, v2, grouped, fp8);
         for (int splits : {1, 2, 4, 8, 16}) {
             void* ws;
             cudaMalloc(&ws, (size_t)rows * heads * splits * (hd + 2) * 4);

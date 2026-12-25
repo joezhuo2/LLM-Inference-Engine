@@ -804,6 +804,53 @@ Eager attention rounds each score to BF16 before and after the scale. That is ha
 
 Limits. One end token per model (Qwen's `generation_config.json` lists a second), the server caps a context at 2,048 tokens of the 32,768 the model allows, and tensor parallelism refuses tied embeddings.
 
+## FP8 KV cache
+
+`--kv-dtype fp8` stores every cached key and value in FP8 E4M3, 1 byte in place of 2 (#126). `write_kv_fp8` writes the cache and `paged_attention_decode_fp8` reads it; prompts go through the same decode kernel, one row per token, because `flash_attention_prefill` only reads BF16. It is off by default, so no other number in this file changes. Measured 2026-12-25 on the RTX 5060 Laptop GPU, release build, branch `kernels/fp8-kv-cache`.
+
+One scale serves all keys and one all values: 1/8 for keys and 1/16 for values, so they hold values up to 56 and 28. Over the reference prompts TinyLlama's largest key is 14.6 and its largest value 1.4; Qwen2.5's are 286 and 7.8. At a scale of 1, TinyLlama gives the same result (98.04%) and Qwen2.5 falls to 85.16%. The sweep was over powers of two, and holding Qwen2.5's few huge key numbers at 56 costs less than rounding them in steps of 16.
+
+Agreement with HuggingFace, teacher-forced on the reference prompts through the paged runner with up to 16 sequences (`PagedRunnerTest`, whole prompts; chunks of 40 tokens give 98.04% and 95.63% in FP8).
+
+| model | cache | argmax match % | mean logit error |
+|---|---|---|---|
+| TinyLlama 1.1B | BF16 | 99.49 | 0.0245 |
+| TinyLlama 1.1B | FP8 | 98.21 | 0.0699 |
+| Qwen2.5-1.5B | BF16 | 98.63 | 0.0476 |
+| Qwen2.5-1.5B | FP8 | 96.48 | 0.2717 |
+
+Decode attention in microseconds per launch, TinyLlama's shape, every row at the full context (`scripts/paged_attention_bench.cu`, mean of 2 runs). `v2` is the BF16 kernel built the same way as the FP8 one; `grouped` is what the engine uses in BF16 from 12 rows of similar length.
+
+| rows | context | v2 | grouped | FP8 | FP8 / v2 |
+|---|---|---|---|---|---|
+| 1 | 128 | 20.3 | 25.6 | 19.8 | 0.97 |
+| 1 | 512 | 40.8 | 92.1 | 55.3 | 1.36 |
+| 1 | 2,048 | 150.1 | 354.9 | 212.8 | 1.42 |
+| 8 | 128 | 39.6 | 38.1 | 51.8 | 1.31 |
+| 8 | 512 | 108.8 | 113.1 | 154.1 | 1.42 |
+| 8 | 2,048 | 397.3 | 426.4 | 605.5 | 1.52 |
+| 16 | 128 | 72.0 | 45.4 | 88.1 | 1.22 |
+| 16 | 512 | 192.1 | 152.2 | 290.1 | 1.51 |
+| 16 | 2,048 | 807.2 | 577.4 | 1,198.7 | 1.49 |
+| 64 | 128 | 223.4 | 134.4 | 333.4 | 1.49 |
+| 64 | 512 | 825.2 | 473.9 | 1,181.7 | 1.43 |
+| 64 | 2,048 | 4,209.3 | 2,798.9 | 6,993.5 | 1.66 |
+
+The engine with CUDA Graphs, 128-token prompts for the token rates, median of 3 interleaved runs. The first-token times are one request with nothing queued.
+
+| run | BF16 | FP8 |
+|---|---|---|
+| tokens/s, max batch 1 | 114.4 | 115.8 |
+| tokens/s, max batch 16 | 1332.5 | 1063.6 |
+| tokens/s, max batch 64 | 2134.7 | 1377.5 |
+| ms to first token, 512-token prompt | 49.3 | 162.1 |
+| ms to first token, 2,000-token prompt | 299.1 | 1930.5 |
+| KV blocks in the pool | 12915 | 25830 |
+
+Reading it. The capacity doubles exactly, and nothing else improves. Attention does not wait on memory here, so reading half the bytes saves nothing, and converting each byte to a number costs instructions: the FP8 kernel takes 1.4 to 1.7 times as long as v2 from 512 tokens of context up. TinyLlama cannot use the room on this GPU either: 128 requests of 1,900 tokens peaked at 4,949 of the 12,915 BF16 blocks. The cache pays for a model whose pool is small, once an FP8 prefill kernel and a grouped FP8 kernel exist.
+
+To reproduce: the two attention commands of `profiling.md` ("Grouped decode attention"), and `engine bench --graphs --kv-dtype fp8 --max-batch 64 --num-requests 128 --prompt-len 128 --output-len 64` against the same with `bf16`.
+
 ## Kernels
 
 Every kernel exists twice, a naive one that is obviously correct (the test oracle and the "before" number) and an optimized one tested against it. "In the forward pass" says whether `PagedRunner` calls the fast one; the end-to-end numbers above include only the kernels marked yes.
