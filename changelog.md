@@ -2,6 +2,11 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## bench/quick-load
+
+- Part B: `scripts/load_check.py` replays ShareGPT at 2, 4, 6 and 8 requests/s against two builds in under 10 minutes and prints a before and after table (#274).
+- Part B: vLLM's limit on real chat traffic is 10 requests/s: 98% of requests are inside the target there and 39% at 12, in one run of 60 seconds per rate.
+
 ## web/timeline-cleanup
 
 - Part A: the timeline's M7 runs to Dec 25, the date of its newest entry, and the three DeepSeek V4.1 entries say that the work is on hold (#279).
