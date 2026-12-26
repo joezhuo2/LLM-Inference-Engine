@@ -612,3 +612,11 @@ Open:
 - Branch 180 `web/engine-timeline`: the timeline Joe designed in the premium-feel folder replaces the separate figures, with the FP8 cache (#268) added as its newest step. Joe asked Claude to open and merge this pull request, which is an exception to the usual rule.
 - Shadows are drawn in every second frame. Reduced motion draws one frame per step, so it draws them every time; otherwise three.js keeps the old positions of the instanced parts on screen.
 - Speed on the laptop's integrated GPU at 1440 by 900: about 120 frames per second at rest and 81 while scrolling, against 34 to 110 and 43 before the tuning. Screenshots of all 55 stops in both themes match the untuned page apart from single edge pixels.
+
+## Snapshot 2026-12-26 (timeline dates, quick load check, X-ray)
+
+- #279 (PR 280): M7 runs to Dec 25 and the V4.1 entries say on hold. Joe still plans to do V4.1 for fun, just not soon. The issue stays open until #104 lands: then its entry, closing M7, and M8 starting with #275.
+- #274 (PR 281): `scripts/load_check.py`, and vLLM's limit of 10 requests/s in `docs/comparison.md`.
+- #270 (PR 282): the 3D X-ray on `/dashboard` and `serve --layer-times`. Part 3 (attention heatmaps) was skipped by Joe. A new nsys run needs `scripts/profile.sh nsys layers ...` and `scripts/layer_times.py`, both in `profiling.md`.
+- The README picture `assets/dashboard-replay.png` still shows the charts view.
+- Joe asked Claude to open and merge these three pull requests, an exception to the usual rule.
