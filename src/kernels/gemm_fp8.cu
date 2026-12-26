@@ -192,19 +192,22 @@ __global__ void gemm_fp8_batch_kernel(__nv_bfloat16* __restrict__ y,
                         partial_dots[r] +=
                             (smem_x_pack[12] * weights_3.x) + (smem_x_pack[13] * weights_3.y) +
                             (smem_x_pack[14] * weights_3.z) + (smem_x_pack[15] * weights_3.w);
+                    }
+                }
             } else {
                 const __nv_fp8_storage_t* weight_chunk = weight_row + col_start;
-                
-                for (int64_t col_offset = lane_id; col_offset < chunk_width; col_offset += fast::kWarpSize) {
+
+                for (int64_t col_offset = lane_id; col_offset < chunk_width;
+                     col_offset += fast::kWarpSize) {
                     const float w_val = fp8_e4m3_to_float(weight_chunk[col_offset]);
-                    
+
                     for (int r = 0; r < batch_chunk; ++r) {
                         partial_dots[r] += smem_x[r][col_offset] * w_val;
                     }
                 }
             }
         }
-        
+
         __syncthreads();
     }
 }
