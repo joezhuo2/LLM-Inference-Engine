@@ -210,6 +210,18 @@ __global__ void gemm_fp8_batch_kernel(__nv_bfloat16* __restrict__ y,
 
         __syncthreads();
     }
+
+    if (out_row < out_rows) {
+        const float scale = row_scale[out_row];
+
+        for (int r = 0; r < batch_chunk; ++r) {
+            const float row_dot_sum = fast::warpReduceSum(partial_dots[r]);
+
+            if (lane_id == 0) {
+                y[((batch_start + r) * out_rows) + out_row] = __float2bfloat16(row_dot_sum * scale);
+            }
+        }
+    }
 }
 
 }  // namespace
