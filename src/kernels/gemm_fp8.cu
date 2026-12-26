@@ -121,7 +121,26 @@ __global__ void gemm_fp8_batch_kernel(__nv_bfloat16* __restrict__ y,
                                       const __nv_bfloat16* __restrict__ x,
                                       const __nv_fp8_storage_t* __restrict__ w,
                                       const float* __restrict__ row_scale, int64_t batch_rows,
-                                      int64_t in_cols, int64_t out_rows, bool use_vec16) {}
+                                      int64_t in_cols, int64_t out_rows, bool use_vec16) {
+    __shared__ float smem_x[kBatchTile][kInTileBatched];
+
+    const int warp_id = threadIdx.x / fast::kWarpSize;
+    const int lane_id = threadIdx.x % fast::kWarpSize;
+
+    const int64_t out_row =
+        (static_cast<int64_t>(blockIdx.x) * kWarpsPerBlock) + static_cast<int64_t>(warp_id);
+    
+    const int64_t batch_start = static_cast<int64_t>(blockIdx.y) * kBatchTile;
+    const int64_t remaining_batch = batch_rows - batch_start;
+    const int batch_chunk = static_cast<int>((remaining_batch < kBatchTile) ? remaining_batch : kBatchTile);
+    
+    const __nv_fp8_storage_t* weight_row = (out_row < out_rows) ? (w + (out_row * in_cols)) : nullptr;
+    
+    float partial_dots[kBatchTile];
+    for (int r = 0; r < kBatchTile; ++r) {
+        partial_dots[r] = 0.0f;
+    }
+}
 
 }  // namespace
 
