@@ -43,6 +43,7 @@ export class DashModel {
   private readonly slotLast: (number | null)[];
   private lowestFree = 1;
   private grown: Seq[] = [];
+  private joined: Seq[] = [];
   private current = -1;
   private synced = false;
 
@@ -182,9 +183,13 @@ export class DashModel {
     }
     const fresh: Seq[] = [];
     this.grown = [];
+    this.joined = [];
     for (const id of step.seqs) {
       const seq = this.seqFor(id);
-      if (!seq.running) this.start(seq, step.index);
+      if (!seq.running) {
+        this.start(seq, step.index);
+        if (!seq.exact) this.joined.push(seq);
+      }
       if (seq.exact && seq.blocks.length > 0) {
         if (seq.length % this.blockSize === 0) {
           this.take(seq);
@@ -213,7 +218,10 @@ export class DashModel {
 
   private reconcile(step: TraceStep, fresh: Seq[]) {
     let diff = this.free() - step.free_blocks;
-    if (diff > 0 && this.synced) diff = step.kind === "prefill" ? this.splitPrefill(fresh, diff) : this.growDecode(fresh, diff);
+    if (diff > 0 && this.synced) {
+      if (step.kind === "prefill") diff = this.splitPrefill(fresh, diff);
+      else diff = this.splitPrefill(this.joined, this.growDecode(fresh, diff));
+    }
     for (const seq of fresh) {
       const capacity = seq.blocks.length * this.blockSize;
       if (seq.length > capacity) seq.length = capacity;
@@ -255,7 +263,7 @@ export class DashModel {
 
   private growDecode(fresh: Seq[], diff: number): number {
     const slack = (s: Seq) => s.length - s.blocks.length * this.blockSize;
-    const ranked = fresh.filter((s) => s.running && (this.unknown === 0 || slack(s) > -this.blockSize / 4)).sort((a, b) => slack(b) - slack(a));
+    const ranked = fresh.filter((s) => s.running && ((this.unknown === 0 && this.joined.length === 0) || slack(s) > -this.blockSize / 4)).sort((a, b) => slack(b) - slack(a));
     for (const seq of ranked.slice(0, diff)) {
       seq.length = seq.blocks.length * this.blockSize + 1;
       this.take(seq);

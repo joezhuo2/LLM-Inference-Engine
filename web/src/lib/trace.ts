@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { stepsDoneBy as stepsDone } from "@/lib/dashboard/stats";
 import { preferredTrace } from "@/lib/data";
+import type { GpuTimes, LayerTimes } from "@/lib/dashboard/layer-times";
 
 export type TraceToken = { id: number; text: string };
 
@@ -17,6 +18,7 @@ export type TraceStep = {
   waiting: number;
   running: number;
   free_blocks: number;
+  gpu_us?: GpuTimes;
 };
 
 export type TraceRequest = {
@@ -57,6 +59,23 @@ export function useTrace(): Trace | null {
     };
   }, []);
   return trace;
+}
+
+export function useLayerTimes(): LayerTimes | null {
+  const [times, setTimes] = useState<LayerTimes | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch("/traces/layer_times.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((t: LayerTimes | null) => {
+        if (alive) setTimes(t);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return times;
 }
 
 export function traceDuration(trace: Trace): number {

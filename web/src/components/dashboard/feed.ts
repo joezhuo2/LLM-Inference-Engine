@@ -34,6 +34,7 @@ export class Feed {
   progress = 0;
   selected: number | null = null;
   mine: number | null = null;
+  timed: TraceStep | null = null;
   playing = false;
   live = false;
   version = 0;
@@ -58,6 +59,7 @@ export class Feed {
   reset(model: DashModel) {
     this.model = model;
     this.pending = null;
+    this.timed = null;
     this.progress = 0;
     this.emit();
   }

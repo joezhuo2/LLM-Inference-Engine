@@ -118,3 +118,15 @@ test("percentiles use the nearest rank", () => {
   assert.equal(spread([]), null);
   assert.equal(percentile([1, 2, 3, 4], 50), 2);
 });
+
+test("a request that joins inside a decode step owns the blocks its prompt took", () => {
+  const m = new DashModel({ totalBlocks: 100, blockSize: 16, slots: 8 });
+  const step = (index, kind, seqs, free_blocks, finished = []) => ({ index, start_s: index, end_s: index + 1, kind, seqs, tokens: seqs.map(() => ({ id: 1, text: "a" })), finished, waiting: 0, running: seqs.length - finished.length, free_blocks });
+  m.apply(step(0, "prefill", [0], 97));
+  m.apply(step(1, "decode", [0, 1], 94));
+  assert.equal(m.seqs.get(0).blocks.length, 2);
+  assert.equal(m.seqs.get(1).blocks.length, 3);
+  assert.equal(m.unknown, 0);
+  m.apply(step(2, "decode", [0, 1], 97, [1]));
+  assert.equal(m.free(), 97);
+});
