@@ -176,6 +176,23 @@ __global__ void gemm_fp8_batch_kernel(__nv_bfloat16* __restrict__ y,
                     const float4 weights_3 = fp8x4_e4m3_to_float4(packed_weights.w);
 
                     const int64_t base_col = pack_idx * 16;
+
+                    for (int r = 0; r < batch_chunk; ++r) {
+                        const float* smem_x_pack = &smem_x[r][base_col];
+
+                        partial_dots[r] +=
+                            (smem_x_pack[0] * weights_0.x) + (smem_x_pack[1] * weights_0.y) +
+                            (smem_x_pack[2] * weights_0.z) + (smem_x_pack[3] * weights_0.w);
+                        partial_dots[r] +=
+                            (smem_x_pack[4] * weights_1.x) + (smem_x_pack[5] * weights_1.y) +
+                            (smem_x_pack[6] * weights_1.z) + (smem_x_pack[7] * weights_1.w);
+                        partial_dots[r] +=
+                            (smem_x_pack[8] * weights_2.x) + (smem_x_pack[9] * weights_2.y) +
+                            (smem_x_pack[10] * weights_2.z) + (smem_x_pack[11] * weights_2.w);
+                        partial_dots[r] +=
+                            (smem_x_pack[12] * weights_3.x) + (smem_x_pack[13] * weights_3.y) +
+                            (smem_x_pack[14] * weights_3.z) + (smem_x_pack[15] * weights_3.w);
+                    }
                 }
             }
         }
