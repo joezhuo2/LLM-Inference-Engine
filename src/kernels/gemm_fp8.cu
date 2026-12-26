@@ -36,10 +36,11 @@ __device__ __forceinline__ float4 fp8x4_e4m3_to_float4(__nv_fp8x4_storage_t pack
     return static_cast<float4>(val);
 }
 
-__global__ void gemm_fp8_single_kernel(__nv_bfloat16* __restrict__ y, const __nv_bfloat16* __restrict__ x,
-                                const __nv_fp8_storage_t* __restrict__ w,
-                                const float* __restrict__ row_scale, int64_t in_cols,
-                                int64_t out_rows, bool use_vec16) {
+__global__ void gemm_fp8_single_kernel(__nv_bfloat16* __restrict__ y,
+                                       const __nv_bfloat16* __restrict__ x,
+                                       const __nv_fp8_storage_t* __restrict__ w,
+                                       const float* __restrict__ row_scale, int64_t in_cols,
+                                       int64_t out_rows, bool use_vec16) {
     __shared__ float smem_x[kInTileSingle];
 
     const int warp_id = threadIdx.x / fast::kWarpSize;
@@ -62,7 +63,7 @@ __global__ void gemm_fp8_single_kernel(__nv_bfloat16* __restrict__ y, const __nv
              col_offset += kThreadsPerBlock) {
             smem_x[col_offset] = __bfloat162float(x[col_start + col_offset]);
         }
-        
+
         __syncthreads();
 
         if (out_row < out_rows) {
@@ -94,7 +95,7 @@ __global__ void gemm_fp8_single_kernel(__nv_bfloat16* __restrict__ y, const __nv
                 }
             } else {
                 const __nv_fp8_storage_t* weight_chunk = weight_row + col_start;
-                
+
                 for (int64_t col_offset = lane_id; col_offset < chunk_width;
                      col_offset += fast::kWarpSize) {
                     const float w_val = fp8_e4m3_to_float(weight_chunk[col_offset]);
@@ -106,15 +107,21 @@ __global__ void gemm_fp8_single_kernel(__nv_bfloat16* __restrict__ y, const __nv
 
         __syncthreads();
     }
-    
+
     if (out_row < out_rows) {
         const float row_dot_sum = fast::warpReduceSum(partial_dot);
-        
+
         if (lane_id == 0) {
             y[out_row] = __float2bfloat16(row_dot_sum * row_scale[out_row]);
         }
     }
 }
+
+__global__ void gemm_fp8_batch_kernel(__nv_bfloat16* __restrict__ y,
+                                      const __nv_bfloat16* __restrict__ x,
+                                      const __nv_fp8_storage_t* __restrict__ w,
+                                      const float* __restrict__ row_scale, int64_t batch_rows,
+                                      int64_t in_cols, int64_t out_rows, bool use_vec16) {}
 
 }  // namespace
 
