@@ -129,31 +129,36 @@ __global__ void gemm_fp8_batch_kernel(__nv_bfloat16* __restrict__ y,
 
     const int64_t out_row =
         (static_cast<int64_t>(blockIdx.x) * kWarpsPerBlock) + static_cast<int64_t>(warp_id);
-    
+
     const int64_t batch_start = static_cast<int64_t>(blockIdx.y) * kBatchTile;
     const int64_t remaining_batch = batch_rows - batch_start;
-    const int batch_chunk = static_cast<int>((remaining_batch < kBatchTile) ? remaining_batch : kBatchTile);
-    
-    const __nv_fp8_storage_t* weight_row = (out_row < out_rows) ? (w + (out_row * in_cols)) : nullptr;
-    
+    const int batch_chunk =
+        static_cast<int>((remaining_batch < kBatchTile) ? remaining_batch : kBatchTile);
+
+    const __nv_fp8_storage_t* weight_row =
+        (out_row < out_rows) ? (w + (out_row * in_cols)) : nullptr;
+
     float partial_dots[kBatchTile];
     for (int r = 0; r < kBatchTile; ++r) {
         partial_dots[r] = 0.0f;
     }
-    
+
     for (int64_t col_start = 0; col_start < in_cols; col_start += kInTileBatched) {
         const int64_t remaining_cols = in_cols - col_start;
-        const int64_t chunk_width = (remaining_cols < kInTileBatched) ? remaining_cols : kInTileBatched;
+        const int64_t chunk_width =
+            (remaining_cols < kInTileBatched) ? remaining_cols : kInTileBatched;
         const int64_t total_tile_elems = static_cast<int64_t>(batch_chunk) * chunk_width;
-        
-        for (int64_t flat_idx = threadIdx.x; flat_idx < total_tile_elems; flat_idx += kThreadsPerBlock) {
+
+        for (int64_t flat_idx = threadIdx.x; flat_idx < total_tile_elems;
+             flat_idx += kThreadsPerBlock) {
             const int local_batch = static_cast<int>(flat_idx / chunk_width);
             const int64_t col_offset = flat_idx % chunk_width;
-            const int64_t global_x_idx = ((batch_start + local_batch) * in_cols) + col_start + col_offset;
-            
+            const int64_t global_x_idx =
+                ((batch_start + local_batch) * in_cols) + col_start + col_offset;
+
             smem_x[local_batch][col_offset] = __bfloat162float(x[global_x_idx]);
         }
-        
+
         __syncthreads();
     }
 }
