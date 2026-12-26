@@ -62,6 +62,7 @@ __global__ void gemm_fp8_kernel(__nv_bfloat16* __restrict__ y, const __nv_bfloat
              col_offset += kThreadsPerBlock) {
             smem_x[col_offset] = __bfloat162float(x[col_start + col_offset]);
         }
+        
         __syncthreads();
 
         if (out_row < out_rows) {
