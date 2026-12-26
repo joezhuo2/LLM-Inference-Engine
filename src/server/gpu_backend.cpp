@@ -16,6 +16,7 @@
 #include "engine/runtime/decode_graphs.h"
 #include "engine/runtime/device_buffer.h"
 #include "engine/runtime/kv_cache.h"
+#include "engine/runtime/op_timer.h"
 #include "engine/runtime/paged_runner.h"
 #include "engine/runtime/sampler.h"
 #include "engine/runtime/serve.h"
@@ -76,7 +77,9 @@ public:
                   o.max_batch, config_.max_context, stream_.stream),
           sampler_(o.max_batch),
           next_(size_t(o.max_batch) * sizeof(int32_t)),
-          token_budget_(o.token_budget) {
+          token_budget_(o.token_budget),
+          layer_times_(o.layer_times),
+          timer_(stream_.stream) {
         if (!o.graphs) return;
         const auto start = Clock::now();
         const auto buckets = decode_graph_buckets(o.max_batch, o.graph_steps);
@@ -90,9 +93,11 @@ public:
 
     StepResult step() override {
         std::vector<StepTrace> trace;
+        const bool timed = layer_times_ > 0 && steps_++ % layer_times_ == 0;
         StepResult result;
-        result.finished = serve_step(scheduler_, runner_, sampler_, next_, nullptr,
-                                     graphs_ ? &*graphs_ : nullptr, &trace, token_budget_);
+        result.finished =
+            serve_step(scheduler_, runner_, sampler_, next_, nullptr, graphs_ ? &*graphs_ : nullptr,
+                       &trace, token_budget_, timed ? &timer_ : nullptr);
         result.trace = std::move(trace.back());
         return result;
     }
@@ -107,6 +112,9 @@ private:
     DeviceBuffer next_;
     std::optional<DecodeGraphs> graphs_;
     int token_budget_;
+    int layer_times_;
+    int64_t steps_ = 0;
+    OpTimer timer_;
 };
 
 }  // namespace
@@ -119,6 +127,8 @@ std::unique_ptr<Backend> make_gpu_backend(const DeviceWeights& weights,
     if (options.graph_steps < 1 || (options.graph_steps & (options.graph_steps - 1)) != 0)
         throw std::invalid_argument("serve: --graph-steps must be a power of two");
     if (options.speculate < 0) throw std::invalid_argument("serve: --speculate must be at least 0");
+    if (options.layer_times < 0)
+        throw std::invalid_argument("serve: --layer-times must be at least 0");
     return std::make_unique<GpuBackend>(weights, options);
 }
 

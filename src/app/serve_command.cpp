@@ -45,6 +45,7 @@ struct Options {
     int speculate = 0;
     bool speculate_adaptive = false;
     bool no_prefix_cache = false;
+    int layer_times = 0;
     double gpu_memory_utilization = 0.0;
     DType kv_dtype = DType::BF16;
     std::vector<std::string> cors_origins = server::kDefaultCorsOrigins;
@@ -88,7 +89,9 @@ server::HttpOptions http_options(const Options& o, const ModelConfig& config,
         {"token_budget", token_budget_or_default(o.token_budget, o.max_batch)},
         {"speculate", o.speculate},
         {"speculate_adaptive", o.speculate_adaptive},
-        {"prefix_cache", !o.no_prefix_cache}};
+        {"prefix_cache", !o.no_prefix_cache},
+        {"layer_times", o.layer_times},
+        {"layers", config.layers}};
     return {.cors_origins = o.cors_origins,
             .allowed_hosts = allowed_hosts(o),
             .defaults = o.defaults,
@@ -125,7 +128,8 @@ void run(const Options& o) {
             .prefix_cache = !o.no_prefix_cache,
             .gpu_memory_utilization = o.gpu_memory_utilization,
             .free_at_start = free_at_start,
-            .kv_dtype = o.kv_dtype});
+            .kv_dtype = o.kv_dtype,
+            .layer_times = o.layer_times});
     std::fprintf(stderr, "built the KV cache, runner and graphs in %.2f s\n",
                  Seconds(Clock::now() - loaded).count());
     server::ServingLoop loop(
@@ -214,6 +218,13 @@ void add_serve_command(CLI::App& app) {
                   "Turn off prefix caching: by default a request whose prompt starts with whole "
                   "blocks of tokens that are still in the KV cache reuses their keys and values "
                   "and prefills only the rest; the output does not change");
+    cmd->add_option("--layer-times", opts->layer_times,
+                    "Time every kernel of every layer on the GPU in one step out of this many and "
+                    "send the times with that step on /v1/steps, for the dashboard's X-ray; a "
+                    "timed step launches its kernels one by one instead of as a CUDA Graph; 0 is "
+                    "off")
+        ->capture_default_str()
+        ->check(CLI::NonNegativeNumber);
     cmd->add_option("--gpu-memory-utilization", opts->gpu_memory_utilization,
                     "Share of the GPU's total memory this process may use, as in vLLM: the KV "
                     "cache gets the share minus what the process already holds after loading "

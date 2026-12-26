@@ -18,6 +18,8 @@ struct CUevent_st;
 
 namespace engine {
 
+class OpTimer;
+
 struct AttentionPlan {
     int64_t splits = 1;
     bool grouped = false;
@@ -40,6 +42,8 @@ public:
     Tensor logits(int64_t rows);
 
     AttentionPlan attention_plan(std::span<const int32_t> decode_context_lens) const;
+
+    void time_ops(OpTimer* timer) { timer_ = timer; }
 
     void set_flash_prefill(bool on);
     bool flash_prefill() const { return flash_prefill_; }
@@ -64,6 +68,7 @@ private:
     int64_t chunks_ = 0;
     int64_t decode_rows_ = 0;
     bool flash_prefill_ = true;
+    OpTimer* timer_ = nullptr;
     Stream stream_;
     DeviceBuffer workspace_;
     Blas blas_;

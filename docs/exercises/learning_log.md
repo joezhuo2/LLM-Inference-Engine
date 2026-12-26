@@ -2880,3 +2880,11 @@
 - **A/A test** => 
 - **saturation point of a server** => 
 - **noise floor of a benchmark** => 
+
+## The X-ray (Branch 183)
+
+- **CUDA event** => 
+- **cudaEventElapsedTime** => 
+- **observer effect of a measurement** => 
+- **correlation ID in a profiler capture** => 
+- **ray casting for picking** => 

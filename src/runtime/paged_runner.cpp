@@ -20,6 +20,7 @@
 #include "engine/kernels/swiglu.h"
 #include "engine/kernels/write_kv.h"
 #include "engine/runtime/nvtx.h"
+#include "engine/runtime/op_timer.h"
 #include "engine/runtime/qk_norm.h"
 #include "kernels/cuda_check.h"
 
@@ -204,25 +205,31 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
     const KvScales scales = cache_->scales();
     const Tensor scratch(scratch_.data(), DType::F32, {d, c.heads, splits, c.head_dim + 2});
 
-    ranged("embedding", [&] { fast::embedding(x, input_ids, weights_.embed, stream_); });
+    const auto timed = [this](const char* name, auto&& body) {
+        ranged(name, body);
+        if (timer_) timer_->mark(name);
+    };
+    if (timer_) timer_->start();
+
+    timed("embedding", [&] { fast::embedding(x, input_ids, weights_.embed, stream_); });
     for (int i = 0; i < c.layers; ++i) {
         char name[24];
         std::snprintf(name, sizeof name, "layer %d", i);
         const NvtxRange layer_range(name);
         const LayerWeights& w = weights_.layers[size_t(i)];
-        if (i == 0) ranged("norm1", [&] { naive::rmsnorm(norm, x, w.ln1, eps, stream_); });
-        ranged("qkv", [&] { gemm(blas_, qkv, norm, w.wqkv, w.bqkv); });
-        if (c.qk_norm) ranged("qk_norm", [&] { normalize_qk(qkv, w, c, attn, proj, stream_); });
-        ranged("rope", [&] {
+        if (i == 0) timed("norm1", [&] { naive::rmsnorm(norm, x, w.ln1, eps, stream_); });
+        timed("qkv", [&] { gemm(blas_, qkv, norm, w.wqkv, w.bqkv); });
+        if (c.qk_norm) timed("qk_norm", [&] { normalize_qk(qkv, w, c, attn, proj, stream_); });
+        timed("rope", [&] {
             fast::rope(qkv, positions, c.heads, c.kv_heads, float(c.rope_theta), stream_);
         });
-        ranged("write_kv", [&] {
+        timed("write_kv", [&] {
             if (fp8)
                 write_kv_fp8(cache_->k(i), cache_->v(i), qkv, slots, scales.k, scales.v, stream_);
             else
                 write_kv(cache_->k(i), cache_->v(i), qkv, slots, stream_);
         });
-        ranged("attention", [&] {
+        timed("attention", [&] {
             if (fp8)
                 paged_attention_decode_fp8(decode_attn, decode_qkv, cache_->k(i), cache_->v(i),
                                            decode_tables, decode_lens, scales.k, scales.v, stream_);
@@ -239,21 +246,21 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
                 flash_attention_prefill(attn, qkv, cache_->k(i), cache_->v(i), chunk_tables,
                                         chunk_starts, cached_lens, stream_);
         });
-        ranged("o_proj", [&] { gemm(blas_, proj, attn, w.wo); });
-        ranged("add1_norm2", [&] { fast::add_rmsnorm(x, norm, x, proj, w.ln2, eps, stream_); });
+        timed("o_proj", [&] { gemm(blas_, proj, attn, w.wo); });
+        timed("add1_norm2", [&] { fast::add_rmsnorm(x, norm, x, proj, w.ln2, eps, stream_); });
         if (c.experts > 0) {
-            ranged("experts", [&] { expert_mlp_.forward(proj, norm, w, blas_, stream_); });
+            timed("experts", [&] { expert_mlp_.forward(proj, norm, w, blas_, stream_); });
         } else {
-            ranged("gate_up", [&] { gemm(blas_, gate_up, norm, w.wgu); });
-            ranged("swiglu", [&] { fast::swiglu(act, gate_up, stream_); });
-            ranged("down", [&] { gemm(blas_, proj, act, w.wdown); });
+            timed("gate_up", [&] { gemm(blas_, gate_up, norm, w.wgu); });
+            timed("swiglu", [&] { fast::swiglu(act, gate_up, stream_); });
+            timed("down", [&] { gemm(blas_, proj, act, w.wdown); });
         }
         if (i + 1 < c.layers) {
             const Tensor& next_ln1 = weights_.layers[size_t(i) + 1].ln1;
-            ranged("add2_norm1",
-                   [&] { fast::add_rmsnorm(x, norm, x, proj, next_ln1, eps, stream_); });
+            timed("add2_norm1",
+                  [&] { fast::add_rmsnorm(x, norm, x, proj, next_ln1, eps, stream_); });
         } else {
-            ranged("add2", [&] { naive::add(x, x, proj, stream_); });
+            timed("add2", [&] { naive::add(x, x, proj, stream_); });
         }
     }
 
@@ -271,10 +278,10 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
         last = Tensor(attn_.data(), DType::BF16, {s, c.hidden});
     }
     const Tensor last_norm(norm_.data(), DType::BF16, {s, c.hidden});
-    ranged("final_norm",
-           [&] { naive::rmsnorm(last_norm, last, weights_.final_norm, eps, stream_); });
+    timed("final_norm",
+          [&] { naive::rmsnorm(last_norm, last, weights_.final_norm, eps, stream_); });
     const Tensor out = logits(s);
-    ranged("lm_head", [&] { gemm(blas_, out, last_norm, weights_.lm_head); });
+    timed("lm_head", [&] { gemm(blas_, out, last_norm, weights_.lm_head); });
     return out;
 }
 
