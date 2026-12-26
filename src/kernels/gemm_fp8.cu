@@ -104,6 +104,9 @@ __global__ void gemm_fp8_kernel(__nv_bfloat16* __restrict__ y, const __nv_bfloat
         }
 
         __syncthreads();
+    if (out_row < out_rows) {
+        const float row_dot_sum = fast::warpReduceSum(partial_dot);
+        }
     }
 }
 
