@@ -354,22 +354,23 @@ def chat_source(path, model):
     return cw.load(path), cw.encoders(model)
 
 
-def test_chat(server, seed):
+def chat_rate(server, rate, count, seed, warm_seed):
     pairs, (encode_prompt, encode_answer) = chat_source(server.args.chat_data, server.args.model)
-    out = {}
-    for i, rate in enumerate(CHAT_RATES):
-        requests = cw.make_workload(pairs, encode_prompt, encode_answer,
-                                    24 if QUICK else CHAT_SECONDS * rate, rate, seed * 100 + i)
-        warm(server.base, seed * 100 + 50 + i)
-        _, preempt_before = running_and_preempted(server.system, server.base)
-        with PowerSampler() as power:
-            metrics = asyncio.run(drive(server.base, requests))
-        _, preempt_after = running_and_preempted(server.system, server.base)
-        s = summary_of(metrics)
-        s.update(slo_fields(metrics, s["wall_s"]), preemptions=preempt_after - preempt_before,
-                 gpu_power_w=power.median())
-        out[str(rate)] = s
-    return out
+    requests = cw.make_workload(pairs, encode_prompt, encode_answer, count, rate, seed)
+    warm(server.base, warm_seed)
+    _, preempt_before = running_and_preempted(server.system, server.base)
+    with PowerSampler() as power:
+        metrics = asyncio.run(drive(server.base, requests))
+    _, preempt_after = running_and_preempted(server.system, server.base)
+    s = summary_of(metrics)
+    s.update(slo_fields(metrics, s["wall_s"]), preemptions=preempt_after - preempt_before,
+             gpu_power_w=power.median())
+    return s
+
+
+def test_chat(server, seed):
+    return {str(rate): chat_rate(server, rate, 24 if QUICK else CHAT_SECONDS * rate, seed * 100 + i, seed * 100 + 50 + i)
+            for i, rate in enumerate(CHAT_RATES)}
 
 
 def test_long_prompt(server, seed):

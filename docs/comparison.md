@@ -16,7 +16,7 @@ cmake --preset release && cmake --build --preset release
 - **One at a time the engine keeps up.** At concurrency 1 and 4 it is slightly ahead of both (137 and 495 tokens/s against 130 and 489 for vLLM); on a 2,040-token prompt it is 11% behind vLLM (217 against 196 ms).
 - **With many requests it falls behind, by less than before.** At 16 in flight vLLM and SGLang produce 7% and 4% more tokens per second; at 64 they produce 26% and 16% more (3,981 and 3,659 against 3,157). On 2026-12-18, before the grouped decode attention kernel (#94), those gaps were 18% and 15% at 16 and 53% and 45% at 64. The engine still takes 9.5 ms per token at 16 against about 8.0. In-process a 64-row step is now 76% matrix multiplies that run close to the time it takes to read the weights (`results.md`, "Batch size past 16"), so what is left is mostly host time per step; it was not isolated.
 - **Under live load the engine answers first but streams slower.** It has the lowest median time to first token at every rate of test 2 (32 to 47 ms against 43 to 57 for vLLM), and the highest time per token at every rate but 2 requests/s, which at 8 requests/s is 17 ms against 10 for vLLM and 11 for SGLang. With the target at 15 ms per token, 30% of its requests meet it there; nearly all of vLLM's and SGLang's do.
-- **On real chat traffic that gap costs the most.** Answers of about 320 tokens keep many requests running at once. The engine keeps 90% of requests inside the target up to 2 requests/s, vLLM and SGLang up to 10, the highest rate tried. At a rented GPU's price, a million output tokens inside the target cost $0.047 on the engine and $0.010 on the other two.
+- **On real chat traffic that gap costs the most.** Answers of about 320 tokens keep many requests running at once. The engine keeps 90% of requests inside the target up to 2 requests/s, vLLM and SGLang up to 10, the highest rate tried here. A later run puts vLLM's limit there: at 12 only 39% of its requests stay inside. At a rented GPU's price, a million output tokens inside the target cost $0.047 on the engine and $0.010 on the other two.
 - **Its prefix cache is the fastest of the three** on a shared 1,024-token system prompt: 21 ms to the first token against 30 for vLLM and 42 for SGLang. With the cache off the three are close (116 against 115 and 121 ms).
 - **Chunked prefill, now the default, fixes the stall and not the time per token.** When a long prompt arrives, the longest wait between two tokens falls from 199 to 59 ms. Time per token under load falls by only about 6% at 8 requests/s, so most of the distance to vLLM is in the time of each step, not in prefill stalls.
 - **At the same memory share it serves the slowest**: 686 tokens/s on 192 long requests at once, against 843 and 1,175.
@@ -216,9 +216,43 @@ Measured 2026-12-21T13:56:37Z at commit 05c1f81d on NVIDIA GeForce RTX 5060 Lapt
 
 Reading it. ShareGPT's answers are long (about 320 tokens against 136 in test 2), so requests overlap more, and that is where the engine's slower time per token hurts. It feeds itself: a slower step keeps each request longer, which makes the next batch larger and the step slower still. At 4 requests/s the engine streams at 26 ms per token where vLLM needs 8.9, which works out to about 33 requests running at once against 11 (calculated: rate x tokens x time per token). From 6 requests/s up the engine cannot keep up at all: it tops out near 1,640 tokens/s, and at 8 and 10 requests/s the median first token waits 8 and 14 seconds. Its GPU power falls from 60 to 48 W at the same time, so the chip is not working at its limit; with attention cut by the grouped kernel (#94), host time per step is the likely reason, but it was not isolated. At 1 request/s the engine met the target for every request in all three runs; at 2 its median is 97%, with 70 to 100% between runs.
 
-Inside the target the engine makes 592 tokens/s, so a million tokens cost 4.8 times what they cost on vLLM and SGLang. Without a target, at its full 1,636 tokens/s, they would cost $0.017 (calculated), 1.7 times their price. The gap is a latency gap first. Their throughput is a floor and their cost a ceiling, since 10 requests/s was the highest rate tried and both still met the target there.
+Inside the target the engine makes 592 tokens/s, so a million tokens cost 4.8 times what they cost on vLLM and SGLang. Without a target, at its full 1,636 tokens/s, they would cost $0.017 (calculated), 1.7 times their price. The gap is a latency gap first. For SGLang the throughput is a floor and the cost a ceiling, since 10 requests/s was the highest rate tried and it still met the target there; for vLLM the next section finds the limit.
 
 The prices are inputs, not measurements: `scripts/compare.py report --gpu-hour USD --kwh USD`. The defaults are $0.10 per GPU hour, the lowest [Vast.ai offer for a desktop RTX 5060](https://gpueconomy.com/providers/vast-ai) on 2026-12-09 (nobody rents out the laptop version, and the desktop card has a higher power limit), and $0.1817 per kWh, the [average US residential price](https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_a) in September 2026. The electricity column is the GPU alone, from the median of one `nvidia-smi` power reading per second during the run; the rest of the laptop is not in it. The rates step by 1 to 2 requests per second, so the true limit of a system lies between its rate and the next one.
+
+### Where vLLM stops
+
+One run on 2026-12-26 with the same client, limits and target, 60 seconds per rate (`load_check.py vllm --rates 10,12,14,16,18,20 --seconds 60`, raw numbers in `results/compare/vllm_limit.json`).
+
+| req/s | inside the target | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms | TPOT p99 ms | output tok/s |
+|---|---|---|---|---|---|---|
+| 10 | 98% | 49 | 122 | 11.8 | 15.7 | 2,496 |
+| 12 | 39% | 99 | 1,110 | 15.5 | 19.9 | 3,404 |
+| 14 | 12% | 4,513 | 9,183 | 16.2 | 20.1 | 3,487 |
+| 16 | 6% | 10,396 | 19,748 | 16.6 | 20.4 | 3,552 |
+| 18 | 4% | 10,979 | 25,381 | 16.3 | 21.1 | 3,622 |
+| 20 | 3% | 19,850 | 37,653 | 16.3 | 21.3 | 3,645 |
+
+vLLM's limit is 10 requests/s, with the next rate tried at 12. There its median time per token is 15.5 ms, just over the 15 ms target. From 14 up requests arrive faster than it finishes them, so the median first token waits 4.5 seconds or more while throughput levels off near 3,600 tokens/s. This is one run, not the median of three as in the table above.
+
+## The quick check after a change
+
+`compare.py` takes hours. To see whether a change helps under real chat traffic, `scripts/load_check.py` replays ShareGPT at 2, 4, 6 and 8 requests/s for 45 seconds each against two engine builds and prints one table with before and after. It uses the client, limits and target of test 8, sends both builds the same requests, and swaps which build goes first at every rate.
+
+```bash
+~/.venvs/llmie-vllm/bin/python scripts/load_check.py before=../main/build/release/bin/engine after=build/release/bin/engine
+```
+
+It took 8.7 minutes on 2026-12-26 with the same binary on both sides, which shows how far two equal builds land apart (`results/compare/load_check_noise.json`):
+
+| req/s | inside the target | TTFT p50 ms | TTFT p99 ms | TPOT p50 ms | TPOT p99 ms | output tok/s | GPU W |
+|---|---|---|---|---|---|---|---|
+| 2 | 100% → 100% | 26 → 25 (-5%) | 106 → 104 (-2%) | 12.0 → 12.1 (+1%) | 14.5 → 13.6 (-6%) | 591 → 597 (+1%) | 60 → 60 (+0%) |
+| 4 | 19% → 22% | 35 → 32 (-9%) | 121 → 116 (-4%) | 19.2 → 18.0 (-6%) | 21.6 → 21.7 (+1%) | 984 → 986 (+0%) | 59 → 59 (+0%) |
+| 6 | 7% → 7% | 44 → 44 (+0%) | 276 → 271 (-2%) | 23.0 → 22.7 (-1%) | 26.4 → 26.2 (-1%) | 1,631 → 1,637 (+0%) | 59 → 59 (+0%) |
+| 8 | 4% → 4% | 120 → 99 (-18%) | 4,928 → 4,460 (-9%) | 24.7 → 23.8 (-4%) | 27.9 → 26.9 (-4%) | 1,993 → 2,012 (+1%) | 56 → 57 (+2%) |
+
+A change is worth believing when it moves a number by more than that. The time to first token at 8 requests/s is the least reliable, because the engine is past its limit there and a queue builds up. Numbers for `results.md` still come from `compare.py`, three runs each.
 
 ## Whole prompts against chunks
 

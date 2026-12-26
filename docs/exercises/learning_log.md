@@ -2874,3 +2874,9 @@
 ### An engine as a drawing
 
 - **Babbage's store and mill** => 
+
+## A quick load check (Branch 182)
+
+- **A/A test** => 
+- **saturation point of a server** => 
+- **noise floor of a benchmark** => 
