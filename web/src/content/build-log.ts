@@ -603,7 +603,7 @@ export const milestones: Milestone[] = [
   {
     id: "M7",
     name: "toward production",
-    dates: "Dec 12 to 21",
+    dates: "Dec 12 to 25",
     goal: "Put the engine next to the servers people use, run a model it was not written around, and close the gaps both show.",
     entries: [
       {
@@ -706,7 +706,7 @@ export const milestones: Milestone[] = [
         prs: [257],
         branch: "loader/gguf",
         title: "Opening a 304 GB model on a laptop",
-        text: "DeepSeek V4.1 Flash is a mixture of experts: 384 small MLPs per layer, of which a token uses six. Compressed to about 2 bits it is still 304 GB in seven files, about ten times the laptop's memory. The engine cannot run it yet, but it can now open it: the files are mapped rather than read, so a weight only leaves the disk when something touches it. The loader reads the model's shape and its tokenizer out of the files themselves, and writes prompts the way DeepSeek's own template does. Next come kernels for the compressed weights, then experts streamed from disk.",
+        text: "DeepSeek V4.1 Flash is a mixture of experts: 384 small MLPs per layer, of which a token uses six. Compressed to about 2 bits it is still 304 GB in seven files, about ten times the laptop's memory. The engine cannot run it yet, but it can now open it: the files are mapped rather than read, so a weight only leaves the disk when something touches it. The loader reads the model's shape and its tokenizer out of the files themselves, and writes prompts the way DeepSeek's own template does. Kernels for the compressed weights and experts streamed from disk would come next, but this work has been on hold since Dec 26. Running the model is still planned, just for fun and not any time soon.",
         metric: { kind: "value", value: "1,043 / 1,043", label: "tensors found where llama.cpp's own reader finds them" },
       },
       {
@@ -722,7 +722,7 @@ export const milestones: Milestone[] = [
         prs: [259],
         branch: "bench/llamacpp-v41",
         title: "A 304 GB model at one token per second",
-        text: "Before writing a runner for DeepSeek V4.1 Flash, llama.cpp sets the bar on the same laptop: about one token per second, with most experts read from disk as they are needed. A 1 GB cache of experts on the GPU makes the difference; without it the speed is 0.15 tokens per second. The tokens it picks for five fixed prompts are saved, so the engine's own runner can be checked against them.",
+        text: "Before writing a runner for DeepSeek V4.1 Flash, llama.cpp sets the bar on the same laptop: about one token per second, with most experts read from disk as they are needed. A 1 GB cache of experts on the GPU makes the difference; without it the speed is 0.15 tokens per second. The tokens it picks for five fixed prompts are saved, so the engine's own runner can be checked against them. That runner has been on hold since Dec 26: still planned, but not any time soon.",
         metric: { kind: "value", value: "1.0 tok/s", label: "llama.cpp on DeepSeek V4.1 Flash, 8 GB GPU, short prompts" },
       },
       {
@@ -730,7 +730,7 @@ export const milestones: Milestone[] = [
         prs: [267],
         branch: "tests/llamacpp-layers",
         title: "Checking every layer against llama.cpp",
-        text: `A wrong answer at the end of a model does not say where it went wrong. A small program now runs llama.cpp once and saves what comes out of every layer, and a test compares the engine with it after each of TinyLlama's ${layersScene.layers} layers. DeepSeek V4.1 Flash has no runner yet, so its check is prepared: a ${layersScene.tinyKb} KB model with random weights and the same architecture, saved with its layers from llama.cpp. It is small enough to keep in the repository, and the automatic checks on GitHub read it on every change.`,
+        text: `A wrong answer at the end of a model does not say where it went wrong. A small program now runs llama.cpp once and saves what comes out of every layer, and a test compares the engine with it after each of TinyLlama's ${layersScene.layers} layers. DeepSeek V4.1 Flash has no runner yet, and work on one has been on hold since Dec 26, but its check is prepared: a ${layersScene.tinyKb} KB model with random weights and the same architecture, saved with its layers from llama.cpp. It is small enough to keep in the repository, and the automatic checks on GitHub read it on every change.`,
         metric: { kind: "value", value: `${layersScene.layers} / ${layersScene.layers}`, label: "TinyLlama layers that agree with llama.cpp within the test's limits" },
       },
       {

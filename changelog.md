@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## web/timeline-cleanup
+
+- Part A: the timeline's M7 runs to Dec 25, the date of its newest entry, and the three DeepSeek V4.1 entries say that the work is on hold (#279).
+
 ## web/engine-timeline
 
 - Part A: Next.js goes from 16.4.3 to 16.4.6 and the lint tools' own dependencies move to fixed versions, so `npm audit` reports nothing.
