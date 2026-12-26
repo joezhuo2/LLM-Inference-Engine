@@ -5,6 +5,7 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 ## web/xray
 
 - Part B: `serve --layer-times N` times every kernel of every layer in one step out of N with CUDA events, and that step carries `gpu_us` in `GET /v1/steps`. It is off by default, and a timed step runs without CUDA Graphs.
+- Part B: `scripts/layer_times.py` turns an nsys capture of a serving run into the time of each kernel in each layer, for every step kind and batch size. `scripts/profile_report.py` no longer slows down with the square of the capture's length.
 
 ## bench/quick-load
 

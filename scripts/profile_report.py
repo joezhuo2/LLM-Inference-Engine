@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import argparse
-import bisect
 import csv
 import sqlite3
 import statistics
@@ -63,26 +62,27 @@ def attribute(kernels, ranges):
     by_tid = defaultdict(list)
     for r in ranges:
         by_tid[r[2]].append(r)
-    for tid_ranges in by_tid.values():
-        tid_ranges.sort(key=lambda r: (r[0], -r[1]))
-    starts = {tid: [r[0] for r in rs] for tid, rs in by_tid.items()}
-
+    launched = defaultdict(list)
     for k in kernels:
-        k["op"] = None
-        k["step"] = None
-        k["kind"] = None
-        rs = by_tid.get(k["tid"], [])
-        hi = bisect.bisect_right(starts.get(k["tid"], []), k["launch"])
-        enclosing = [r for r in rs[:hi] if r[1] >= k["launch"]]
-        for r in enclosing:
-            if r[3] in OPS and (k["op"] is None):
-                k["op"] = r[3]
-            if r[3] in STEP_KINDS:
-                k["step"] = (r[0], r[1])
-                k["kind"] = r[3]
-        if k["op"] is None and enclosing:
-            inner = min(enclosing, key=lambda r: r[1] - r[0])
-            k["op"] = inner[3]
+        k.update(op=None, step=None, kind=None, layer=None)
+        launched[k["tid"]].append(k)
+    for tid, ks in launched.items():
+        waiting = sorted(by_tid[tid], key=lambda r: (-r[0], r[1]))
+        open_ranges = []
+        for k in sorted(ks, key=lambda k: k["launch"]):
+            while waiting and waiting[-1][0] <= k["launch"]:
+                open_ranges.append(waiting.pop())
+            open_ranges = [r for r in open_ranges if r[1] >= k["launch"]]
+            for r in open_ranges:
+                if r[3] in OPS and k["op"] is None:
+                    k["op"] = r[3]
+                if r[3].startswith("layer "):
+                    k["layer"] = int(r[3][6:])
+                if r[3] in STEP_KINDS:
+                    k["step"] = (r[0], r[1])
+                    k["kind"] = r[3]
+            if k["op"] is None and open_ranges:
+                k["op"] = min(open_ranges, key=lambda r: r[1] - r[0])[3]
     return kernels
 
 
