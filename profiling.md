@@ -26,6 +26,19 @@ python3 scripts/layer_times.py results/profile/layers.nsys-rep results/profile/l
 
 This profiles the workload the dashboard replays, without `--graphs`, and writes `results/layer_times.json`: the median GPU time of every operation in every layer, by the number of rows in the decode step. The trace of the same run says how many rows each step had.
 
+`engine serve --layer-times N` measures the same thing on a running server, for one step out of N. What it costs, on ShareGPT traffic for 45 seconds per rate, one run on 2026-12-26 (`results/layer_times_overhead.json`, measured with `scripts/load_check.py`):
+
+| req/s | `--layer-times` | TPOT p50 ms | output tok/s |
+|---|---|---|---|
+| 4 | off | 19.4 | 986 |
+| 4 | 50 | 19.4 | 983 |
+| 4 | 1 | 21.9 | 959 |
+| 8 | off | 23.6 | 2,022 |
+| 8 | 50 | 23.9 | 2,010 |
+| 8 | 1 | 26.3 | 1,900 |
+
+One step out of 50 costs no more than two equal builds differ by. Timing every step adds 11 to 13% to the time per token; a timed step also runs without its CUDA Graph.
+
 ## What the report says
 
 - **Launch gaps per forward step.** The span (first kernel start to last kernel end), the busy time (kernels overlapping count once), the idle share and the number of gaps over 5 us. This is the M4 criterion "nsys timeline shows no launch gaps": with CUDA Graphs the idle share and the gap count should fall to near zero.
