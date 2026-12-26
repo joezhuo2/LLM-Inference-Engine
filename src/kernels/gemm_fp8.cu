@@ -160,6 +160,25 @@ __global__ void gemm_fp8_batch_kernel(__nv_bfloat16* __restrict__ y,
         }
 
         __syncthreads();
+
+        if (out_row < out_rows) {
+            if (use_vec16) {
+                const int64_t num_packs = chunk_width / 16;
+                const uint4* weight_packs = reinterpret_cast<const uint4*>(weight_row + col_start);
+
+                for (int64_t pack_idx = lane_id; pack_idx < num_packs;
+                     pack_idx += fast::kWarpSize) {
+                    const uint4 packed_weights = weight_packs[pack_idx];
+
+                    const float4 weights_0 = fp8x4_e4m3_to_float4(packed_weights.x);
+                    const float4 weights_1 = fp8x4_e4m3_to_float4(packed_weights.y);
+                    const float4 weights_2 = fp8x4_e4m3_to_float4(packed_weights.z);
+                    const float4 weights_3 = fp8x4_e4m3_to_float4(packed_weights.w);
+
+                    const int64_t base_col = pack_idx * 16;
+                }
+            }
+        }
     }
 }
 
