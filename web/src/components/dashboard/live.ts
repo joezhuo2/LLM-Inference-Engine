@@ -185,8 +185,12 @@ export class LiveConnection {
 
   private receive(step: TraceStep) {
     const model = this.feed.model;
-    if (model.lastIndex >= 0 && step.index <= model.lastIndex) this.feed.model = new DashModel({ totalBlocks: model.totalBlocks, blockSize: model.blockSize, slots: SLOTS, keepSteps: KEEP_STEPS });
+    if (model.lastIndex >= 0 && step.index <= model.lastIndex) {
+      this.feed.model = new DashModel({ totalBlocks: model.totalBlocks, blockSize: model.blockSize, slots: SLOTS, keepSteps: KEEP_STEPS });
+      this.feed.timed = null;
+    }
     this.feed.model.apply(step);
+    if (step.gpu_us) this.feed.timed = step;
     if (!this.raf) {
       this.raf = requestAnimationFrame(() => {
         this.raf = 0;

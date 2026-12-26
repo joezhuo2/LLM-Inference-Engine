@@ -6,9 +6,9 @@ import { SmoothRange } from "@/components/smooth-range";
 import type { Feed } from "./feed";
 import type { ReplayPlayer } from "./replay-player";
 
-const speeds = ["1x", "2x", "4x"];
+export const fullSpeeds: Record<string, number> = { "1x": 1, "2x": 2, "4x": 4 };
 
-export function Controls({ player, feed }: { player: ReplayPlayer | null; feed: Feed }) {
+export function Controls({ player, feed, speeds = fullSpeeds }: { player: ReplayPlayer | null; feed: Feed; speeds?: Record<string, number> }) {
   const range = useRef<HTMLInputElement>(null);
   const counter = useRef<HTMLSpanElement>(null);
   const dragging = useRef(false);
@@ -59,7 +59,7 @@ export function Controls({ player, feed }: { player: ReplayPlayer | null; feed: 
           ›
         </button>
       </div>
-      <Toggle label="speed" choices={speeds} value={`${player?.speed ?? 1}x`} onChange={(v) => player?.setSpeed(Number(v.replace("x", "")))} />
+      <Toggle label="speed" choices={Object.keys(speeds)} value={Object.keys(speeds).find((k) => speeds[k] === player?.speed) ?? ""} onChange={(v) => player?.setSpeed(speeds[v])} />
       <SmoothRange
         ref={range}
         min={0}

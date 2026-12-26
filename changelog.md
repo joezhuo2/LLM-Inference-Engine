@@ -7,6 +7,8 @@ Changes are grouped by branch, newest first, in the order the branches merge int
 - Part B: `serve --layer-times N` times every kernel of every layer in one step out of N with CUDA events, and that step carries `gpu_us` in `GET /v1/steps`. It is off by default, and a timed step runs without CUDA Graphs.
 - Part B: `scripts/layer_times.py` turns an nsys capture of a serving run into the time of each kernel in each layer, for every step kind and batch size. `scripts/profile_report.py` no longer slows down with the square of the capture's length.
 - Part B: `results/layer_times.json` holds the kernel times of the workload the dashboard replays, by layer and batch size. Timing one served step in 50 costs nothing measurable, and timing every step adds 11 to 13% to the time per token.
+- Part A: the dashboard opens on a 3D X-ray of the engine: 22 layers of kernels, the batch and the KV pool, driven by the recorded steps or by a running engine. The charts stay as the second view (#270).
+- Part A: a request that joins inside a decode step now owns the KV blocks its prompt took, which the live dashboard used to show as belonging to a request it had not seen.
 
 ## bench/quick-load
 

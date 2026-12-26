@@ -24,7 +24,7 @@ npm run dev
 
 ![The paged KV story: a request's block table pointing into the shared pool](../assets/kernel-story.png)
 
-**`/dashboard`** shows the engine serving requests one scheduler step at a time: metric tiles, a batch timeline, the KV block pool and each request's text. By default it replays a recorded run of 24 chat requests; its live mode connects to `engine serve` on your own machine and adds a chat playground.
+**`/dashboard`** shows the engine serving requests one scheduler step at a time. The X-ray draws it in 3D: the batch moving through the layers, a bar per kernel and layer as tall as its measured GPU time, and the KV blocks filling; click a part for its numbers. The charts view has a batch timeline, the KV block pool and each request's text. By default it replays a recorded run of 24 chat requests; its live mode connects to `engine serve` on your own machine and adds a chat playground.
 
 ![The dashboard replaying the recorded run](../assets/dashboard-replay.png)
 

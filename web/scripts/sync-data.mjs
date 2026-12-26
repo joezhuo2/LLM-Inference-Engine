@@ -159,6 +159,8 @@ mkdirSync(dataDir, { recursive: true });
 const summaries = readSummaries();
 const environment = readEnvironment();
 const traces = syncTraces();
+const layerTimesPath = join(results, "layer_times.json");
+if (existsSync(layerTimesPath)) copyFileSync(layerTimesPath, join(tracesOut, "layer_times.json"));
 const profilingPath = resolve(web, "../profiling.md");
 const profiling = existsSync(profilingPath) ? parseProfiling(readFileSync(profilingPath, "utf8")) : [];
 const resultsPath = resolve(web, "../results.md");
