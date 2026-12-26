@@ -46,7 +46,7 @@ Planned plan_chunked(Scheduler& scheduler, int max_blocks, int token_budget) {
 
 std::vector<Request> serve_step(Scheduler& scheduler, PagedRunner& runner, Sampler& sampler,
                                 DeviceBuffer& next, ServeStats* stats, DecodeGraphs* graphs,
-                                std::vector<StepTrace>* trace, int token_budget) {
+                                std::vector<StepTrace>* trace, int token_budget, OpTimer* timer) {
     const NvtxRange step_range("step");
     const Clock::time_point started = Clock::now();
     const int max_blocks = int(runner.max_blocks());
@@ -63,7 +63,9 @@ std::vector<Request> serve_step(Scheduler& scheduler, PagedRunner& runner, Sampl
 
     Tensor logits;
     ranged(batch.prefill ? "forward_prefill" : "forward_decode", [&] {
-        logits = graphs && graphs->covers(batch) ? graphs->forward(batch) : runner.forward(batch);
+        runner.time_ops(timer);
+        const bool replay = !timer && graphs && graphs->covers(batch);
+        logits = replay ? graphs->forward(batch) : runner.forward(batch);
     });
     const std::vector<SampleRow> rows = sample_rows(step.sampled, scheduler, step.drafts);
     const Tensor ids(next.data(), DType::I32, {batch.num_seqs});
@@ -108,6 +110,7 @@ std::vector<Request> serve_step(Scheduler& scheduler, PagedRunner& runner, Sampl
         record.waiting = scheduler.num_waiting();
         record.running = scheduler.num_running();
         record.free_blocks = scheduler.blocks().num_free();
+        if (timer) record.gpu = timer->read();
     }
     return finished;
 }

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -22,18 +23,23 @@ nlohmann::ordered_json step_json(const StepTrace& step, size_t index, Clock::tim
     nlohmann::ordered_json tokens = nlohmann::ordered_json::array();
     for (size_t j = 0; j < step.seqs.size(); ++j)
         tokens.push_back({{"id", step.tokens[j]}, {"text", texts[j]}});
-    return {{"index", index},
-            {"start_s", seconds_since(start, step.start)},
-            {"end_s", seconds_since(start, step.end)},
-            {"kind", step.prefill ? "prefill" : "decode"},
-            {"seqs", step.seqs},
-            {"tokens", std::move(tokens)},
-            {"finished", step.finished},
-            {"waiting", step.waiting},
-            {"running", step.running},
-            {"free_blocks", step.free_blocks},
-            {"drafted", step.drafted},
-            {"accepted", step.accepted}};
+    nlohmann::ordered_json out = {{"index", index},
+                                  {"start_s", seconds_since(start, step.start)},
+                                  {"end_s", seconds_since(start, step.end)},
+                                  {"kind", step.prefill ? "prefill" : "decode"},
+                                  {"seqs", step.seqs},
+                                  {"tokens", std::move(tokens)},
+                                  {"finished", step.finished},
+                                  {"waiting", step.waiting},
+                                  {"running", step.running},
+                                  {"free_blocks", step.free_blocks},
+                                  {"drafted", step.drafted},
+                                  {"accepted", step.accepted}};
+    for (const OpTimes& op : step.gpu) {
+        nlohmann::ordered_json& us = out["gpu_us"][op.op] = nlohmann::ordered_json::array();
+        for (const double v : op.us) us.push_back(std::round(v * 10.0) / 10.0);
+    }
+    return out;
 }
 
 nlohmann::ordered_json trace_json(nlohmann::ordered_json meta, std::span<const Request> requests,

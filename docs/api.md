@@ -44,6 +44,7 @@ One scheduler step: one forward pass over the batch and one sampled token per se
 | `waiting`, `running` | Queue sizes after the step |
 | `free_blocks` | Free KV cache blocks after the step |
 | `drafted`, `accepted` | With `--speculate`: the guessed tokens the step carried as extra rows, over all its sequences, and how many of them became output. Both are 0 without it |
+| `gpu_us` | Only on the steps `serve --layer-times N` times: the GPU time of each kernel in microseconds, as `{"qkv": [61.2, 60.0, ...], ...}`. Keys are the operations in the order they run; an operation that runs in every layer has one number per layer, `embedding`, `norm1`, `final_norm` and `lm_head` have one in all, and the last layer's `add2_norm1` is a plain add listed as `add2`. Each number is the time between two CUDA events, so it includes the gap before the kernel starts |
 
 A prefill step samples the first output token of each sequence in it. A sequence that appears in a prefill step after it already had decode steps was preempted and is being recomputed; its token continues its output.
 
@@ -104,7 +105,7 @@ build/release/bin/engine bench --model models/tinyllama --prompts scripts/prompt
 build/release/bin/engine serve --model models/tinyllama --graphs
 ```
 
-Listens on `127.0.0.1:8000` once the model is loaded (`--host`, `--port`); `--max-batch` (default 16), `--graphs`, `--graph-steps`, `--token-budget` (default 512: chunked prefill mixed with decode; 0 for whole prompts), `--speculate`, `--speculate-adaptive` and `--no-prefix-cache` are those of `bench`, `--kv-dtype fp8` stores the cached keys and values in one byte each, which doubles the tokens the cache holds and slows prefill (default `bf16`), `--gpu-memory-utilization F` caps the process near a share F of the GPU's memory as vLLM's flag does (the KV cache gets F times the total minus what the process holds after loading the weights; 0, the default, gives it 90% of the memory left), and `--temperature`, `--top-k`, `--top-p` and `--max-tokens` set what a request gets when it does not say. One engine thread runs the scheduler; HTTP worker threads hand it requests and read tokens through queues, so requests join the batch between steps.
+Listens on `127.0.0.1:8000` once the model is loaded (`--host`, `--port`); `--max-batch` (default 16), `--graphs`, `--graph-steps`, `--token-budget` (default 512: chunked prefill mixed with decode; 0 for whole prompts), `--speculate`, `--speculate-adaptive` and `--no-prefix-cache` are those of `bench`, `--kv-dtype fp8` stores the cached keys and values in one byte each, which doubles the tokens the cache holds and slows prefill (default `bf16`), `--layer-times N` times every kernel of every layer in one step out of N and adds `gpu_us` to that step (default 0, off; a timed step launches its kernels one by one, not as a CUDA Graph), `--gpu-memory-utilization F` caps the process near a share F of the GPU's memory as vLLM's flag does (the KV cache gets F times the total minus what the process holds after loading the weights; 0, the default, gives it 90% of the memory left), and `--temperature`, `--top-k`, `--top-p` and `--max-tokens` set what a request gets when it does not say. One engine thread runs the scheduler; HTTP worker threads hand it requests and read tokens through queues, so requests join the batch between steps.
 
 ### `GET /health`
 
@@ -118,7 +119,7 @@ A snapshot; the dashboard polls it about once a second.
 {
   "version": 1,
   "time_s": 512.3,
-  "meta": {"engine_version": "0.1.0", "gpu": "...", "model": "tinyllama", "max_batch": 16, "max_queue": 256, "graphs": true, "graph_steps": 1, "token_budget": 512, "speculate": 0, "speculate_adaptive": false, "prefix_cache": true},
+  "meta": {"engine_version": "0.1.0", "gpu": "...", "model": "tinyllama", "max_batch": 16, "max_queue": 256, "graphs": true, "graph_steps": 1, "token_budget": 512, "speculate": 0, "speculate_adaptive": false, "prefix_cache": true, "layer_times": 0, "layers": 22},
   "requests": {"waiting": 2, "running": 9, "finished_total": 341, "cancelled_total": 5, "rejected_total": 0, "preemptions_total": 3},
   "kv": {"blocks_total": 12915, "blocks_free": 11020, "block_size": 16},
   "tokens": {"output_total": 48211, "output_per_s": 812.4, "drafted_total": 0, "draft_accepted_total": 0, "prefill_total": 61203, "cached_total": 20480, "prefix_hit_rate": 0.3346},
@@ -136,7 +137,7 @@ A request whose `Accept` header names `text/plain` or `application/openmetrics-t
 
 ### `GET /v1/steps` (Server-Sent Events)
 
-One `event: step` per scheduler step, `data:` holding a step object exactly as above (with `start_s`, `end_s` from server start). The dashboard's batch timeline reads this stream, the same way replay mode reads `steps` of a trace. A client that falls behind may miss steps; `index` shows the gap. Each subscriber has a queue of 256 steps that drops its oldest entry, so a slow client never holds up the engine; one that stops reading long enough for a socket write to time out (5 s) is disconnected. While no step arrives the server sends a `: keepalive` comment every second, which SSE clients ignore. Every running sequence is in every decode step; a sequence that disappears from the decode steps without being in `finished` was preempted or cancelled.
+One `event: step` per scheduler step, `data:` holding a step object exactly as above (with `start_s`, `end_s` from server start). The dashboard's X-ray and batch timeline read this stream, the same way replay mode reads `steps` of a trace. A client that falls behind may miss steps; `index` shows the gap. Each subscriber has a queue of 256 steps that drops its oldest entry, so a slow client never holds up the engine; one that stops reading long enough for a socket write to time out (5 s) is disconnected. While no step arrives the server sends a `: keepalive` comment every second, which SSE clients ignore. Every running sequence is in every decode step; a sequence that disappears from the decode steps without being in `finished` was preempted or cancelled.
 
 ### `POST /v1/chat/completions`
 

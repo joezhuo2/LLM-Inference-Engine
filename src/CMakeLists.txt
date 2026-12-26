@@ -98,6 +98,7 @@ if(ENGINE_CUDA)
     runtime/generate.cpp
     runtime/kv_cache.cpp
     runtime/model_runner.cpp
+    runtime/op_timer.cpp
     runtime/paged_runner.cpp
     runtime/pinned_buffer.cpp
     runtime/qk_norm.cpp

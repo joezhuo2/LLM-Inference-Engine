@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -15,6 +16,7 @@
 #include "engine/runtime/generate.h"
 #include "engine/runtime/kv_cache.h"
 #include "engine/runtime/model_runner.h"
+#include "engine/runtime/op_timer.h"
 #include "engine/runtime/paged_runner.h"
 #include "engine/runtime/sampler.h"
 #include "engine/runtime/serve.h"
@@ -238,6 +240,62 @@ TEST_F(ServeTest, AStepTraceRebuildsEveryOutputThroughPreemption) {
     EXPECT_TRUE(trace.front().prefill);
     EXPECT_EQ(trace.back().waiting + trace.back().running, 0);
     EXPECT_EQ(trace.back().free_blocks, free_at_start);
+}
+
+TEST_F(ServeTest, ATimedStepReportsEveryLayerAndKeepsTheOutput) {
+    const auto serve_all = [&](bool timed) {
+        KvCache cache(w().config, 256, kBlockSize);
+        PagedRunner runner(w().config, w().weights, cache, kContext, 4, kContext, stream);
+        engine::DecodeGraphs graphs(runner, {1, 2, 4});
+        Scheduler scheduler(SchedulerConfig{.num_blocks = 256,
+                                            .block_size = kBlockSize,
+                                            .max_batch = 4,
+                                            .max_prefill_tokens = kContext,
+                                            .max_context = kContext});
+        Sampler sampler(4);
+        for (int i = 0; i < 4; ++i)
+            scheduler.submit(Request{
+                .id = i, .prompt = prompts[size_t(i)], .max_new_tokens = 8, .params = {0.0f, 0}});
+        engine::DeviceBuffer next(4 * sizeof(int32_t));
+        engine::OpTimer timer(stream);
+        std::vector<engine::StepTrace> trace;
+        while (scheduler.num_waiting() + scheduler.num_running() > 0)
+            engine::serve_step(scheduler, runner, sampler, next, nullptr, &graphs, &trace, 0,
+                               timed && trace.size() % 2 == 0 ? &timer : nullptr);
+        return trace;
+    };
+    const auto plain = serve_all(false);
+    const auto timed = serve_all(true);
+    ASSERT_EQ(timed.size(), plain.size());
+    const auto layers = size_t(w().config.layers);
+    for (size_t i = 0; i < timed.size(); ++i) {
+        SCOPED_TRACE("step " + std::to_string(i));
+        EXPECT_EQ(timed[i].tokens, plain[i].tokens);
+        EXPECT_TRUE(plain[i].gpu.empty());
+        if (i % 2 == 1) {
+            EXPECT_TRUE(timed[i].gpu.empty());
+            continue;
+        }
+        std::map<std::string, size_t> counts;
+        double total_us = 0.0;
+        for (const engine::OpTimes& op : timed[i].gpu) {
+            counts[op.op] = op.us.size();
+            for (const double us : op.us) {
+                EXPECT_GE(us, 0.0) << op.op;
+                total_us += us;
+            }
+        }
+        for (const char* op : {"qkv", "rope", "write_kv", "attention", "o_proj", "add1_norm2",
+                               "gate_up", "swiglu", "down"})
+            EXPECT_EQ(counts[op], layers) << op;
+        for (const char* op : {"embedding", "norm1", "add2", "final_norm", "lm_head"})
+            EXPECT_EQ(counts[op], 1u) << op;
+        EXPECT_EQ(counts["add2_norm1"], layers - 1);
+        const double step_us =
+            std::chrono::duration<double, std::micro>(timed[i].end - timed[i].start).count();
+        EXPECT_GT(total_us, 0.0);
+        EXPECT_LT(total_us, step_us);
+    }
 }
 
 TEST_F(ServeTest, DecodeGraphsKeepTheGreedyOutputsOfEveryRequest) {

@@ -138,3 +138,12 @@ TEST(StepJson, RejectsAStepWithoutOneTextPerSequence) {
     const std::vector<std::string> texts = {"a"};
     EXPECT_THROW(step_json(s, 0, kStart, texts), std::invalid_argument);
 }
+
+TEST(Trace, OnlyATimedStepCarriesGpuTimes) {
+    StepTrace s = step(0, 1, false, {1}, {10});
+    const std::vector<std::string> texts = {"a"};
+    EXPECT_FALSE(step_json(s, 0, kStart, texts).contains("gpu_us"));
+    s.gpu = {{"qkv", {61.24, 60.0}}, {"lm_head", {410.06}}};
+    const auto j = step_json(s, 0, kStart, texts)["gpu_us"];
+    EXPECT_EQ(j.dump(), R"({"qkv":[61.2,60.0],"lm_head":[410.1]})");
+}

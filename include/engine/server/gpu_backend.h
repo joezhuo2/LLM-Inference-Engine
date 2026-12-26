@@ -22,6 +22,7 @@ struct GpuBackendOptions {
     double gpu_memory_utilization = 0.0;
     size_t free_at_start = 0;
     DType kv_dtype = DType::BF16;
+    int layer_times = 0;
 };
 
 std::unique_ptr<Backend> make_gpu_backend(const DeviceWeights& weights,

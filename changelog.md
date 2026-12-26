@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## web/xray
+
+- Part B: `serve --layer-times N` times every kernel of every layer in one step out of N with CUDA events, and that step carries `gpu_us` in `GET /v1/steps`. It is off by default, and a timed step runs without CUDA Graphs.
+
 ## bench/quick-load
 
 - Part B: `scripts/load_check.py` replays ShareGPT at 2, 4, 6 and 8 requests/s against two builds in under 10 minutes and prints a before and after table (#274).

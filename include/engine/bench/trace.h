@@ -11,6 +11,11 @@
 
 namespace engine {
 
+struct OpTimes {
+    std::string op{};
+    std::vector<double> us{};
+};
+
 struct StepTrace {
     Clock::time_point start{}, end{};
     bool prefill = false;
@@ -22,6 +27,7 @@ struct StepTrace {
     int free_blocks = 0;
     int drafted = 0;
     int accepted = 0;
+    std::vector<OpTimes> gpu{};
 };
 
 using TokenText = std::function<std::string(SeqId seq, int32_t token)>;
