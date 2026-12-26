@@ -17,6 +17,15 @@ The NVTX ranges in the timeline are:
 
 A range is drawn on the host thread over the time the CPU spent launching its kernels. The GPU runs those kernels later, so in the GPU rows the kernel boxes are what to time; `profile_report.py` follows each kernel back to the op that launched it.
 
+### Times per layer for the X-ray
+
+```bash
+scripts/profile.sh nsys layers --max-batch 16 --num-requests 24 --request-rate 4 --prompts scripts/prompts.json --output-len 64:192 --stop-at-eos --temperature 0.7 --top-p 0.9 --seed 0 --warmup 1 --token-budget 0 --trace results/profile/layers.json
+python3 scripts/layer_times.py results/profile/layers.nsys-rep results/profile/layers.json
+```
+
+This profiles the workload the dashboard replays, without `--graphs`, and writes `results/layer_times.json`: the median GPU time of every operation in every layer, by the number of rows in the decode step. The trace of the same run says how many rows each step had.
+
 ## What the report says
 
 - **Launch gaps per forward step.** The span (first kernel start to last kernel end), the busy time (kernels overlapping count once), the idle share and the number of gaps over 5 us. This is the M4 criterion "nsys timeline shows no launch gaps": with CUDA Graphs the idle share and the gap count should fall to near zero.
