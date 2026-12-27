@@ -226,7 +226,7 @@ __global__ void gemm_fp8_batch_kernel(__nv_bfloat16* __restrict__ y,
 
 }  // namespace
 
-void gemm_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&, Stream) {
+void gemm_fp8(const Tensor& y, const Tensor& x, const Tensor& w, const Tensor& row_scale, Stream stream) {
     throw std::logic_error("unimplemented: gemm_fp8");
 }
 
