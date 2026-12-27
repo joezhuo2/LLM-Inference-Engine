@@ -37,6 +37,7 @@ constexpr int kBlockSize = 16;
 constexpr int kMaxContext = 128;
 constexpr double kFp8ArgmaxMatch = 0.95;
 constexpr double kFp8MeanAbsLogitError = 0.35;
+constexpr double kFp8WeightArgmaxMatch = 0.94;
 
 std::vector<uint16_t> to_host(const Tensor& t) {
     std::vector<uint16_t> out(size_t(t.numel()));
@@ -61,13 +62,14 @@ protected:
     const engine::DeviceWeights& w() const { return engine::test::weights_of(GetParam()); }
     int64_t vocab() const { return w().config.vocab; }
 
-    void teacher_force(engine::DType dtype, int budget, double* match_rate, double* mean_abs);
+    void teacher_force(const engine::DeviceWeights& weights, engine::DType dtype, int budget,
+                       double* match_rate, double* mean_abs);
 
     CudaStream stream;
 };
 
-void PagedRunnerTest::teacher_force(engine::DType dtype, int budget, double* match_rate,
-                                    double* mean_abs) {
+void PagedRunnerTest::teacher_force(const engine::DeviceWeights& weights, engine::DType dtype,
+                                    int budget, double* match_rate, double* mean_abs) {
     struct Item {
         std::vector<int32_t> ids;
         std::vector<uint16_t> logits;
@@ -85,7 +87,7 @@ void PagedRunnerTest::teacher_force(engine::DType dtype, int budget, double* mat
     constexpr int kContext = 2048;
     const int num_blocks = 1024;
     KvCache cache(w().config, num_blocks, kBlockSize, dtype);
-    PagedRunner runner(w().config, w().weights, cache, kContext, kMaxBatch, kContext, stream);
+    PagedRunner runner(w().config, weights.weights, cache, kContext, kMaxBatch, kContext, stream);
     Scheduler scheduler(SchedulerConfig{.num_blocks = num_blocks,
                                         .block_size = kBlockSize,
                                         .max_batch = kMaxBatch,
@@ -569,7 +571,7 @@ TEST_P(PagedRunnerTest, ConcurrentSequencesMatchHuggingFaceTeacherForced) {
     if (const auto why = engine::test::reference_skip_reason(GetParam()); !why.empty())
         GTEST_SKIP() << why;
     double match_rate = 0.0, mean_abs = 0.0;
-    ASSERT_NO_FATAL_FAILURE(teacher_force(engine::DType::BF16, 0, &match_rate, &mean_abs));
+    ASSERT_NO_FATAL_FAILURE(teacher_force(w(), engine::DType::BF16, 0, &match_rate, &mean_abs));
     EXPECT_GE(match_rate, GetParam().argmax_match);
     EXPECT_LT(mean_abs, GetParam().mean_abs_logit_error);
 }
@@ -581,8 +583,22 @@ TEST_P(PagedRunnerTest, AnFp8CacheStaysCloseToHuggingFaceTeacherForced) {
     for (const int budget : {0, 40}) {
         SCOPED_TRACE("token budget " + std::to_string(budget));
         ASSERT_NO_FATAL_FAILURE(
-            teacher_force(engine::DType::F8E4M3, budget, &match_rate, &mean_abs));
+            teacher_force(w(), engine::DType::F8E4M3, budget, &match_rate, &mean_abs));
         EXPECT_GE(match_rate, kFp8ArgmaxMatch);
+        EXPECT_LT(mean_abs, kFp8MeanAbsLogitError);
+    }
+}
+
+TEST_P(PagedRunnerTest, Fp8WeightsStayCloseToHuggingFaceTeacherForced) {
+    if (const auto why = engine::test::reference_skip_reason(GetParam()); !why.empty())
+        GTEST_SKIP() << why;
+    const auto fp8 = engine::load_weights(GetParam().dir, stream, engine::DType::F8E4M3);
+    double match_rate = 0.0, mean_abs = 0.0;
+    for (const int budget : {0, 40}) {
+        SCOPED_TRACE("token budget " + std::to_string(budget));
+        ASSERT_NO_FATAL_FAILURE(
+            teacher_force(fp8, engine::DType::BF16, budget, &match_rate, &mean_abs));
+        EXPECT_GE(match_rate, kFp8WeightArgmaxMatch);
         EXPECT_LT(mean_abs, kFp8MeanAbsLogitError);
     }
 }

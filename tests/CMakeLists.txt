@@ -104,6 +104,7 @@ if(ENGINE_CUDA)
     gpu/test_greedy.cpp
     gpu/test_kv_cache.cpp
     gpu/test_load_weights.cpp
+    gpu/test_quantize.cpp
     gpu/test_model_runner.cpp
     gpu/test_paged_attention.cpp
     gpu/test_paged_attention_grouped.cpp

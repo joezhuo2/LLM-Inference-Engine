@@ -48,6 +48,7 @@ struct Options {
     int layer_times = 0;
     double gpu_memory_utilization = 0.0;
     DType kv_dtype = DType::BF16;
+    DType weight_dtype = DType::BF16;
     std::vector<std::string> cors_origins = server::kDefaultCorsOrigins;
     std::vector<std::string> allow_hosts;
     server::SamplingDefaults defaults{};
@@ -115,7 +116,7 @@ void run(const Options& o) {
     const auto started = Clock::now();
     const size_t free_at_start = device_free_bytes();
     const Tokenizer tokenizer(tokenizer_file(o.model));
-    const DeviceWeights w = load_weights(o.model, nullptr);
+    const DeviceWeights w = load_weights(o.model, nullptr, o.weight_dtype);
     const auto loaded = Clock::now();
     std::fprintf(stderr, "loaded weights in %.2f s\n", Seconds(loaded - started).count());
     const auto backend = server::make_gpu_backend(
@@ -232,9 +233,17 @@ void add_serve_command(CLI::App& app) {
         ->capture_default_str()
         ->check(CLI::Range(0.0, 1.0));
     cmd->add_option_function<std::string>(
-           "--kv-dtype", [opts](const std::string& name) { opts->kv_dtype = kKvDtypes.at(name); },
+           "--kv-dtype",
+           [opts](const std::string& name) { opts->kv_dtype = kStorageDtypes.at(name); },
            "Type of the cached keys and values: bf16, or fp8 for half the bytes and twice "
            "the cached tokens, with slower prefill and slightly different logits")
+        ->default_str("bf16")
+        ->check(CLI::IsMember({"bf16", "fp8"}));
+    cmd->add_option_function<std::string>(
+           "--weight-dtype",
+           [opts](const std::string& name) { opts->weight_dtype = kStorageDtypes.at(name); },
+           "Type of the weight matrices: bf16, or fp8 for half the bytes per decoded token, "
+           "with slower prefill and large batches and slightly different logits")
         ->default_str("bf16")
         ->check(CLI::IsMember({"bf16", "fp8"}));
     cmd->add_option("--cors-origin", opts->cors_origins,

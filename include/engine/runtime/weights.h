@@ -33,7 +33,8 @@ struct DeviceWeights {
     UploadStats stats;
 };
 
-DeviceWeights load_weights(const std::filesystem::path& model_dir, Stream stream);
+DeviceWeights load_weights(const std::filesystem::path& model_dir, Stream stream,
+                           DType matrix_dtype = DType::BF16);
 DeviceWeights load_shard_weights(const std::filesystem::path& model_dir, int rank, int num_ranks,
                                  Stream stream);
 

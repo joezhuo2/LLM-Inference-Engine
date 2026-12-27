@@ -2896,3 +2896,9 @@
 - **matrix-vector product with one warp per output row** => 
 - **warp reduction of partial dot products** => 
 - **reusing one weight load for every row of a batch** => 
+
+### The quantizer
+
+- **per-row (per-channel) scale** => 
+- **round half to even** => 
+- **subnormal numbers in E4M3** => 

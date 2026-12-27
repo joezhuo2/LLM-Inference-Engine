@@ -12,6 +12,7 @@
 #include "engine/loader/safetensors.h"
 #include "engine/loader/tensor_parallel.h"
 #include "engine/runtime/pinned_buffer.h"
+#include "engine/runtime/quantize.h"
 #include "kernels/cuda_check.h"
 
 namespace engine {
@@ -101,10 +102,7 @@ DeviceWeights load_gguf_weights(const std::filesystem::path& path, Stream stream
     return w;
 }
 
-}  // namespace
-
-DeviceWeights load_weights(const std::filesystem::path& model_dir, Stream stream) {
-    if (is_gguf(model_dir)) return load_gguf_weights(model_dir, stream);
+DeviceWeights load_safetensors_weights(const std::filesystem::path& model_dir, Stream stream) {
     DeviceWeights w;
     w.config = load_config(model_dir / "config.json");
     const MappedFile file(model_dir / "model.safetensors");
@@ -112,6 +110,18 @@ DeviceWeights load_weights(const std::filesystem::path& model_dir, Stream stream
     w.buffer = DeviceBuffer(w.layout.total_bytes);
     w.stats = upload_weights(file.bytes(), w.layout, w.buffer.data(), stream);
     w.weights = bind_weights(w.layout, w.buffer.data());
+    return w;
+}
+
+}  // namespace
+
+DeviceWeights load_weights(const std::filesystem::path& model_dir, Stream stream,
+                           DType matrix_dtype) {
+    if (matrix_dtype != DType::BF16 && matrix_dtype != DType::F8E4M3)
+        throw std::invalid_argument("load_weights: matrices can be BF16 or F8_E4M3");
+    DeviceWeights w = is_gguf(model_dir) ? load_gguf_weights(model_dir, stream)
+                                         : load_safetensors_weights(model_dir, stream);
+    if (matrix_dtype == DType::F8E4M3) quantize_matrices(w, stream);
     return w;
 }
 
