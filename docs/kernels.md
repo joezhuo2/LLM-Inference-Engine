@@ -10,6 +10,7 @@ In the order a token meets them:
 - [`rmsnorm`](../src/kernels/rmsnorm.cu): scale each row by one over its root mean square, then by a learned weight.
 - [`add_rmsnorm`](../src/kernels/add_rmsnorm.cu): add the residual and normalize in one pass, reading the row once.
 - [`gemm`](../src/kernels/gemm.cpp): every matrix multiply (QKV, output projection, gate/up, down, logits) through cuBLAS.
+- [`gemm_fp8`](../src/kernels/gemm_fp8.cu): the same product reading FP8 weights, one byte each and one scale per output row; one kernel for a single row, one for a batch.
 - [`rope`](../src/kernels/rope.cu) / [`rope_fast`](../src/kernels/rope_fast.cu): rotate pairs of query and key values by an angle set by the token's position.
 - [`write_kv`](../src/kernels/write_kv.cu): copy each new token's keys and values into its cache block through a slot map.
 - [`swiglu`](../src/kernels/swiglu.cu) / [`swiglu_fast`](../src/kernels/swiglu_fast.cu): compute `silu(gate) * up`, the feed-forward activation.
@@ -30,6 +31,3 @@ In the order a token meets them:
 - [`argmax`](../src/sampling/argmax.cuh) / [`greedy`](../src/sampling/greedy.cu): pick the token with the highest logit.
 - [`sample`](../src/sampling/sample.cu): draw a token after temperature, top-k and top-p.
 - [`all_reduce`](../src/kernels/all_reduce.cu): sum the partial outputs of the tensor-parallel ranks.
-
-> [!NOTE]
-> Not implemented yet: [`gemm_fp8`](../src/kernels/gemm_fp8.cu).

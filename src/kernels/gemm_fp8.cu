@@ -267,13 +267,14 @@ void gemm_fp8(const Tensor& y, const Tensor& x, const Tensor& w, const Tensor& r
         gemv_fp8_single_kernel<<<grid_x, kThreadsPerBlock, 0, stream>>>(
             y_ptr, x_ptr, w_ptr, scale_ptr, in_cols, out_rows, use_vec16);
     } else {
-        const unsigned int grid_y = static_cast<unsigned int>((batch_rows + kBatchTile - 1) / kBatchTile);
+        const unsigned int grid_y =
+            static_cast<unsigned int>((batch_rows + kBatchTile - 1) / kBatchTile);
         const dim3 grid(grid_x, grid_y);
-        
+
         gemm_fp8_batch_kernel<<<grid, kThreadsPerBlock, 0, stream>>>(
             y_ptr, x_ptr, w_ptr, scale_ptr, batch_rows, in_cols, out_rows, use_vec16);
     }
-    
+
     CUDA_CHECK(cudaGetLastError());
 }
 

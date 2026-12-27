@@ -2,6 +2,10 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## kernels/fp8-weights
+
+- Part C: Joe wrote `gemm_fp8` (`src/kernels/gemm_fp8.cu`), the matrix product that reads FP8 weights with one scale per output row (#104). Its 24 tests move from `tests/todo/gpu/` to `tests/gpu/`.
+
 ## web/xray
 
 - Part B: `serve --layer-times N` times every kernel of every layer in one step out of N with CUDA events, and that step carries `gpu_us` in `GET /v1/steps`. It is off by default, and a timed step runs without CUDA Graphs.

@@ -96,6 +96,7 @@ if(ENGINE_CUDA)
     gpu/test_forward_golden.cpp
     gpu/test_fp8_kv.cpp
     gpu/test_gemm.cpp
+    gpu/test_gemm_fp8.cpp
     gpu/test_generate.cpp
     gpu/test_generate_command.cpp
     gpu/test_gguf_load.cpp
@@ -135,7 +136,6 @@ if(ENGINE_CUDA)
 
   add_executable(todo_gpu_tests
     todo/gpu/test_experts.cpp
-    todo/gpu/test_gemm_fp8.cpp
     todo/gpu/test_gemm_quant.cpp
     todo/gpu/test_olmoe.cpp
     todo/gpu/test_patch_token_ids.cpp

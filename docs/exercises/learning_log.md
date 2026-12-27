@@ -2888,3 +2888,11 @@
 - **observer effect of a measurement** => 
 - **correlation ID in a profiler capture** => 
 - **ray casting for picking** => 
+
+## FP8 weights in the engine (Branch 184)
+
+### The product
+
+- **matrix-vector product with one warp per output row** => 
+- **warp reduction of partial dot products** => 
+- **reusing one weight load for every row of a batch** => 
