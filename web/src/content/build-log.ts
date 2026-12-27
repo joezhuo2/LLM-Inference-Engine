@@ -757,7 +757,7 @@ export const milestones: Milestone[] = [
       },
       {
         date: "Dec 26",
-        prs: [],
+        prs: [283],
         branch: "kernels/fp8-weights",
         title: "Half the bytes for every word",
         text: `Every token reads all the weights once, and at one request that read is nearly the whole wait. A new kernel reads the weights from one byte each instead of two, so a request on its own now waits ${fp8WeightScene.token.fp8.toFixed(1)} ms for its next token instead of ${fp8WeightScene.token.bf16.toFixed(1)}. TinyLlama picks the same next token as HuggingFace ${tableValue("fp8-weights", { model: "TinyLlama 1.1B", weights: "FP8" }, "argmax match %", 0, "results")}% of the time, against ${tableValue("fp8-weights", { model: "TinyLlama 1.1B", weights: "BF16" }, "argmax match %", 0, "results")}% before. A long prompt or many requests put more rows through the same weights, and then the multiplying takes far longer than the reading: 64 requests get ${Math.round(fp8WeightScene.many.fp8).toLocaleString("en-US")} tokens a second instead of ${Math.round(fp8WeightScene.many.bf16).toLocaleString("en-US")}. So it is off unless asked for.`,

@@ -623,7 +623,7 @@ Open:
 
 ## Snapshot 2026-12-27 (FP8 weights, #104)
 
-- Joe wrote `gemm_fp8`. Claude moved its tests, wrote the quantizer (`src/runtime/quantize.cpp`), the `--weight-dtype fp8` flag, the measurements and the site. Branch `kernels/fp8-weights`, worktree `llm-inference-engine-fp8w`.
+- Joe wrote `gemm_fp8`. Claude moved its tests, wrote the quantizer (`src/runtime/quantize.cpp`), the `--weight-dtype fp8` flag, the measurements and the site. PR 283, branch `kernels/fp8-weights`, worktree `llm-inference-engine-fp8w`. Joe asked Claude to open and merge it.
 - FP8 weights are off by default. They help one decode row only (7.21 to 5.09 ms per token). The batch kernel does about 0.7 TFLOP/s, so prompts and batches from 2 rows are much slower. `profiling.md`, "FP8 weights", lists what holds it back, for Joe to fix if he wants to.
 - After a faster batch kernel: run `scripts/gemm_fp8_bench.cu` and `engine bench` again, then replace the tables in `results.md`, "FP8 weights". The site reads them at build time, and its text says that BF16 wins from batch 1 with 128-token prompts.
 - The timeline's last M7 entry is this one (#279). M8 starts with #275, whose entry goes up when it is done.
