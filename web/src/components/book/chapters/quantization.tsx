@@ -5,7 +5,7 @@ import { quantAbout, quantAboutCaption } from "@/components/kernels/quantization
 import { QuantSandbox } from "@/components/kernels/quantization/sandbox";
 import { quantCaptions, quantSteps } from "@/components/kernels/quantization/story";
 import { chapterNumber } from "@/content/book-order";
-import { arithmetic, bf16Bits, binade, e4m3, floorMs, floors, fp8Kv, kvPool, kvToken, ladder, matrices, normalReach, qFmt, qGb, qMs, quantization, ridge } from "@/content/kernels/quantization";
+import { arithmetic, bf16Bits, binade, e4m3, floorMs, floors, fp8Kv, fp8Weights, kvPool, kvToken, ladder, matrices, normalReach, qFmt, qGb, qMs, quantization, ridge } from "@/content/kernels/quantization";
 import type { Beat } from "../book-scene";
 import { type ChapterDef, close, type OverlayProps, overview, type WorkbenchPage, withLead } from "../chapter";
 import { createQuantModel, type QuantNumbers, setExhibit } from "./quantization-model";
@@ -120,12 +120,12 @@ const numbers: QuantNumbers = {
   plan: {
     title: "what runs, and what is left",
     sub: "from the specs in src/kernels; equal widths, illustrative",
-    refs: [{ label: "running: the dtype, the write and the read", text: "#126", value: 3, tone: "blue", count: 3 }],
+    refs: [{ label: "running: the dtype, the write, the read and the product", text: "4 of 5", value: 4, tone: "blue", count: 4 }],
     row: { label: "the pieces of FP8 in the engine", text: "pick one" },
     segments: [
       { label: "the write", value: 1, tone: "blue", headline: "write_kv_fp8: new keys and values in", lines: [`byte = e4m3(x ÷ scale), nearest, held at ±${e4m3.max}`, "one scale for all keys, one for all values"] },
       { label: "the read", value: 1, tone: "blue", headline: "paged_attention_decode_fp8: read back", lines: ["value = byte × scale, exact in FP32", "then attention, to the paged kernels' tolerance"] },
-      { label: "the product", value: 1, tone: "blue", headline: "gemm_fp8: BF16 activations, FP8 weights", lines: ["y = bf16(row_scale × Σ x · w), summed in FP32", "a stub that throws, with a spec and tests (#104)"] },
+      { label: "the product", value: 1, tone: "blue", headline: "gemm_fp8: BF16 activations, FP8 weights", lines: ["y = bf16(row_scale × Σ x · w), summed in FP32", `runs with --weight-dtype fp8: ${qMs(fp8Weights.token.fp8)} a token, BF16 ${qMs(fp8Weights.token.bf16)}`] },
       { label: "the dtype", value: 1, tone: "ink", headline: "DType::F8E4M3: one byte per element", lines: ["named F8_E4M3, as safetensors spells it", "done and tested"] },
       { label: "prefill", value: 1, tone: "glass", headline: "an FP8 prefill kernel: not started", lines: ["prompts go through the decode kernel instead", `first token of 2,000: ${fmt(fp8Kv.firstToken.fp8)} ms, BF16 ${fmt(fp8Kv.firstToken.bf16)}`] },
     ],
@@ -143,7 +143,7 @@ const workbench: WorkbenchPage[] = [
       "Answer the question at the top first, then use the four switches: the bits per weight, the width of the KV cache, the model and the GPU. The bar is the GPU's memory, and the numbers under it are what that choice leaves you.",
       "Start with TinyLlama on this GPU and step from 16 to 8 to 4 bits. The weights halve each time and so does the floor per token, while the pool grows into the room they leave. Then switch the cache to FP8 and watch the tokens double with nothing else moving.",
       "Then pick a published model. On this GPU it does not fit in BF16, and the readout says by how much. On the H100 everything fits, and the question becomes how many tokens the pool holds at each width.",
-      "All of it is arithmetic on published shapes and the engine's own rule of a 90% pool. The engine itself runs one row of it: TinyLlama in BF16, with the cache in BF16 or FP8. The FP8 kernel for the weights is a stub, and there is no 4-bit kernel.",
+      "All of it is arithmetic on published shapes and the engine's own rule of a 90% pool. The engine itself runs TinyLlama's 16 and 8 bits, with the cache in BF16 or FP8. There is no 4-bit kernel.",
     ],
   },
 ];
@@ -178,7 +178,7 @@ export const quantizationChapter = withLead(chapter, {
     joinParts([
       setExhibit(kit, fonts, {
         title: "one weight, in bits",
-        sub: "BF16 today, the engine's FP8 plan, a GGUF 4-bit weight; to scale in bits",
+        sub: "BF16, FP8 E4M3 and a GGUF 4-bit weight; to scale in bits",
         refs: [
           { label: `BF16: ${bf16Bits.sign} sign, ${bf16Bits.exponent} exponent, ${bf16Bits.mantissa} mantissa`, text: "16 bits", value: 16, tone: "glass", count: 16 },
           { label: "4-bit, as in a GGUF Q4 file", text: "4 bits and a block scale", value: 4, tone: "ink", count: 4 },

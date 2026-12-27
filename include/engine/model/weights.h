@@ -14,10 +14,11 @@ struct ExpertWeights {
 struct LayerWeights {
     Tensor ln1, wqkv, wo, ln2, wgu, wdown, bqkv, q_norm, k_norm, router;
     std::vector<ExpertWeights> experts;
+    Tensor wqkv_scale = {}, wo_scale = {}, wgu_scale = {}, wdown_scale = {};
 };
 
 struct ModelWeights {
-    Tensor embed, final_norm, lm_head;
+    Tensor embed, final_norm, lm_head, lm_head_scale;
     std::vector<LayerWeights> layers;
 };
 

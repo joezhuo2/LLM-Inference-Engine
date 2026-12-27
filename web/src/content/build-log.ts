@@ -42,6 +42,11 @@ const secondModel = "a-second-model-qwen2-5-1-5b";
 const fp8Match = (cache: string) => tableValue("fp8-kv-cache", { model: "TinyLlama 1.1B", cache }, "argmax match %", 0, "results");
 const fp8Run = (run: string, cache: string) => tableValue("fp8-kv-cache", { run }, cache, 2, "results");
 const fp8Blocks = (cache: string) => fp8Run("KV blocks in the pool", cache);
+const fp8WeightRun = (run: string) => {
+  const of = (weights: string) => tableValue("fp8-weights", { run }, weights, 2, "results");
+  return { bf16: of("BF16"), fp8: of("FP8") };
+};
+export const fp8WeightScene = { token: fp8WeightRun("ms per token, max batch 1"), many: fp8WeightRun("tokens/s, max batch 64") };
 export const fp8Scene = { bf16: fp8Run("tokens/s, max batch 16", "BF16"), fp8: fp8Run("tokens/s, max batch 16", "FP8") };
 const qwenTokens = (batch: string) => tableValue(secondModel, { "max batch": batch }, "graphs tokens/s", 0, "results");
 const qwenNoise = (column: string) => tableValue(secondModel, { model: "Qwen2.5-1.5B" }, column, 4, "results");
@@ -603,7 +608,7 @@ export const milestones: Milestone[] = [
   {
     id: "M7",
     name: "toward production",
-    dates: "Dec 12 to 25",
+    dates: "Dec 12 to 26",
     goal: "Put the engine next to the servers people use, run a model it was not written around, and close the gaps both show.",
     entries: [
       {
@@ -747,6 +752,23 @@ export const milestones: Milestone[] = [
           bars: [
             { label: "BF16", value: fp8Blocks("BF16") },
             { label: "FP8", value: fp8Blocks("FP8"), highlight: true },
+          ],
+        },
+      },
+      {
+        date: "Dec 26",
+        prs: [283],
+        branch: "kernels/fp8-weights",
+        title: "Half the bytes for every word",
+        text: `Every token reads all the weights once, and at one request that read is nearly the whole wait. A new kernel reads the weights from one byte each instead of two, so a request on its own now waits ${fp8WeightScene.token.fp8.toFixed(1)} ms for its next token instead of ${fp8WeightScene.token.bf16.toFixed(1)}. TinyLlama picks the same next token as HuggingFace ${tableValue("fp8-weights", { model: "TinyLlama 1.1B", weights: "FP8" }, "argmax match %", 0, "results")}% of the time, against ${tableValue("fp8-weights", { model: "TinyLlama 1.1B", weights: "BF16" }, "argmax match %", 0, "results")}% before. A long prompt or many requests put more rows through the same weights, and then the multiplying takes far longer than the reading: 64 requests get ${Math.round(fp8WeightScene.many.fp8).toLocaleString("en-US")} tokens a second instead of ${Math.round(fp8WeightScene.many.bf16).toLocaleString("en-US")}. So it is off unless asked for.`,
+        metric: {
+          kind: "bars",
+          label: "measured ms per token, one request at a time, with graphs",
+          unit: "ms",
+          digits: 2,
+          bars: [
+            { label: "BF16", value: fp8WeightScene.token.bf16 },
+            { label: "FP8", value: fp8WeightScene.token.fp8, highlight: true },
           ],
         },
       },

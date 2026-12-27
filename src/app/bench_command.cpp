@@ -63,6 +63,7 @@ struct Options {
     std::filesystem::path draft_model;
     std::string prefill_attention = "flash";
     DType kv_dtype = DType::BF16;
+    DType weight_dtype = DType::BF16;
     int warmup = 3;
     uint64_t seed = 0;
     float temperature = 0.0f;
@@ -157,7 +158,7 @@ void run(const Options& o) {
     std::ofstream out = open_csv(o.out);
     std::ofstream summary_out = open_csv(summary_path);
 
-    const DeviceWeights w = load_weights(o.model, nullptr);
+    const DeviceWeights w = load_weights(o.model, nullptr, o.weight_dtype);
     const int32_t eos_id = o.stop_at_eos ? w.config.eos_id : -1;
     const bool batched = o.max_batch > 0;
     const int token_budget = token_budget_or_default(o.token_budget, o.max_batch);
@@ -177,6 +178,8 @@ void run(const Options& o) {
         throw std::invalid_argument("--prefill-attention needs --max-batch of at least 1");
     if (o.kv_dtype != DType::BF16 && !batched)
         throw std::invalid_argument("--kv-dtype needs --max-batch of at least 1");
+    if (o.weight_dtype != DType::BF16 && !batched)
+        throw std::invalid_argument("--weight-dtype needs --max-batch of at least 1");
     if (o.graph_steps < 1 || (o.graph_steps & (o.graph_steps - 1)) != 0)
         throw std::invalid_argument("--graph-steps must be a power of two");
 
@@ -264,7 +267,8 @@ void run(const Options& o) {
     }
     const Summary s = summarize(metrics, std::chrono::duration<double>(end - start).count());
     const uint64_t weight_bytes =
-        w.stats.bytes - (w.config.tie_embeddings ? 0 : w.layout.embed.bytes);
+        w.stats.bytes -
+        (w.weights.embed.data == w.weights.lm_head.data ? 0 : w.weights.embed.bytes());
     const double bandwidth = double(weight_bytes) / s.tpot_s.p50 / 1e9;
     const double hit_rate =
         stats.prefix.prefill > 0 ? double(stats.prefix.cached) / double(stats.prefix.prefill) : 0.0;
@@ -304,6 +308,7 @@ void run(const Options& o) {
         fields.emplace_back("graph_steps", std::to_string(o.graphs ? o.graph_steps : 0));
         fields.emplace_back("prefill_attention", paged_runner->flash_prefill() ? "flash" : "paged");
         fields.emplace_back("kv_dtype", o.kv_dtype == DType::BF16 ? "bf16" : "fp8");
+        fields.emplace_back("weight_dtype", o.weight_dtype == DType::BF16 ? "bf16" : "fp8");
         fields.emplace_back("speculate", std::to_string(o.speculate));
         fields.emplace_back("speculate_adaptive", o.speculate_adaptive ? "1" : "0");
         fields.emplace_back("draft_model", o.draft_model.filename().string());
@@ -449,10 +454,18 @@ void add_bench_command(CLI::App& app) {
         ->capture_default_str()
         ->check(CLI::IsMember({"paged", "flash"}));
     cmd->add_option_function<std::string>(
-           "--kv-dtype", [opts](const std::string& name) { opts->kv_dtype = kKvDtypes.at(name); },
+           "--kv-dtype",
+           [opts](const std::string& name) { opts->kv_dtype = kStorageDtypes.at(name); },
            "Type of the cached keys and values: bf16, or fp8 for half the bytes and twice "
            "the cached tokens, with slower prefill and slightly different logits; needs "
            "--max-batch")
+        ->default_str("bf16")
+        ->check(CLI::IsMember({"bf16", "fp8"}));
+    cmd->add_option_function<std::string>(
+           "--weight-dtype",
+           [opts](const std::string& name) { opts->weight_dtype = kStorageDtypes.at(name); },
+           "Type of the weight matrices: bf16, or fp8 for half the bytes per decoded token, "
+           "with slower prefill and large batches and slightly different logits")
         ->default_str("bf16")
         ->check(CLI::IsMember({"bf16", "fp8"}));
     cmd->add_option("--num-requests", opts->num_requests, "Requests to time")

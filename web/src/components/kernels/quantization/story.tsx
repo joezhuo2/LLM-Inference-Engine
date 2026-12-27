@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { budget } from "@/content/kernels/memory-budget";
-import { arithmetic, bf16Bits, bf16Floor, e4m3, fp8Floor, fp8Kv, kvPool, kvToken, mathUs, matrices, normalReach, q4Floor, qFmt, qGb, qMs, readWeights, ridge, rowsBig, zeroReach } from "@/content/kernels/quantization";
+import { arithmetic, bf16Bits, bf16Floor, e4m3, fp8Floor, fp8Kv, fp8Weights, kvPool, kvToken, mathUs, matrices, normalReach, q4Floor, qFmt, qGb, qMs, readWeights, ridge, rowsBig, zeroReach } from "@/content/kernels/quantization";
 import { ceilings } from "@/lib/data";
 import { StickyStory, type StoryStep } from "../sticky-story";
 import { FloorFigure, LadderFigure, PlanFigure, PoolFigure, RidgeFigure, RoundFigure } from "./figures";
@@ -31,24 +31,24 @@ const steps: StoryStep[] = [
           Store the same weights in FP8 and a token reads {qGb(fp8Floor.gb * 1e9)}: the floor falls to <span className="text-accent">{qMs(fp8Floor.ms)}</span>. At 4 bits it is {qGb(q4Floor.gb * 1e9)} and {qMs(q4Floor.ms)}. Nothing in the division is about kernels. Half the bytes per weight is half the floor.
         </p>
         <p>
-          That is the floor, not the token. A token today takes more than its floor, and the parts that are not weights, attention reading the cache, the norms, the gaps between kernels, do not shrink with them. So FP8 weights would gain less than half. How much less is not measured: the kernel for the weights is a stub.
+          That is the floor, not the token. The parts that are not weights, attention reading the cache, the norms, the gaps between kernels, do not shrink with them, so FP8 gains less than half. Measured with --weight-dtype fp8, each token after the first goes from {qMs(fp8Weights.token.bf16)} to <span className="text-accent">{qMs(fp8Weights.token.fp8)}</span> for one request. There is no 4-bit kernel, so the last bar stays a calculation.
         </p>
       </>
     ),
   },
   {
     id: "arithmetic",
-    title: "the arithmetic stays free",
+    title: "the arithmetic is free, on the right cores",
     body: (
       <>
         <p>
           Reading fewer bytes would not help if the GPU then waited on the math. At batch 1 each weight does one multiply and one add, 2 FLOP. Per byte read that is 1 FLOP in BF16, 2 in FP8 and 4 at 4 bits. {chapter("foundations", "Foundations")} put this GPU&apos;s ridge, where the math starts to set the time, at <span className="text-accent">{fmt(ridge)} FLOP per byte</span>.
         </p>
         <p>
-          Every width is far to the left of it. Even at {rowsBig} rows, the engine&apos;s largest batch, 4-bit weights do {fmt(topBig.intensity)} FLOP per byte, {fmt(topBig.pct)}% of the ridge. All the math of a batch-1 token takes {fmt(mathUs(1))} µs at the measured peak, against {qMs(fp8Floor.ms)} of reading in FP8.
+          Every width is far to the left of it. Even at {rowsBig} rows, the engine&apos;s default batch, 4-bit weights do {fmt(topBig.intensity)} FLOP per byte, {fmt(topBig.pct)}% of the ridge. All the math of a batch-1 token takes {fmt(mathUs(1))} µs at the measured peak, against {qMs(fp8Floor.ms)} of reading in FP8.
         </p>
         <p>
-          So turning a narrow weight back into a number as it is used costs time only if it adds a trip to memory. A product that reads the byte and converts it as it multiplies, without writing a wider copy anywhere, stays bound by the read. One caution: the ridge uses the tensor cores&apos; measured peak, and the conversion runs on the ordinary cores, whose rate is not measured here.
+          So turning a narrow weight back into a number as it is used costs time only if it adds a trip to memory. A product that reads the byte and converts it as it multiplies, without writing a wider copy anywhere, stays bound by the read. But the ridge uses the tensor cores&apos; peak, and gemm_fp8 converts and multiplies on the ordinary cores, which are far slower. One row does not notice: the products of a step take {fmt(fp8Weights.gemms.one.fp8, 2)} ms against {fmt(fp8Weights.gemms.one.bf16, 2)} in BF16. At 64 rows they take {fmt(fp8Weights.gemms.many.fp8, 2)} ms against {fmt(fp8Weights.gemms.many.bf16, 2)}, and the engine falls from {fmt(fp8Weights.many.bf16)} to {fmt(fp8Weights.many.fp8)} tokens per second.
         </p>
       </>
     ),
@@ -62,7 +62,7 @@ const steps: StoryStep[] = [
           E4M3 holds {e4m3.perPower} values in every power of two from 2^{e4m3.minNormalExp} up to 256, then 256 to {e4m3.max} in steps of {e4m3.topStep}. <span className="text-accent">{e4m3.max} is the largest</span>: there is no infinity, and anything larger is held at {e4m3.max}. Below 2^{e4m3.minNormalExp}, seven more values sit 2^{e4m3.minSubExp} apart, and anything under 2^{e4m3.minSubExp - 1} becomes 0.
         </p>
         <p>
-          A scale says what the byte means. The stored byte is e4m3(w ÷ s), and the weight read back is the byte&apos;s value × s. The plan gives every output row of a weight matrix its own scale, s = the row&apos;s largest |w| ÷ {e4m3.max}, so the largest weight of each row lands exactly on {e4m3.max} and none saturates. It costs one FP32 number per row: {fmt(scaleCount)} for TinyLlama, {fmt(scalePct, 2)}% of the FP8 weights&apos; bytes.
+          A scale says what the byte means. The stored byte is e4m3(w ÷ s), and the weight read back is the byte&apos;s value × s. The engine gives every output row of a weight matrix its own scale, s = the row&apos;s largest |w| ÷ {e4m3.max}, so the largest weight of each row lands exactly on {e4m3.max} and none saturates. It costs one FP32 number per row: {fmt(scaleCount)} for TinyLlama, {fmt(scalePct, 2)}% of the FP8 weights&apos; bytes.
         </p>
         <p>
           Dividing by s slides a whole row along the ladder at once. A weight more than {fmt(normalReach)} times smaller than its row&apos;s largest lands among the coarse values at the bottom, and one about {fmt(zeroReach)} times smaller becomes 0. How many of TinyLlama&apos;s weights land there is not measured here.
@@ -82,7 +82,7 @@ const steps: StoryStep[] = [
           BF16 has {bf16Bits.perPower} steps in the same place, so it moves a weight by at most 1/{2 * bf16Bits.perPower}. Going from BF16 to FP8 makes each weight&apos;s possible error {bf16Bits.perPower / e4m3.perPower} times larger. The rounding happens once, when the weights are written, and costs nothing per token.
         </p>
         <p>
-          What it does to the model&apos;s answers has to be measured, and for the KV cache it is. With every key and value rounded to FP8, TinyLlama picks the same next token as HuggingFace <span className="text-accent">{fmt(fp8Kv.tiny.fp8.match, 2)}%</span> of the time, against {fmt(fp8Kv.tiny.bf16.match, 2)}% in BF16. Qwen2.5-1.5B loses more, from {fmt(fp8Kv.qwen.bf16.match, 2)}% to {fmt(fp8Kv.qwen.fp8.match, 2)}%, because a few numbers in its keys are far larger than the rest. For the weights the effect is not measured yet.
+          What it does to the model&apos;s answers has to be measured, and for the KV cache it is. With every key and value rounded to FP8, TinyLlama picks the same next token as HuggingFace <span className="text-accent">{fmt(fp8Kv.tiny.fp8.match, 2)}%</span> of the time, against {fmt(fp8Kv.tiny.bf16.match, 2)}% in BF16. Qwen2.5-1.5B loses more, from {fmt(fp8Kv.qwen.bf16.match, 2)}% to {fmt(fp8Kv.qwen.fp8.match, 2)}%, because a few numbers in its keys are far larger than the rest. With the weights in FP8 instead, the matches are {fmt(fp8Weights.tiny.fp8.match, 2)}% and {fmt(fp8Weights.qwen.fp8.match, 2)}%, and perplexity on WikiText-2 is {fmt(fp8Weights.tiny.fp8.perplexity, 2)} against {fmt(fp8Weights.tiny.bf16.perplexity, 2)} for TinyLlama and {fmt(fp8Weights.qwen.fp8.perplexity, 2)} against {fmt(fp8Weights.qwen.bf16.perplexity, 2)} for Qwen.
         </p>
       </>
     ),
@@ -110,13 +110,13 @@ const steps: StoryStep[] = [
     body: (
       <>
         <p>
-          DType::F8E4M3 is one byte per element, named F8_E4M3 as safetensors spells it. Joe wrote the two kernels of the cache against a spec and tests that came first, and the engine runs them. The product for the weights is still a stub that throws, with its spec and tests waiting.
+          DType::F8E4M3 is one byte per element, named F8_E4M3 as safetensors spells it. Joe wrote the two kernels of the cache and the product for the weights against specs and tests that came first, and the engine runs all three. Each is off unless asked for.
         </p>
         <p>
-          gemm_fp8 is that product: y = row_scale × Σ x · w, with x in BF16, w in FP8 and one scale per output row, the sum in FP32 and the result rounded to BF16 once. write_kv_fp8 rounds each step&apos;s new keys and values into an FP8 cache, to the nearest value and held at ±{e4m3.max}. paged_attention_decode_fp8 reads them back as byte × scale, exact in FP32, and is decode attention from there, held to the tolerance of the other paged kernels. Keys are stored with a scale of 1/8 and values with 1/16, a pair that kept both test models close to HuggingFace.
+          gemm_fp8 is the product: y = row_scale × Σ x · w, with x in BF16, w in FP8 and one scale per output row, the sum in FP32 and the result rounded to BF16 once. The scales and bytes are made once, as the model loads. write_kv_fp8 rounds each step&apos;s new keys and values into an FP8 cache, to the nearest value and held at ±{e4m3.max}. paged_attention_decode_fp8 reads them back as byte × scale, exact in FP32, and is decode attention from there, held to the tolerance of the other paged kernels. Keys are stored with a scale of 1/8 and values with 1/16, a pair that kept both test models close to HuggingFace.
         </p>
         <p>
-          Two things are left. The prefill kernel cannot read an FP8 cache, so a prompt goes through the decode kernel one token per row: a 2,000-token prompt waits {fmt(fp8Kv.firstToken.fp8)} ms for its first token, not {fmt(fp8Kv.firstToken.bf16)}. And the weights need gemm_fp8, with each row&apos;s scale written once at load. Real engines do both: llama.cpp&apos;s GGUF files store weights at 2 to 8 bits in small blocks, each block with its own scale, and vLLM serves FP8 weights, an FP8 KV cache, and 4-bit AWQ and GPTQ checkpoints.
+          Two things are left, both about prompts. The prefill kernel cannot read an FP8 cache, so a prompt goes through the decode kernel one token per row: a 2,000-token prompt waits {fmt(fp8Kv.firstToken.fp8)} ms for its first token, not {fmt(fp8Kv.firstToken.bf16)}. And gemm_fp8 multiplies a prompt&apos;s many rows without the tensor cores, so with FP8 weights the same prompt waits {fmt(fp8Weights.firstToken.fp8)} ms, not {fmt(fp8Weights.firstToken.bf16)}. Real engines store both narrower: llama.cpp&apos;s GGUF files store weights at 2 to 8 bits in small blocks, each block with its own scale, and vLLM serves FP8 weights, an FP8 KV cache, and 4-bit AWQ and GPTQ checkpoints.
         </p>
       </>
     ),
@@ -124,12 +124,12 @@ const steps: StoryStep[] = [
 ];
 
 const captions = [
-  `calculated: ${fmt(readWeights)} weights read per token, from TinyLlama's config.json, at 2, 1 and 0.5 bytes, ÷ the measured ${peak.gbs} GB/s (results.md, Roofline); not measured: gemm_fp8 is a stub`,
-  `calculated: 2 FLOP per weight per row ÷ bytes per weight, counting the weights' bytes only; ridge = the measured ${peak.tflops} TFLOP/s ÷ ${peak.gbs} GB/s (results.md, Roofline); not measured: gemm_fp8 is a stub`,
-  "calculated from the E4M3 definition in the spec of write_kv_fp8 and the per-row scale the spec of gemm_fp8 plans; one cell per power of two, not to scale in value; not measured: gemm_fp8 is a stub",
-  "calculated from the formats: 3 mantissa bits in E4M3, 7 in BF16; the token matches are measured (results.md, FP8 KV cache)",
+  `calculated: ${fmt(readWeights)} weights read per token, from TinyLlama's config.json, at 2, 1 and 0.5 bytes, ÷ the measured ${peak.gbs} GB/s (results.md, Roofline); the times per token are measured (results.md, FP8 weights)`,
+  `calculated: 2 FLOP per weight per row ÷ bytes per weight, counting the weights' bytes only; ridge = the measured ${peak.tflops} TFLOP/s ÷ ${peak.gbs} GB/s (results.md, Roofline); the products and tokens per second are measured (results.md, FP8 weights)`,
+  "calculated from the E4M3 definition in the spec of write_kv_fp8 and the per-row scale in src/runtime/quantize.cpp; one cell per power of two, not to scale in value",
+  "calculated from the formats: 3 mantissa bits in E4M3, 7 in BF16; the token matches and perplexity are measured (results.md, FP8 KV cache and FP8 weights)",
   `calculated: the ${fmt(budget.poolBlocks)} blocks the engine allocated (measured, the memory budget) at ${fmt(kvToken.bf16)} and ${fmt(kvToken.fp8)} bytes per token, one block kept back as the engine does; times and tokens per second measured (results.md, FP8 KV cache)`,
-  "from the specs in src/kernels/gemm_fp8.cu and src/kernels/fp8_kv.cu and the dtype in include/engine/core/tensor.h; block widths illustrative; the times to first token are measured (results.md, FP8 KV cache)",
+  "from the specs in src/kernels/gemm_fp8.cu and src/kernels/fp8_kv.cu and the dtype in include/engine/core/tensor.h; block widths illustrative; the times to first token are measured (results.md, FP8 KV cache and FP8 weights)",
 ];
 
 export const quantSteps = steps;

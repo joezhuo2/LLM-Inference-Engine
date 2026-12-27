@@ -338,6 +338,29 @@ export const secondModelRun: Provenance = {
   command: "build/release/bin/engine bench --model models/qwen2.5-1.5b-instruct --num-requests 32 --prompt-len 64 --output-len 64 --max-batch N --graphs",
 };
 
+const fp8WeightSection = "fp8-weights";
+export const fp8WeightBatches = [1, 2, 4, 8, 16, 64];
+const fp8WeightRunOf = (run: string, weights: string) => measured(fp8WeightSection, { run }, weights, 2, "results");
+export const fp8WeightRates: Series[] = [
+  { id: "fp8", label: "FP8 weights", tone: "accent", values: fp8WeightBatches.map((b) => fp8WeightRunOf(`tokens/s, max batch ${b}`, "FP8")) },
+  { id: "bf16", label: "BF16 weights", tone: "series-2", values: fp8WeightBatches.map((b) => fp8WeightRunOf(`tokens/s, max batch ${b}`, "BF16")) },
+];
+const fp8WeightModel = (weights: string, column: string) => measured(fp8WeightSection, { model: "TinyLlama 1.1B", weights }, column, 0, "results");
+export const fp8WeightCost = {
+  match: { bf16: fp8WeightModel("BF16", "argmax match %"), fp8: fp8WeightModel("FP8", "argmax match %") },
+  perplexity: { bf16: fp8WeightModel("BF16", "perplexity"), fp8: fp8WeightModel("FP8", "perplexity") },
+  token: { bf16: fp8WeightRunOf("ms per token, max batch 1", "BF16"), fp8: fp8WeightRunOf("ms per token, max batch 1", "FP8") },
+  firstToken: { bf16: fp8WeightRunOf("ms to first token, 2,000-token prompt", "BF16"), fp8: fp8WeightRunOf("ms to first token, 2,000-token prompt", "FP8") },
+};
+
+export const fp8WeightProvenance: Provenance = {
+  gpu,
+  commit: "b8919059",
+  date: "2026-12-27",
+  source: "results.md (FP8 weights)",
+  command: "build/release/bin/engine bench --model models/tinyllama --graphs --weight-dtype fp8 --max-batch N --prompt-len 128 --output-len 64",
+};
+
 export const loadProvenance: Provenance = {
   gpu: run.gpu.replace(/^NVIDIA GeForce /, ""),
   commit: run.commit,

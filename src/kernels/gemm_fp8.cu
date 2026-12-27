@@ -1,36 +1,281 @@
-#include <stdexcept>
+#include <cuda_bf16.h>
+#include <cuda_fp8.h>
+#include <cuda_runtime.h>
+
+#include <cstdint>
+#include <string_view>
 
 #include "engine/kernels/gemm_fp8.h"
+#include "helpers.cuh"
+#include "kernels/cuda_check.h"
 
 namespace engine {
 
-/*
-TODO(JOE): a matrix product that reads FP8 weights (gemm_fp8)
+namespace {
 
-Purpose. Issue #104. A decoded token reads every weight once, 2.07 GB of BF16, and at batch 1 the step runs close to the rate memory delivers those bytes: the floor is bytes divided by bandwidth, about 6.4 ms. The arithmetic is not the limit, the bytes are. With the weights stored as FP8 E4M3, one byte per element, a step reads about 1.04 GB and the floor falls to about 3.2 ms. gemm_fp8 is the product that reads such a matrix: the activations stay BF16, only the weights are 8 bits wide. Attention, the norms and the KV cache do not shrink, so the real gain is smaller than half, and what it does to the logits has to be measured (both are for the wiring branch).
+constexpr int kWarpsPerBlock = 8;
+constexpr int kThreadsPerBlock = kWarpsPerBlock * fast::kWarpSize;
+constexpr int kInTileSingle = 1024;
+constexpr int kBatchTile = 16;
+constexpr int kInTileBatched = 256;
+constexpr std::string_view kGemmFp8Name = "gemm_fp8";
 
-Words. E4M3 is described in the spec of write_kv_fp8 (src/kernels/fp8_kv.cu). A weight matrix has one scale per output row: the stored byte is e4m3(w[o][i] / row_scale[o]) and the weight it stands for is float(byte) * row_scale[o]. One scale per row costs out floats for the whole matrix and lets every row use the full range of the format whatever its largest weight is.
+__device__ __forceinline__ float fp8_e4m3_to_float(__nv_fp8_storage_t byte) {
+    __nv_fp8_e4m3 val;
 
-Interface. Declared in include/engine/kernels/gemm_fp8.h. y is BF16 [B, out], x is BF16 [B, in], w is F8E4M3 [out, in] row-major (the layout gemm takes, with one byte per element), row_scale is F32 [out]. It runs on stream and does not wait for it. There is no Blas argument: this is your kernel, not a cuBLAS call (see What is not here for the library route).
+    val.__x = byte;
 
-Semantics. y[b][o] = bf16(row_scale[o] * sum_i float(x[b][i]) * float(w[o][i])). The sum is accumulated in FP32 in any order you like, the multiplication by the scale happens once per output element after the sum, and the result is rounded to BF16 once, to nearest even. Converting a byte to float is exact (cuda_fp8.h does it on the device). x, w and row_scale are not modified and nothing outside y is written.
+    return static_cast<float>(val);
+}
 
-Numerics. The tests compare against a double precision sum of the same products and allow 2^-7 of the result (one BF16 rounding) plus 1e-4 of the sum of the absolute products plus 1e-6, the tolerance gemm is held to. Products of small integers are exact in FP32, so a hand example must come out exactly. A NaN byte in a row of w makes that output NaN; nothing special is needed for it.
+__device__ __forceinline__ float4 fp8x4_e4m3_to_float4(__nv_fp8x4_storage_t packed4) {
+    __nv_fp8x4_e4m3 val;
 
-Speed. Correctness is what the tests check. The reason to exist is the byte count, so when it is correct measure it the way profiling.md measures gemm: bytes read per second against the peak, at B = 1 for [2560, 2048] (QKV), [2048, 2048], [11264, 2048] and [2048, 5632] (the MLP) and [32000, 2048] (the LM head), and at B = 16. At B = 1 every weight byte is used once, so the loads decide everything: 16-byte loads, one output row per warp or a few rows per block, x kept in shared memory or registers as FP32. At B = 16 the same bytes are used 16 times and the arithmetic starts to matter.
+    val.__x = packed4;
 
-Errors and preconditions. Before launching anything, throw std::invalid_argument with a message starting with gemm_fp8: when x, y or w is not 2-dimensional or row_scale is not 1-dimensional; x or y is not BF16, w is not F8E4M3 (a BF16 matrix must be rejected, not reinterpreted) or row_scale is not F32; x.shape[1] differs from w.shape[1]; y is not [x.shape[0], w.shape[0]]; row_scale does not have w.shape[0] elements. The values on the device are not checked.
+    return static_cast<float4>(val);
+}
 
-Edge cases. B = 0 is valid and launches nothing (x and y may have null data). in = 1, out = 1, B = 1. in that is not a multiple of 16 or 4 (the tail of a row must not read into the next row's bytes as if they were its own, and must not read past the end of w for the last row). Rows whose scale is 0 give 0. Saturated bytes (448 times the scale).
+__global__ void gemv_fp8_single_kernel(__nv_bfloat16* __restrict__ y,
+                                       const __nv_bfloat16* __restrict__ x,
+                                       const __nv_fp8_storage_t* __restrict__ w,
+                                       const float* __restrict__ row_scale, int64_t in_cols,
+                                       int64_t out_rows, bool use_vec16) {
+    __shared__ float smem_x[kInTileSingle];
 
-What to compare against. A double precision loop on the host over float(byte) * row_scale (tests/support/fp8.h decodes the byte with cuda_fp8.h). Not gemm on the original BF16 weights: how far FP8 weights move the result is a property of the quantizer, not of this kernel.
+    const int warp_id = threadIdx.x / fast::kWarpSize;
+    const int lane_id = threadIdx.x % fast::kWarpSize;
 
-What is not here. (1) The quantizer: for each row, row_scale = largest |w| / 448 and byte = e4m3(w / row_scale), written once at load or into a second safetensors file; Part A, with the upload and a flag, once the tests pass. (2) Wiring into the runners and the measurement the issue asks for: step time, bytes per step and perplexity or logit error against the reference dump, before and after, in results.md. (3) Tensor cores. The PTX manual lists mma.sync with .e4m3 operands from sm_89 and more shapes on sm_120, and cublasLtMatmul takes CUDA_R_8F_E4M3 with a scale for the whole tensor, but both want the two inputs in FP8, so the activations would be rounded to 3 mantissa bits as well. That is a different accuracy question and a different function; check the manual of the CUDA version in use before relying on a shape. At batch 1 it would not help anyway, the step is bound by memory. (4) INT8 weights with mma on s8 operands: same remark. (5) The embedding table, which is read one row per token and gains nothing.
+    const int64_t out_row =
+        (static_cast<int64_t>(blockIdx.x) * kWarpsPerBlock) + static_cast<int64_t>(warp_id);
 
-Tests that prove it. tests/todo/gpu/test_gemm_fp8.cpp (target todo_gpu_tests, labels todo_joe and gpu), GemmFp8.* and the shapes in ShapesFp8, checked against a throwaway implementation and mutants of it. Run them with ctest --preset debug -L todo_joe -R GemmFp8. When all pass, move the file to tests/gpu/ and add it to gpu_tests.
-*/
-void gemm_fp8(const Tensor&, const Tensor&, const Tensor&, const Tensor&, Stream) {
-    throw std::logic_error("unimplemented: gemm_fp8");
+    const __nv_fp8_storage_t* weight_row =
+        (out_row < out_rows) ? (w + (out_row * in_cols)) : nullptr;
+
+    float partial_dot = 0.0f;
+
+    for (int64_t col_start = 0; col_start < in_cols; col_start += kInTileSingle) {
+        const int64_t remaining_cols = in_cols - col_start;
+        const int64_t chunk_width =
+            (remaining_cols < kInTileSingle) ? remaining_cols : kInTileSingle;
+
+        for (int64_t col_offset = threadIdx.x; col_offset < chunk_width;
+             col_offset += kThreadsPerBlock) {
+            smem_x[col_offset] = __bfloat162float(x[col_start + col_offset]);
+        }
+
+        __syncthreads();
+
+        if (out_row < out_rows) {
+            if (use_vec16) {
+                const int64_t num_packs = chunk_width / 16;
+                const uint4* weight_packs = reinterpret_cast<const uint4*>(weight_row + col_start);
+
+                for (int64_t pack_idx = lane_id; pack_idx < num_packs;
+                     pack_idx += fast::kWarpSize) {
+                    const uint4 packed_weights = weight_packs[pack_idx];
+
+                    const float4 weights_0 = fp8x4_e4m3_to_float4(packed_weights.x);
+                    const float4 weights_1 = fp8x4_e4m3_to_float4(packed_weights.y);
+                    const float4 weights_2 = fp8x4_e4m3_to_float4(packed_weights.z);
+                    const float4 weights_3 = fp8x4_e4m3_to_float4(packed_weights.w);
+
+                    const float* smem_x_pack = smem_x + (pack_idx * 16);
+
+                    partial_dot += (smem_x_pack[0] * weights_0.x) + (smem_x_pack[1] * weights_0.y) +
+                                   (smem_x_pack[2] * weights_0.z) + (smem_x_pack[3] * weights_0.w);
+                    partial_dot += (smem_x_pack[4] * weights_1.x) + (smem_x_pack[5] * weights_1.y) +
+                                   (smem_x_pack[6] * weights_1.z) + (smem_x_pack[7] * weights_1.w);
+                    partial_dot += (smem_x_pack[8] * weights_2.x) + (smem_x_pack[9] * weights_2.y) +
+                                   (smem_x_pack[10] * weights_2.z) +
+                                   (smem_x_pack[11] * weights_2.w);
+                    partial_dot +=
+                        (smem_x_pack[12] * weights_3.x) + (smem_x_pack[13] * weights_3.y) +
+                        (smem_x_pack[14] * weights_3.z) + (smem_x_pack[15] * weights_3.w);
+                }
+            } else {
+                const __nv_fp8_storage_t* weight_chunk = weight_row + col_start;
+
+                for (int64_t col_offset = lane_id; col_offset < chunk_width;
+                     col_offset += fast::kWarpSize) {
+                    const float w_val = fp8_e4m3_to_float(weight_chunk[col_offset]);
+
+                    partial_dot += smem_x[col_offset] * w_val;
+                }
+            }
+        }
+
+        __syncthreads();
+    }
+
+    if (out_row < out_rows) {
+        const float row_dot_sum = fast::warpReduceSum(partial_dot);
+
+        if (lane_id == 0) {
+            y[out_row] = __float2bfloat16(row_dot_sum * row_scale[out_row]);
+        }
+    }
+}
+
+__global__ void gemm_fp8_batch_kernel(__nv_bfloat16* __restrict__ y,
+                                      const __nv_bfloat16* __restrict__ x,
+                                      const __nv_fp8_storage_t* __restrict__ w,
+                                      const float* __restrict__ row_scale, int64_t batch_rows,
+                                      int64_t in_cols, int64_t out_rows, bool use_vec16) {
+    __shared__ float smem_x[kBatchTile][kInTileBatched];
+
+    const int warp_id = threadIdx.x / fast::kWarpSize;
+    const int lane_id = threadIdx.x % fast::kWarpSize;
+
+    const int64_t out_row =
+        (static_cast<int64_t>(blockIdx.x) * kWarpsPerBlock) + static_cast<int64_t>(warp_id);
+
+    const int64_t batch_start = static_cast<int64_t>(blockIdx.y) * kBatchTile;
+    const int64_t remaining_batch = batch_rows - batch_start;
+    const int batch_chunk =
+        static_cast<int>((remaining_batch < kBatchTile) ? remaining_batch : kBatchTile);
+
+    const __nv_fp8_storage_t* weight_row =
+        (out_row < out_rows) ? (w + (out_row * in_cols)) : nullptr;
+
+    float partial_dots[kBatchTile];
+    for (int r = 0; r < kBatchTile; ++r) {
+        partial_dots[r] = 0.0f;
+    }
+
+    for (int64_t col_start = 0; col_start < in_cols; col_start += kInTileBatched) {
+        const int64_t remaining_cols = in_cols - col_start;
+        const int64_t chunk_width =
+            (remaining_cols < kInTileBatched) ? remaining_cols : kInTileBatched;
+        const int64_t total_tile_elems = static_cast<int64_t>(batch_chunk) * chunk_width;
+
+        for (int64_t flat_idx = threadIdx.x; flat_idx < total_tile_elems;
+             flat_idx += kThreadsPerBlock) {
+            const int local_batch = static_cast<int>(flat_idx / chunk_width);
+            const int64_t col_offset = flat_idx % chunk_width;
+            const int64_t global_x_idx =
+                ((batch_start + local_batch) * in_cols) + col_start + col_offset;
+
+            smem_x[local_batch][col_offset] = __bfloat162float(x[global_x_idx]);
+        }
+
+        __syncthreads();
+
+        if (out_row < out_rows) {
+            if (use_vec16) {
+                const int64_t num_packs = chunk_width / 16;
+                const uint4* weight_packs = reinterpret_cast<const uint4*>(weight_row + col_start);
+
+                for (int64_t pack_idx = lane_id; pack_idx < num_packs;
+                     pack_idx += fast::kWarpSize) {
+                    const uint4 packed_weights = weight_packs[pack_idx];
+
+                    const float4 weights_0 = fp8x4_e4m3_to_float4(packed_weights.x);
+                    const float4 weights_1 = fp8x4_e4m3_to_float4(packed_weights.y);
+                    const float4 weights_2 = fp8x4_e4m3_to_float4(packed_weights.z);
+                    const float4 weights_3 = fp8x4_e4m3_to_float4(packed_weights.w);
+
+                    const int64_t base_col = pack_idx * 16;
+
+                    for (int r = 0; r < batch_chunk; ++r) {
+                        const float* smem_x_pack = &smem_x[r][base_col];
+
+                        partial_dots[r] +=
+                            (smem_x_pack[0] * weights_0.x) + (smem_x_pack[1] * weights_0.y) +
+                            (smem_x_pack[2] * weights_0.z) + (smem_x_pack[3] * weights_0.w);
+                        partial_dots[r] +=
+                            (smem_x_pack[4] * weights_1.x) + (smem_x_pack[5] * weights_1.y) +
+                            (smem_x_pack[6] * weights_1.z) + (smem_x_pack[7] * weights_1.w);
+                        partial_dots[r] +=
+                            (smem_x_pack[8] * weights_2.x) + (smem_x_pack[9] * weights_2.y) +
+                            (smem_x_pack[10] * weights_2.z) + (smem_x_pack[11] * weights_2.w);
+                        partial_dots[r] +=
+                            (smem_x_pack[12] * weights_3.x) + (smem_x_pack[13] * weights_3.y) +
+                            (smem_x_pack[14] * weights_3.z) + (smem_x_pack[15] * weights_3.w);
+                    }
+                }
+            } else {
+                const __nv_fp8_storage_t* weight_chunk = weight_row + col_start;
+
+                for (int64_t col_offset = lane_id; col_offset < chunk_width;
+                     col_offset += fast::kWarpSize) {
+                    const float w_val = fp8_e4m3_to_float(weight_chunk[col_offset]);
+
+                    for (int r = 0; r < batch_chunk; ++r) {
+                        partial_dots[r] += smem_x[r][col_offset] * w_val;
+                    }
+                }
+            }
+        }
+
+        __syncthreads();
+    }
+
+    if (out_row < out_rows) {
+        const float scale = row_scale[out_row];
+
+        for (int r = 0; r < batch_chunk; ++r) {
+            const float row_dot_sum = fast::warpReduceSum(partial_dots[r]);
+
+            if (lane_id == 0) {
+                y[((batch_start + r) * out_rows) + out_row] = __float2bfloat16(row_dot_sum * scale);
+            }
+        }
+    }
+}
+
+}  // namespace
+
+void gemm_fp8(const Tensor& y, const Tensor& x, const Tensor& w, const Tensor& row_scale,
+              Stream stream) {
+    check(x.ndim == 2 && y.ndim == 2 && w.ndim == 2, kGemmFp8Name, "x, y and w must be 2-D");
+    check(row_scale.ndim == 1, kGemmFp8Name, "row_scale must be 1-D");
+
+    check(x.dtype == DType::BF16 && y.dtype == DType::BF16, kGemmFp8Name, "x and y must be BF16");
+    check(w.dtype == DType::F8E4M3, kGemmFp8Name, "w must be F8E4M3");
+    check(row_scale.dtype == DType::F32, kGemmFp8Name, "row_scale must be F32");
+
+    const int64_t batch_rows = x.shape[0];
+    const int64_t in_cols = x.shape[1];
+    const int64_t out_rows = w.shape[0];
+
+    check(batch_rows >= 0, kGemmFp8Name, "batch size must be non-negative");
+    check(in_cols > 0 && out_rows > 0, kGemmFp8Name, "in and out dimensions must be positive");
+    check(w.shape[1] == in_cols, kGemmFp8Name, "x.shape[1] must match w.shape[1]");
+    check(y.shape[0] == batch_rows && y.shape[1] == out_rows, kGemmFp8Name,
+          "y must have shape [x.shape[0], w.shape[0]]");
+    check(row_scale.shape[0] == out_rows, kGemmFp8Name, "row_scale must have w.shape[0] elements");
+
+    if (batch_rows == 0) {
+        return;
+    }
+
+    check(y.data != nullptr && x.data != nullptr && w.data != nullptr && row_scale.data != nullptr,
+          kGemmFp8Name, "tensor data pointers must be non-null when B > 0");
+
+    const bool use_vec16 = ((in_cols % 16) == 0) && fast::aligned16(w.data);
+
+    const unsigned int grid_x =
+        static_cast<unsigned int>((out_rows + kWarpsPerBlock - 1) / kWarpsPerBlock);
+
+    auto* y_ptr = static_cast<__nv_bfloat16*>(y.data);
+    const auto* x_ptr = static_cast<const __nv_bfloat16*>(x.data);
+    const auto* w_ptr = static_cast<const __nv_fp8_storage_t*>(w.data);
+    const auto* scale_ptr = static_cast<const float*>(row_scale.data);
+
+    if (batch_rows == 1) {
+        gemv_fp8_single_kernel<<<grid_x, kThreadsPerBlock, 0, stream>>>(
+            y_ptr, x_ptr, w_ptr, scale_ptr, in_cols, out_rows, use_vec16);
+    } else {
+        const unsigned int grid_y =
+            static_cast<unsigned int>((batch_rows + kBatchTile - 1) / kBatchTile);
+        const dim3 grid(grid_x, grid_y);
+
+        gemm_fp8_batch_kernel<<<grid, kThreadsPerBlock, 0, stream>>>(
+            y_ptr, x_ptr, w_ptr, scale_ptr, batch_rows, in_cols, out_rows, use_vec16);
+    }
+
+    CUDA_CHECK(cudaGetLastError());
 }
 
 }  // namespace engine

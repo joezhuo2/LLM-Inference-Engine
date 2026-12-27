@@ -2,6 +2,14 @@
 
 Changes are grouped by branch, newest first, in the order the branches merge into `main`. Each entry is tagged with its part of the delegation: Part A and Part B entries are written by Claude and reviewed by Joe, and Part C entries are written by Joe.
 
+## kernels/fp8-weights
+
+- Part C: Joe wrote `gemm_fp8` (`src/kernels/gemm_fp8.cu`), the matrix product that reads FP8 weights with one scale per output row (#104). Its 24 tests move from `tests/todo/gpu/` to `tests/gpu/`.
+- Part B: `load_weights` can store every weight matrix in FP8, and `PagedRunner` multiplies such matrices with `gemm_fp8`. Embedding, norms and biases stay BF16.
+- Part A: `--weight-dtype fp8` on `engine generate`, `serve` and `bench`, off by default.
+- Part B: `scripts/gemm_fp8_bench.cu` times the two weight products by rows, and `scripts/perplexity.cu` scores a text file. FP8 weights take a token of a single request from 7.21 to 5.09 ms, and make prompts and batches much slower (`results.md`, "FP8 weights").
+- Part A: the site has the FP8 weights: the last entry of M7 on the timeline (#279, PR 283), a step on the results page, and the quantization chapter with measured numbers.
+
 ## web/xray
 
 - Part B: `serve --layer-times N` times every kernel of every layer in one step out of N with CUDA events, and that step carries `gpu_us` in `GET /v1/steps`. It is off by default, and a timed step runs without CUDA Graphs.

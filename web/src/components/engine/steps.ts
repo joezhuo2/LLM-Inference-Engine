@@ -54,6 +54,7 @@ export const S = {
   cache: at("bench/llamacpp-v41"),
   layers: at("tests/llamacpp-layers"),
   fp8: at("kernels/fp8-kv-cache"),
+  light: at("kernels/fp8-weights"),
 } as const;
 
 export const FINAL = entries.length;

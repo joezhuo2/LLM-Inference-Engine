@@ -545,3 +545,21 @@ What is left in the kernel. At 64 rows it reaches 13% of the DRAM peak and 83% o
 Memory checking: `compute-sanitizer --tool memcheck --leak-check full build/debug/bin/gpu_tests --gtest_filter='*Grouped*'` runs the kernel's 28 tests and the 5 runner and graph tests that reach it with 0 errors and 0 bytes leaked.
 
 To reproduce: `nvcc -std=c++20 -arch=sm_120 -Iinclude -Isrc scripts/paged_attention_bench.cu build/release/src/libengine_kernels.a build/release/src/libengine_core.a -o /tmp/pa_bench && /tmp/pa_bench`, and for one launch under Nsight Compute `ncu --kernel-name "regex:^paged_attention_decode_grouped_kernel" --launch-skip 3 --launch-count 1 --metrics launch__grid_size,launch__waves_per_multiprocessor,sm__warps_active.avg.pct_of_peak_sustained_active,gpu__time_duration.sum,dram__throughput.avg.pct_of_peak_sustained_elapsed,lts__t_sector_hit_rate.pct,smsp__inst_executed.sum /tmp/pa_bench 16 2048` (kernel `paged_attention_decode_v2_kernel` for v2).
+
+## FP8 weights (Branch 184)
+
+`gemm_fp8` (#104), RTX 5060 Laptop GPU, release build, 2026-12-27, commit b8919059. The times against `gemm` and the engine's numbers are in `results.md`, "FP8 weights". Nsight Compute on one launch each after 3 warm-up launches, on TinyLlama's QKV matrix, 2,560 rows of 2,048 weights (clocks locked and caches cold, so the times are longer than the loop). One row runs `gemv_fp8_single_kernel`, more rows run `gemm_fp8_batch_kernel`; both use 256-thread blocks, 8 output rows per block and 42 registers per thread.
+
+| rows | grid blocks | waves per SM | warps active | time (us) | DRAM throughput | L2 sector hits | instructions (millions) | threads per instruction |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 320 | 2.46 | 74.5% | 26.9 | 56.6% | 3.2% | 1.3 | 31.3 |
+| 16 | 320 | 2.46 | 77.0% | 463.0 | 4.0% | 88.7% | 29.3 | 26.0 |
+| 64 | 1,280 | 9.85 | 81.9% | 1,450 | 1.4% | 97.3% | 117.1 | 26.0 |
+
+Reading it. The single-row kernel does what a memory-bound kernel should: 57% of the DRAM peak on a matrix of 5 MB, and nearly every instruction runs on all 32 lanes. The batch kernel is bound by its instructions. 16 rows execute 22 times the instructions of one row, not 16, and the memory sits at 4%.
+
+What is left in the batch kernel. Its tile is 256 columns and a lane takes 16 weights at a time, so a tile has 16 packs for the 32 lanes of a warp and half of them wait. The running sums are an array indexed by a loop variable, so they live on the stack: the compiled kernel has 93 loads from local memory and 94 stores to it, and the single-row kernel has none. Filling the tile costs a 64-bit division per element of x, and every block of 8 output rows fills it again. The tensor cores (`mma.sync`, as in `flash_prefill.cu`) are the step after those three.
+
+Memory checking: `compute-sanitizer --tool memcheck --leak-check full build/debug/bin/gpu_tests --gtest_filter='GemmFp8.*'` runs 7 tests with 0 errors and 0 bytes leaked.
+
+To reproduce: build `scripts/gemm_fp8_bench.cu` as in `results.md`, then `ncu --kernel-name "regex:gemm_fp8_batch_kernel" --launch-skip 3 --launch-count 1 --metrics launch__grid_size,launch__waves_per_multiprocessor,launch__registers_per_thread,sm__warps_active.avg.pct_of_peak_sustained_active,gpu__time_duration.sum,dram__throughput.avg.pct_of_peak_sustained_elapsed,lts__t_sector_hit_rate.pct,smsp__inst_executed.sum,smsp__thread_inst_executed_per_inst_executed.ratio /tmp/gemm_fp8_bench 16` (kernel `gemv_fp8_single_kernel` for 1 row).

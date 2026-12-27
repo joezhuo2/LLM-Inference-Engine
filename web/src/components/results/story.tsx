@@ -12,6 +12,10 @@ import {
   contextPrompts,
   contextRun,
   contextTpot,
+  fp8WeightBatches,
+  fp8WeightCost,
+  fp8WeightProvenance,
+  fp8WeightRates,
   gemmRoofRange,
   goodputSeries,
   largestGap,
@@ -113,6 +117,12 @@ function Roof({ sx, sy }: { sx: (v: number) => number; sy: (v: number) => number
 
 const secondAxis = fitAxis(secondModel, 500, "output tokens/s");
 const second = (id: string, batch: number) => valueAt(secondModel, id, batch);
+const fp8Axis = fitAxis(fp8WeightRates, 500, "output tokens/s");
+const rate = (id: string, batch: number) => {
+  const v = fp8WeightRates.find((s) => s.id === id)?.values[fp8WeightBatches.indexOf(batch)];
+  if (v === undefined) throw new Error(`no ${id} weights run at max batch ${batch}`);
+  return v;
+};
 
 const ms1 = (v: number) => `${n(v, 1)} ms`;
 const sec = (v: number) => `${n(v, 1)} s`;
@@ -512,6 +522,28 @@ function View({ step }: { step: number }) {
           />
         </>
       );
+    case "fp8-weights":
+      return (
+        <>
+          <BarLegend series={fp8WeightRates} />
+          <RunBars
+            label="Output tokens per second against max batch with the weights in FP8 and in BF16"
+            groups={fp8WeightBatches.map(String)}
+            xTitle="max batch (concurrent requests)"
+            yAxis={fp8Axis}
+            series={fp8WeightRates}
+            heading={(i) => `max batch ${fp8WeightBatches[i]}`}
+            value={(v) => `${v.toFixed(1)} tok/s`}
+          />
+          <Stats
+            stats={[
+              { label: "per token at batch 1, FP8", value: fp8WeightCost.token.fp8, digits: 2, suffix: " ms" },
+              { label: "FP8 over BF16, batch 64", value: rate("fp8", 64) / rate("bf16", 64), digits: 2, suffix: "x" },
+              { label: "argmax match with HF, FP8", value: fp8WeightCost.match.fp8, digits: 2, suffix: "%" },
+            ]}
+          />
+        </>
+      );
     case "runs":
       return (
         <>
@@ -686,7 +718,7 @@ const Num = ({ children }: { children: ReactNode }) => <span className="text-tex
 
 const chapters = compareChapters();
 
-const views = ["score", "bench", "bench", "context", "profile", "profile", "roof", "goodput", "tail", ...chapters.map((c) => c.step.id), "qwen", "runs", "reproduce"];
+const views = ["score", "bench", "bench", "context", "profile", "profile", "roof", "goodput", "tail", ...chapters.map((c) => c.step.id), "qwen", "fp8-weights", "runs", "reproduce"];
 
 const sources: Provenance[] = [
   benchRun,
@@ -700,6 +732,7 @@ const sources: Provenance[] = [
   loadProvenance,
   ...chapters.map(() => compareRun ?? benchRun),
   secondModelRun,
+  fp8WeightProvenance,
   benchRun,
   benchRun,
 ];
@@ -906,6 +939,29 @@ const steps: StoryStep[] = [
           Qwen&apos;s scores are too large for that. Rounded, HuggingFace&apos;s own BF16 run picks the FP32 run&apos;s token{" "}
           <Num>{n(scoreRounding.rounded, 1)}%</Num> of the time; kept in FP32, <Num>{n(scoreRounding.kept, 1)}%</Num>. The engine
           now keeps them, and matches HuggingFace on <Num>{n(secondModelMatch.qwen, 2)}%</Num> of Qwen&apos;s tokens.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "fp8-weights",
+    title: "weights in one byte",
+    body: (
+      <>
+        <p>
+          At batch 1 a token waits for one read of every weight. Stored in FP8 the weights are half the bytes, and each token after the first
+          takes <Num>{n(fp8WeightCost.token.fp8, 2)}</Num> ms instead of <Num>{n(fp8WeightCost.token.bf16, 2)}</Num>.
+        </p>
+        <p>
+          More than one row turns it around. The tensor cores do the BF16 products, and the FP8 kernel runs on the ordinary cores. A 2,000-token
+          prompt waits <Num>{n(fp8WeightCost.firstToken.fp8)}</Num> ms for its first token, not <Num>{n(fp8WeightCost.firstToken.bf16)}</Num>. The
+          bars include 128-token prompts, so BF16 wins every group: <Num>{n(rate("fp8", 1), 1)}</Num> tokens/s against{" "}
+          <Num>{n(rate("bf16", 1), 1)}</Num> at batch 1, and <Num>{n(rate("fp8", 64), 1)}</Num> against <Num>{n(rate("bf16", 64), 1)}</Num> at 64.
+        </p>
+        <p>
+          The rounding costs little. TinyLlama picks HuggingFace&apos;s token <Num>{n(fp8WeightCost.match.fp8, 2)}%</Num> of the time instead
+          of <Num>{n(fp8WeightCost.match.bf16, 2)}%</Num>, and its perplexity on WikiText-2 is <Num>{n(fp8WeightCost.perplexity.fp8, 2)}</Num> against{" "}
+          <Num>{n(fp8WeightCost.perplexity.bf16, 2)}</Num>. BF16 stays the default (<Story to="/kernels/quantization">quantization</Story>).
         </p>
       </>
     ),

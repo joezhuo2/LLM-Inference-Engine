@@ -9,9 +9,11 @@
 
 #include "engine/kernels/add.h"
 #include "engine/kernels/add_rmsnorm.h"
+#include "engine/kernels/broadcast.h"
 #include "engine/kernels/embedding.h"
 #include "engine/kernels/flash_prefill.h"
 #include "engine/kernels/fp8_kv.h"
+#include "engine/kernels/gemm_fp8.h"
 #include "engine/kernels/paged_attention_grouped.h"
 #include "engine/kernels/paged_attention_split.h"
 #include "engine/kernels/paged_attention_v2.h"
@@ -64,6 +66,9 @@ PagedRunner::PagedRunner(const ModelConfig& config, const ModelWeights& weights,
             "max_seqs must be positive and at most max_tokens");
     require(max_context > 0 && max_context <= config.max_positions,
             "max_context must be positive and at most max_positions");
+    require(!config.qkv_bias || weights.lm_head.dtype == DType::BF16 ||
+                2 * config.intermediate >= config.qkv_dim(),
+            "FP8 weights with a QKV bias need 2 * intermediate of at least qkv_dim");
     max_blocks_ = (max_context + cache.block_size() - 1) / cache.block_size();
     const int64_t h = config.hidden;
     ints_ =
@@ -203,6 +208,15 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
     const int64_t splits = plan_.splits;
     const bool fp8 = cache_->dtype() == DType::F8E4M3;
     const KvScales scales = cache_->scales();
+    const auto matmul = [&](const Tensor& y, const Tensor& in, const Tensor& w, const Tensor& scale,
+                            const Tensor& bias = {}) {
+        if (w.dtype == DType::BF16) return gemm(blas_, y, in, w, bias);
+        gemm_fp8(y, in, w, scale, stream_);
+        if (!bias.data) return;
+        const Tensor rows = view(gate_up_, y.shape[0], y.shape[1]);
+        naive::broadcast_row(rows, bias, stream_);
+        naive::add(y, y, rows, stream_);
+    };
     const Tensor scratch(scratch_.data(), DType::F32, {d, c.heads, splits, c.head_dim + 2});
 
     const auto timed = [this](const char* name, auto&& body) {
@@ -218,7 +232,7 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
         const NvtxRange layer_range(name);
         const LayerWeights& w = weights_.layers[size_t(i)];
         if (i == 0) timed("norm1", [&] { naive::rmsnorm(norm, x, w.ln1, eps, stream_); });
-        timed("qkv", [&] { gemm(blas_, qkv, norm, w.wqkv, w.bqkv); });
+        timed("qkv", [&] { matmul(qkv, norm, w.wqkv, w.wqkv_scale, w.bqkv); });
         if (c.qk_norm) timed("qk_norm", [&] { normalize_qk(qkv, w, c, attn, proj, stream_); });
         timed("rope", [&] {
             fast::rope(qkv, positions, c.heads, c.kv_heads, float(c.rope_theta), stream_);
@@ -246,14 +260,14 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
                 flash_attention_prefill(attn, qkv, cache_->k(i), cache_->v(i), chunk_tables,
                                         chunk_starts, cached_lens, stream_);
         });
-        timed("o_proj", [&] { gemm(blas_, proj, attn, w.wo); });
+        timed("o_proj", [&] { matmul(proj, attn, w.wo, w.wo_scale); });
         timed("add1_norm2", [&] { fast::add_rmsnorm(x, norm, x, proj, w.ln2, eps, stream_); });
         if (c.experts > 0) {
             timed("experts", [&] { expert_mlp_.forward(proj, norm, w, blas_, stream_); });
         } else {
-            timed("gate_up", [&] { gemm(blas_, gate_up, norm, w.wgu); });
+            timed("gate_up", [&] { matmul(gate_up, norm, w.wgu, w.wgu_scale); });
             timed("swiglu", [&] { fast::swiglu(act, gate_up, stream_); });
-            timed("down", [&] { gemm(blas_, proj, act, w.wdown); });
+            timed("down", [&] { matmul(proj, act, w.wdown, w.wdown_scale); });
         }
         if (i + 1 < c.layers) {
             const Tensor& next_ln1 = weights_.layers[size_t(i) + 1].ln1;
@@ -281,7 +295,7 @@ Tensor PagedRunner::run_staged(int64_t t, int64_t s, std::span<const int32_t> lo
     timed("final_norm",
           [&] { naive::rmsnorm(last_norm, last, weights_.final_norm, eps, stream_); });
     const Tensor out = logits(s);
-    timed("lm_head", [&] { gemm(blas_, out, last_norm, weights_.lm_head); });
+    timed("lm_head", [&] { matmul(out, last_norm, weights_.lm_head, weights_.lm_head_scale); });
     return out;
 }
 

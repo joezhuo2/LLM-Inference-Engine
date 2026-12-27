@@ -102,12 +102,14 @@ if(ENGINE_CUDA)
     runtime/paged_runner.cpp
     runtime/pinned_buffer.cpp
     runtime/qk_norm.cpp
+    runtime/quantize.cpp
     runtime/sampler.cpp
     runtime/serve.cpp
     runtime/sharded_layer.cpp
     runtime/sharded_runner.cpp
     runtime/weights.cpp
   )
+  set_source_files_properties(runtime/quantize.cpp PROPERTIES COMPILE_OPTIONS -O3)
   target_include_directories(engine_runtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(engine_runtime PUBLIC engine_kernels)
   target_link_libraries(engine PRIVATE engine_runtime)

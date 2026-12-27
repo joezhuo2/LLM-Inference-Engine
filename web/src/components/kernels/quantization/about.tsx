@@ -17,17 +17,17 @@ export const quantAbout: StoryStep = {
         ended on a floor: a decoded token reads every weight once, and nothing can make that read faster than the memory delivers it. The kernels shrank the time above the floor. This chapter is about the floor itself, which is set by one thing: how many bytes the weights take.
       </p>
       <p>
-        A weight is a number stored in some bits. The engine stores every weight in BF16: {bf16Bits.sign} sign bit, {bf16Bits.exponent} exponent bits that pick a power of two, and {bf16Bits.mantissa} mantissa bits that say where inside it the number sits. That is 2 bytes. FP8 E4M3 keeps the same three parts in one byte: {e4m3.sign} sign bit, {e4m3.exponent} exponent bits and {e4m3.mantissa} mantissa bits. The 4-bit files llama.cpp users download, GGUF Q4, spend about half a byte per weight.
+        A weight is a number stored in some bits. The engine stores a weight in BF16 unless told otherwise: {bf16Bits.sign} sign bit, {bf16Bits.exponent} exponent bits that pick a power of two, and {bf16Bits.mantissa} mantissa bits that say where inside it the number sits. That is 2 bytes. FP8 E4M3 keeps the same three parts in one byte: {e4m3.sign} sign bit, {e4m3.exponent} exponent bits and {e4m3.mantissa} mantissa bits. The 4-bit files llama.cpp users download, GGUF Q4, spend about half a byte per weight.
       </p>
       <p>
         Quantization is storing the weights in such a narrower format. <span className="text-accent">Fewer bytes per weight means fewer bytes per token</span>, and the floor moves with them. The price is precision: {e4m3.mantissa} mantissa bits hold {e4m3.perPower} steps in each power of two, where BF16 holds {bf16Bits.perPower}.
       </p>
-      <p>The engine can keep its KV cache in FP8, and this chapter measures what that costs and gains. Its weights are still BF16: their FP8 kernel is a stub with a spec and tests, so every number about weights here is calculated.</p>
+      <p>The engine can keep its weights in FP8, its KV cache, or both, and this chapter measures what each costs and gains. It has no 4-bit kernel, so every 4-bit number here is calculated.</p>
     </>
   ),
 };
 
-export const quantAboutCaption = `to scale in bits; BF16 and E4M3 fields as the spec in src/kernels/fp8_kv.cu describes E4M3; a GGUF Q4 weight is 4 bits before its block's scale; the engine stores its KV cache in E4M3 on request, its weights only in BF16`;
+export const quantAboutCaption = `to scale in bits; BF16 and E4M3 fields as the spec in src/kernels/fp8_kv.cu describes E4M3; a GGUF Q4 weight is 4 bits before its block's scale; the engine stores its weights and its KV cache in BF16, or in E4M3 on request`;
 
 export function QuantAboutStory() {
   return <StickyStory kicker="the idea" steps={[quantAbout]} caption={() => quantAboutCaption} figure={() => <BitsFigure />} />;

@@ -48,6 +48,7 @@ struct Options {
     std::filesystem::path draft_model;
     int tensor_parallel = 0;
     DType kv_dtype = DType::BF16;
+    DType weight_dtype = DType::BF16;
 };
 
 #if ENGINE_HAS_CUDA
@@ -56,6 +57,8 @@ void run(const Options& o) {
         throw std::invalid_argument("--tensor-parallel cannot be combined with --speculate");
     if (o.tensor_parallel > 0 && o.kv_dtype != DType::BF16)
         throw std::invalid_argument("--tensor-parallel cannot be combined with --kv-dtype fp8");
+    if (o.tensor_parallel > 0 && o.weight_dtype != DType::BF16)
+        throw std::invalid_argument("--tensor-parallel cannot be combined with --weight-dtype fp8");
     std::random_device entropy;
     const SamplingParams sampling{
         o.temperature, o.seed.value_or(uint64_t(entropy()) << 32 | entropy()), o.top_k, o.top_p};
@@ -70,7 +73,7 @@ void run(const Options& o) {
 
     const DeviceWeights w = o.tensor_parallel > 0
                                 ? load_shard_weights(o.model, 0, o.tensor_parallel, nullptr)
-                                : load_weights(o.model, nullptr);
+                                : load_weights(o.model, nullptr, o.weight_dtype);
     const auto prompt_len = int64_t(prompt.size());
     const int64_t context =
         std::min<int64_t>(prompt_len + o.max_new_tokens, w.config.max_positions);
@@ -92,7 +95,7 @@ void run(const Options& o) {
     const int max_new = int(context - prompt_len);
     std::vector<int32_t> out;
     ServeStats stats;
-    if (o.speculate > 0 || o.kv_dtype != DType::BF16) {
+    if (o.speculate > 0 || o.kv_dtype != DType::BF16 || o.weight_dtype != DType::BF16) {
         const int rows = o.speculate + 1;
         const int max_prefill = int(std::max<int64_t>(context, 2048));
         const int num_blocks = int(context / kKvBlockSize) + 2;
@@ -224,9 +227,17 @@ void add_generate_command(CLI::App& app) {
         ->capture_default_str()
         ->check(CLI::NonNegativeNumber);
     cmd->add_option_function<std::string>(
-           "--kv-dtype", [opts](const std::string& name) { opts->kv_dtype = kKvDtypes.at(name); },
+           "--kv-dtype",
+           [opts](const std::string& name) { opts->kv_dtype = kStorageDtypes.at(name); },
            "Type of the cached keys and values: bf16, or fp8 for half the bytes and twice "
            "the cached tokens, with slower prefill and slightly different logits")
+        ->default_str("bf16")
+        ->check(CLI::IsMember({"bf16", "fp8"}));
+    cmd->add_option_function<std::string>(
+           "--weight-dtype",
+           [opts](const std::string& name) { opts->weight_dtype = kStorageDtypes.at(name); },
+           "Type of the weight matrices: bf16, or fp8 for half the bytes per decoded token, "
+           "with slower prefill and large batches and slightly different logits")
         ->default_str("bf16")
         ->check(CLI::IsMember({"bf16", "fp8"}));
     cmd->callback([opts] { run(*opts); });
