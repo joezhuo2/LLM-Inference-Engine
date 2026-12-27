@@ -36,7 +36,7 @@ __device__ __forceinline__ float4 fp8x4_e4m3_to_float4(__nv_fp8x4_storage_t pack
     return static_cast<float4>(val);
 }
 
-__global__ void gemm_fp8_single_kernel(__nv_bfloat16* __restrict__ y,
+__global__ void gemv_fp8_single_kernel(__nv_bfloat16* __restrict__ y,
                                        const __nv_bfloat16* __restrict__ x,
                                        const __nv_fp8_storage_t* __restrict__ w,
                                        const float* __restrict__ row_scale, int64_t in_cols,
