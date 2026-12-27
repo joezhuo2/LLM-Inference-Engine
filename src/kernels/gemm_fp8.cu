@@ -252,6 +252,29 @@ void gemm_fp8(const Tensor& y, const Tensor& x, const Tensor& w, const Tensor& r
 
     check(y.data != nullptr && x.data != nullptr && w.data != nullptr && row_scale.data != nullptr,
           kGemmFp8Name, "tensor data pointers must be non-null when B > 0");
+
+    const bool use_vec16 = ((in_cols % 16) == 0) && fast::aligned16(w.data);
+
+    const unsigned int grid_x =
+        static_cast<unsigned int>((out_rows + kWarpsPerBlock - 1) / kWarpsPerBlock);
+
+    auto* y_ptr = static_cast<__nv_bfloat16*>(y.data);
+    const auto* x_ptr = static_cast<const __nv_bfloat16*>(x.data);
+    const auto* w_ptr = static_cast<const __nv_fp8_storage_t*>(w.data);
+    const auto* scale_ptr = static_cast<const float*>(row_scale.data);
+
+    if (batch_rows == 1) {
+        gemv_fp8_single_kernel<<<grid_x, kThreadsPerBlock, 0, stream>>>(
+            y_ptr, x_ptr, w_ptr, scale_ptr, in_cols, out_rows, use_vec16);
+    } else {
+        const unsigned int grid_y = static_cast<unsigned int>((batch_rows + kBatchTile - 1) / kBatchTile);
+        const dim3 grid(grid_x, grid_y);
+        
+        gemm_fp8_batch_kernel<<<grid, kThreadsPerBlock, 0, stream>>>(
+            y_ptr, x_ptr, w_ptr, scale_ptr, batch_rows, in_cols, out_rows, use_vec16);
+    }
+    
+    CUDA_CHECK(cudaGetLastError());
 }
 
 }  // namespace engine
