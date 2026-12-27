@@ -1,4 +1,4 @@
-import { bucketScene, costScene, expertsScene, fp8Scene, groupedScene, layersScene, lookup, mappedScene, milestones, rankScene, soakScene, streamedScene, sweepScene, tilesScene } from "@/content/build-log";
+import { bucketScene, costScene, expertsScene, fp8Scene, fp8WeightScene, groupedScene, layersScene, lookup, mappedScene, milestones, rankScene, soakScene, streamedScene, sweepScene, tilesScene } from "@/content/build-log";
 import { flashShape } from "@/content/kernels/flash-prefill";
 import { gemmOps, roofline } from "@/content/kernels/gemm";
 import { spec, specFmt } from "@/content/kernels/speculative-decoding";
@@ -380,6 +380,14 @@ export const engineParts: Record<string, EnginePart> = {
       { at: "pool", name: "half drawers", text: `With 16 requests the engine writes ${count(Math.round(fp8Scene.fp8))} tokens a second from them, and ${count(Math.round(fp8Scene.bf16))} from whole ones: every byte has to become a full number again before attention can use it.` },
     ],
   },
+  "kernels/fp8-weights": {
+    name: "half-size weight plates",
+    text: "A blade passes along the store and halves every plate. The same weights now take one byte each instead of two, so there is half as much to carry over the bus for every word. After this step the plates are whole again.",
+    notes: [
+      { at: "blade", name: "blade", text: "--weight-dtype fp8. Every row of a weight matrix is divided by its own scale, so that its largest weight lands on the largest number a byte can hold, and rounded. This happens once, while the model loads." },
+      { at: "light", name: "half plates", text: `One request alone waits ${fp8WeightScene.token.fp8.toFixed(1)} ms for its next token with them, and ${fp8WeightScene.token.bf16.toFixed(1)} with whole ones. 64 requests get ${count(Math.round(fp8WeightScene.many.fp8))} tokens a second, and ${count(Math.round(fp8WeightScene.many.bf16))} with whole ones: the tensor cores only take whole plates here, so the ordinary cores do the multiplying.` },
+    ],
+  },
 };
 
 const entries = milestones.flatMap((m) => m.entries);
@@ -440,6 +448,7 @@ const jobs: Record<string, [Station, string]> = {
   "bench/llamacpp-v41": ["memory", "Keeps some parts of a very large model close at hand."],
   "tests/llamacpp-layers": ["layers", "Checks each layer on the way to the word against another engine."],
   "kernels/fp8-kv-cache": ["memory", "Finds room for twice as many words so far, when asked to."],
+  "kernels/fp8-weights": ["memory", "Halves what has to be read for every word, when asked to."],
 };
 export const stepJobs = entries.map((e) => {
   const job = jobs[e.branch];

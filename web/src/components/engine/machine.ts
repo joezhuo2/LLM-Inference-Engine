@@ -435,6 +435,12 @@ export class Machine {
     for (const y of [-0.78, 0, 0.78]) kit.mesh(bar, kit.box(0.16, 0.1, 0.2), "dark", [0, y, -0.04]);
     this.put(bar, S.check, { from: [0, 6, 0], b: 0.3 });
     this.anchor("bar", [-3.02, 3.3, 0.9], [0.24, 2.3, 0.2], S.check, S.check + 1);
+    const blade = this.live(this.group([-5.62, 3.32, 0.86]));
+    kit.mesh(blade, kit.rod(0.025, 2.36), "steel", [0, 0, -0.04]);
+    for (let shelf = 0; shelf < SHELVES; shelf++) kit.mesh(blade, kit.box(0.2, 0.035, 0.24), "pink", [0, 0.76 - shelf * 0.76, -0.02]);
+    this.put(blade, S.light, { from: [0, 6, 0], b: 0.3, out: S.light + 1, to: [0, 6, 0], oa: 0.4 });
+    this.anchor("blade", [-3.02, 3.3, 0.9], [0.24, 2.3, 0.2], S.light, S.light + 1);
+    this.anchor("light", [-4.2, 3.1, 0.62], [2.3, 1.9, 0.2], S.light, S.light + 1);
     const lagoon = new THREE.Color();
     const changed = watch();
     this.ticks.push((T, time, on) => {
@@ -446,8 +452,13 @@ export class Machine {
       lifts.forEach((lift, i) => (lift.position.y = 1 + 2.2 * (0.5 + 0.5 * Math.sin(time * 1.3 * work + i * Math.PI + T * 9 * (1 - work)))));
       bar.position.x = mix(-5.36, -3.02, check) - 2.34 * at(T, S.cutter, 0, 0.8);
       const swap = at(T, S.qwen, 0.1, 1) * (1 - at(T, S.qwen + 1, 0, 0.9));
+      const cut = at(T, S.light, 0.3, 1) * (1 - at(T, S.light + 1, 0, 0.7));
+      if (blade.visible) {
+        blade.position.x = mix(-5.62, -3.02, at(T, S.light, 0.3, 1));
+        blade.updateMatrix();
+      }
       lagoon.copy(kit.requests[2]);
-      const fresh = changed(load, check, swap, this.tint);
+      const fresh = changed(load, check, swap, cut, this.tint);
       for (let i = 0; i < PLATES && fresh; i++) {
         const [x, y] = spot(i);
         const p = smooth(load * 1.35 - (i / PLATES) * 0.35 - (1 - load) * (i / PLATES));
@@ -455,11 +466,12 @@ export class Machine {
         const q = smooth(hop);
         const jump = Math.sin(clamp01(hop) * Math.PI);
         const shade = 0.86 + 0.14 * hash(i, 3);
-        this.set(plates, i, mix(-6.6, x, p), mix(0.5, y, p) + Math.sin(p * Math.PI) * 1.1 + jump * 0.1, mix(1, 0, p) + jump * 0.5, p > 0 ? 1 : 0, 1, 1);
+        const trim = clamp01((cut * 2.6 - (x + 5.62)) * 8);
+        this.set(plates, i, mix(-6.6, x, p), mix(0.5, y, p) - 0.145 * trim + Math.sin(p * Math.PI) * 1.1 + jump * 0.1, mix(1, 0, p) + jump * 0.5, p > 0 ? 1 : 0, 1 - trim / 2, 1);
         this.c.copy(kit.color.enamel).lerp(lagoon, q * 0.75).multiplyScalar(shade);
         plates.setColorAt(i, this.c);
         const done = clamp01((check * 2.34 - (x + 5.36)) * 8);
-        this.set(seals, i, x, y + 0.2 + jump * 0.1, 0.612 + jump * 0.5, done, done, done);
+        this.set(seals, i, x, y + 0.2 - 0.27 * trim + jump * 0.1, 0.612 + jump * 0.5, done, done, done);
         seals.setColorAt(i, kit.color.blue);
       }
       if (fresh) this.settle(plates, seals);

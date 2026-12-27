@@ -50,6 +50,7 @@ const steps: Record<number, Shot> = {
   [S.cache]: shot(-2, 2.6, -2.6, 11, 6, -14, 46),
   [S.layers]: shot(-0.9, 2.2, 0.6, 2.8, 4.7, -34, 12),
   [S.fp8]: shot(-4.15, 1.4, 0.6, 3.5, 2.5, -10, 22),
+  [S.light]: shot(-4.15, 3.2, 0.6, 3.6, 2.9, -14, 16),
 };
 
 const chapters: Shot[] = [

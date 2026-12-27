@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { arithmetic, bf16Bits, binade, e4m3, floors, fp8Kv, kvPool, kvToken, ladder, qFmt, qGb, qMs, ridge } from "@/content/kernels/quantization";
+import { arithmetic, bf16Bits, binade, e4m3, floors, fp8Kv, fp8Weights, kvPool, kvToken, ladder, qFmt, qGb, qMs, ridge } from "@/content/kernels/quantization";
 import { Frame, Label } from "../frame";
 import { useLoop } from "../loop";
 
@@ -10,8 +10,8 @@ const W = 520;
 const fmt = qFmt;
 
 const formats = [
-  { name: "BF16, today", fields: [bf16Bits.sign, bf16Bits.exponent, bf16Bits.mantissa] },
-  { name: "FP8 E4M3, the plan", fields: [e4m3.sign, e4m3.exponent, e4m3.mantissa] },
+  { name: "BF16, the default", fields: [bf16Bits.sign, bf16Bits.exponent, bf16Bits.mantissa] },
+  { name: "FP8 E4M3", fields: [e4m3.sign, e4m3.exponent, e4m3.mantissa] },
   { name: "4-bit, as in a GGUF Q4 file", fields: [0, 0, 4] },
 ];
 const fieldCls = ["fill-muted/60", "fill-text/70", "fill-accent"];
@@ -80,8 +80,9 @@ export function FloorFigure() {
       })}
       <motion.g {...on(0.6)}>
         <Label x={X} y={352} className="fill-accent">half the bytes, half the floor: the floor is bytes ÷ bandwidth</Label>
+        <Label x={X} y={330}>{`a measured token: BF16 ${qMs(fp8Weights.token.bf16)}, FP8 ${qMs(fp8Weights.token.fp8)}`}</Label>
       </motion.g>
-      <Label x={X} y={384}>calculated from TinyLlama&apos;s shapes and the measured bandwidth; not measured: gemm_fp8 is a stub</Label>
+      <Label x={X} y={384}>bars calculated from TinyLlama&apos;s shapes and the measured bandwidth</Label>
     </Frame>
   );
 }
@@ -106,7 +107,8 @@ export function RidgeFigure() {
         );
       })}
       <motion.g {...on(0.6)}>
-        <Label x={X} y={348} className="fill-accent">{`every bar ends left of the ridge, ${fmt(ridge)} FLOP per byte: the read still sets the time`}</Label>
+        <Label x={X} y={348} className="fill-accent">{`every bar ends left of the ridge, ${fmt(ridge)} FLOP per byte: the read sets the time`}</Label>
+        <Label x={X} y={366}>{`on ordinary cores, 64 rows: FP8 products ${fmt(fp8Weights.gemms.many.fp8, 1)} ms, BF16 ${fmt(fp8Weights.gemms.many.bf16, 1)} ms (measured)`}</Label>
       </motion.g>
       <Label x={X} y={384}>calculated: 2 FLOP per weight per row ÷ bytes per weight, against the measured ceilings</Label>
     </Frame>
@@ -220,7 +222,7 @@ const pieces = [
   { name: "DType::F8E4M3", what: "one byte per element", state: "done", cls: "fill-text/70" },
   { name: "write_kv_fp8", what: "round new keys and values into the cache", state: "done", cls: "fill-text/70" },
   { name: "paged_attention_decode_fp8", what: "read them back, byte × scale", state: "done", cls: "fill-text/70" },
-  { name: "gemm_fp8", what: "BF16 activations × FP8 weights, a scale per row", state: "stub, with tests", cls: "fill-accent" },
+  { name: "gemm_fp8", what: "BF16 activations × FP8 weights, a scale per row", state: "done", cls: "fill-text/70" },
   { name: "an FP8 prefill kernel", what: "read an FP8 cache for a whole prompt at once", state: "not started", cls: "fill-border" },
 ];
 
@@ -246,7 +248,7 @@ export function PlanFigure() {
           </motion.g>
         );
       })}
-      <Label x={X} y={384}>from src/kernels/fp8_kv.cu and the spec in src/kernels/gemm_fp8.cu</Label>
+      <Label x={X} y={384}>from src/kernels/fp8_kv.cu and src/kernels/gemm_fp8.cu</Label>
     </Frame>
   );
 }
