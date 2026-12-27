@@ -2902,3 +2902,10 @@
 - **per-row (per-channel) scale** => 
 - **round half to even** => 
 - **subnormal numbers in E4M3** => 
+
+### The measurements
+
+- **perplexity** => 
+- **threads per instruction (warp execution efficiency)** => 
+- **local memory (the stack of a thread)** => 
+- **why a prompt loses what a decode step gains** => 

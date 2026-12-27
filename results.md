@@ -851,6 +851,55 @@ Reading it. The capacity doubles exactly, and nothing else improves. Attention d
 
 To reproduce: the two attention commands of `profiling.md` ("Grouped decode attention"), and `engine bench --graphs --kv-dtype fp8 --max-batch 64 --num-requests 128 --prompt-len 128 --output-len 64` against the same with `bf16`.
 
+## FP8 weights
+
+`--weight-dtype fp8` stores every weight matrix in FP8 E4M3, 1 byte in place of 2, with one FP32 scale per output row (#104). `quantize_matrices` rounds them while the model loads, and `gemm_fp8` multiplies them on the ordinary cores; the embedding, the norms and the biases stay BF16. It is off by default, so no other number in this file changes. Measured in the night of 2026-12-26 to 27 on the RTX 5060 Laptop GPU, release build, branch `kernels/fp8-weights`.
+
+Agreement with HuggingFace, teacher-forced on the reference prompts through the paged runner (`PagedRunnerTest`, whole prompts; chunks of 40 tokens give 97.61% and 95.20% in FP8), and perplexity on the first 300 windows of 512 tokens of the WikiText-2 test text (`scripts/perplexity.cu`, 153,300 tokens scored).
+
+| model | weights | argmax match % | mean logit error | perplexity |
+|---|---|---|---|---|
+| TinyLlama 1.1B | BF16 | 99.49 | 0.0245 | 10.59 |
+| TinyLlama 1.1B | FP8 | 97.61 | 0.1190 | 10.59 |
+| Qwen2.5-1.5B | BF16 | 98.63 | 0.0476 | 12.52 |
+| Qwen2.5-1.5B | FP8 | 95.37 | 0.2073 | 12.70 |
+
+Every weight product of one TinyLlama step, in milliseconds, by the rows in the step (`scripts/gemm_fp8_bench.cu`, median of 40 launches per matrix, mean of 4 runs, which agree within 11%). BF16 is `gemm`, which calls cuBLAS.
+
+| rows | BF16 ms | FP8 ms | BF16 / FP8 |
+|---|---|---|---|
+| 1 | 5.89 | 3.56 | 1.66 |
+| 2 | 5.88 | 8.49 | 0.69 |
+| 4 | 5.68 | 14.48 | 0.39 |
+| 8 | 5.75 | 24.33 | 0.24 |
+| 16 | 5.79 | 44.58 | 0.13 |
+| 64 | 6.83 | 183.26 | 0.04 |
+| 512 | 36.26 | 1438.33 | 0.03 |
+
+The engine with CUDA Graphs, 128-token prompts and 64 output tokens for the token rates, median of 3 interleaved runs. The first-token times are one request with nothing queued.
+
+| run | BF16 | FP8 |
+|---|---|---|
+| tokens/s, max batch 1 | 135.9 | 94.3 |
+| tokens/s, max batch 2 | 261.8 | 95.0 |
+| tokens/s, max batch 4 | 493.8 | 105.0 |
+| tokens/s, max batch 8 | 819.0 | 109.8 |
+| tokens/s, max batch 16 | 1377.2 | 114.3 |
+| tokens/s, max batch 64 | 2478.1 | 117.1 |
+| ms per token, max batch 1 | 7.21 | 5.09 |
+| ms to first token, 512-token prompt | 68.9 | 1405.8 |
+| ms to first token, 2,000-token prompt | 212.9 | 5507.7 |
+| GB of weights read per token, max batch 1 | 2.07 | 1.04 |
+| GB/s of weights read, max batch 1 | 287 | 203 |
+
+Reading it. FP8 wins in one place, a decode step with one row. That step waits for the read of the weights, the read is half as long, and a token takes 5.09 ms in place of 7.21. The products alone gain 1.66x in the table above, which understates it: the bench repeats one matrix, so the smaller BF16 ones come partly from the L2 cache, and the engine never reads the same matrix twice in a row.
+
+Everywhere else it loses, by a lot. `gemm` runs on the tensor cores and its time hardly moves from 1 row to 64. `gemm_fp8` runs on the ordinary cores and does about 0.7 TFLOP/s from 8 rows up, so its time grows with the rows: 1.4 times as long as BF16 at 2 rows, 27 times at 64. A prompt is a step of many rows, so the first token of a 512-token prompt takes 1.4 s in place of 0.07. That is why the token rate falls even at max batch 1, where every request brings a 128-token prompt: the answer has to be about 160 tokens long before FP8 finishes first (calculated from the rates and the time per token).
+
+The rounding costs little: TinyLlama's perplexity does not move and Qwen2.5's rises 1.4%. FP8 weights pay for a model that does not fit in BF16, or for one request with long answers. They would pay more widely with BF16 weights kept for prompts, which needs both copies in memory, or with a faster batch kernel (`profiling.md`, "FP8 weights").
+
+To reproduce: `nvcc -O2 -std=c++20 -arch=sm_120 -Iinclude -Isrc scripts/gemm_fp8_bench.cu build/release/src/libengine_runtime.a build/release/src/libengine_kernels.a build/release/src/libengine_core.a -lcublas -o /tmp/gemm_fp8_bench && /tmp/gemm_fp8_bench`, `scripts/perplexity.cu` built the same way with `build/release/_deps/sentencepiece-build/src/libsentencepiece.a` and `build/release/_deps/utf8proc-build/libutf8proc.a` added, and `engine bench --graphs --weight-dtype fp8 --max-batch 64 --num-requests 128 --prompt-len 128 --output-len 64` against the same with `bf16`.
+
 ## Kernels
 
 Every kernel exists twice, a naive one that is obviously correct (the test oracle and the "before" number) and an optimized one tested against it. "In the forward pass" says whether `PagedRunner` calls the fast one; the end-to-end numbers above include only the kernels marked yes.
