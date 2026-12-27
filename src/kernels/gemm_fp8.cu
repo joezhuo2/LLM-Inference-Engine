@@ -226,8 +226,32 @@ __global__ void gemm_fp8_batch_kernel(__nv_bfloat16* __restrict__ y,
 
 }  // namespace
 
-void gemm_fp8(const Tensor& y, const Tensor& x, const Tensor& w, const Tensor& row_scale, Stream stream) {
-    throw std::logic_error("unimplemented: gemm_fp8");
+void gemm_fp8(const Tensor& y, const Tensor& x, const Tensor& w, const Tensor& row_scale,
+              Stream stream) {
+    check(x.ndim == 2 && y.ndim == 2 && w.ndim == 2, kGemmFp8Name, "x, y and w must be 2-D");
+    check(row_scale.ndim == 1, kGemmFp8Name, "row_scale must be 1-D");
+
+    check(x.dtype == DType::BF16 && y.dtype == DType::BF16, kGemmFp8Name, "x and y must be BF16");
+    check(w.dtype == DType::F8E4M3, kGemmFp8Name, "w must be F8E4M3");
+    check(row_scale.dtype == DType::F32, kGemmFp8Name, "row_scale must be F32");
+
+    const int64_t batch_rows = x.shape[0];
+    const int64_t in_cols = x.shape[1];
+    const int64_t out_rows = w.shape[0];
+
+    check(batch_rows >= 0, kGemmFp8Name, "batch size must be non-negative");
+    check(in_cols > 0 && out_rows > 0, kGemmFp8Name, "in and out dimensions must be positive");
+    check(w.shape[1] == in_cols, kGemmFp8Name, "x.shape[1] must match w.shape[1]");
+    check(y.shape[0] == batch_rows && y.shape[1] == out_rows, kGemmFp8Name,
+          "y must have shape [x.shape[0], w.shape[0]]");
+    check(row_scale.shape[0] == out_rows, kGemmFp8Name, "row_scale must have w.shape[0] elements");
+
+    if (batch_rows == 0) {
+        return;
+    }
+
+    check(y.data != nullptr && x.data != nullptr && w.data != nullptr && row_scale.data != nullptr,
+          kGemmFp8Name, "tensor data pointers must be non-null when B > 0");
 }
 
 }  // namespace engine
